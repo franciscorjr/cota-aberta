@@ -1,5 +1,7 @@
+use laravel::cookie::EncryptCookies;
 use laravel::foundation::ApplicationBuilder;
-use laravel::http::middleware::HandleCors;
+use laravel::http::middleware::{HandleCors, PreventRequestForgery};
+use laravel::session::StartSession;
 use laravel::{Application, inertia};
 
 use crate::http::middleware::HandleInertiaRequests;
@@ -16,7 +18,11 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_middleware(|middleware, _| {
             middleware.remove::<HandleCors>().web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests));
+                // Every route is read-only. Restore CSRF protection together with the first form...
+                web.remove::<StartSession>()
+                    .remove::<EncryptCookies>()
+                    .remove::<PreventRequestForgery>()
+                    .append(inertia::middleware(HandleInertiaRequests));
             });
         })
 }
