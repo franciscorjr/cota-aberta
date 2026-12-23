@@ -1,0 +1,471 @@
+# Cota Aberta: especificação
+
+Versão 1.1, 23/12/2026. "Cota Aberta" é nome provisório.
+
+Site gratuito e sem anúncios que mostra quanto cada deputado federal usou da cota parlamentar (CEAP), só com dados oficiais da Câmara e as mesmas regras para todos.
+
+Referências:
+
+- Metodologia, fonte das regras de negócio: https://claude.ai/artifact/BJcqmvQ7ThGntFZhKX3MEU
+- Desenho das telas: https://claude.ai/artifact/MBAwjTCc1moJxidZGGfQdV
+- Teste de referência: `tests/fixtures/official_monthly_totals.csv`
+
+Se esta especificação e a metodologia divergirem, pare e pergunte. Não escolha uma das duas.
+
+## 1. Escopo
+
+**Entra na primeira versão**
+
+- Deputados federais da 57ª legislatura (1º/2/2023 a 31/1/2027) e da 58ª (1º/2/2027 a 31/1/2031).
+- Início, perfil, ranking, comparador, fornecedor, metodologia e compartilhamento.
+- Celular e computador, tema claro e escuro.
+
+**Não entra**
+
+- Senado, salário, verba de gabinete e emendas.
+- Contas de usuário, comentários e notas para deputados.
+- Ranking mensal e ranking de partidos.
+- Página ou busca de pessoas físicas, assessores e passageiros.
+
+**Regras que valem para todo o código**
+
+1. Nenhum valor é estimado. Dado ausente aparece como ausente.
+2. Nenhuma regra muda por deputado, partido ou estado.
+3. Os textos descrevem, não acusam. Usar "maior uso da cota", nunca "gastão" ou "suspeito".
+4. "Maior uso" e "Menor uso" têm sempre o mesmo destaque.
+5. Todo número mostra período, situação (parcial ou consolidado), data da coleta e fonte.
+
+## 2. Stack
+
+| Parte | Escolha |
+|---|---|
+| Framework | Laravel Rust, versão fixada no `Cargo.toml` (0.5.x em dez/2026), `Cargo.lock` no Git |
+| Rust | 1.99 ou mais recente |
+| Tela | Inertia, React, TypeScript, Tailwind, com SSR |
+| Banco | PostgreSQL 19 (Serverless Postgres na nuvem, Docker local) |
+| Cache | Postgres no início, Valkey no lançamento |
+| Fila | Fila gerenciada Flex na nuvem, `database` local |
+| Arquivos | Object Storage do Laravel Cloud |
+| Hospedagem | Laravel Cloud, us-east-1, plano Starter. Sem outra CDN |
+
+O Laravel Rust ainda está na série 0.x. Antes de usar uma API do framework, confira a documentação da versão fixada. Comentários de código sempre em inglês.
+
+## 3. Organização do código
+
+```text
+cota-aberta/
+├── crates/
+│   └── cota-core/          # Pure rules: no database, HTTP or framework
+│       └── src/
+│           ├── money.rs     # Amounts in integer cents
+│           ├── usage.rs     # Sign rule
+│           ├── quota.rs     # Base quota tables and proration
+│           ├── period.rs    # Legislatures, partial and settled months
+│           ├── ranking.rs   # Eligibility, order and ties
+│           └── privacy.rs   # CPF masking
+├── src/                     # Laravel: routes, jobs, models, cache
+├── resources/js/            # React pages and components
+├── database/migrations/
+├── tests/fixtures/
+└── docs/spec.md
+```
+
+`cota-core` não depende do Laravel. Assim, a regra pode ser testada sozinha e sobrevive a mudanças do framework.
+
+### Desenvolvimento com IA
+
+- Ferramentas: PhpStorm e Claude Code, no macOS.
+- O Laravel Boost oficial é para PHP e não será usado. O projeto Laravel Rust já traz `AGENTS.md`, `CLAUDE.md`, skills em `.agents/skills/` e os guias da versão instalada.
+- As regras deste projeto ficam em uma seção própria do `AGENTS.md`, que manda ler esta especificação antes de programar.
+- Antes de cada commit: `cargo test --workspace`, `cargo fmt`, `cargo clippy --workspace --all-targets`, `npm run types:check` e `npm run check`.
+- Um commit por tarefa, em inglês. Nenhuma regra de cálculo muda sem mudar antes a metodologia.
+
+## 4. Fontes de dados
+
+| Dado | Origem |
+|---|---|
+| Despesas | Arquivo anual em CSV dos Dados Abertos da Câmara |
+| Nome, foto, partido, estado e exercício | API dos Dados Abertos da Câmara |
+| Cota-base | Tabelas da seção 6, gravadas por migração |
+
+Os endereços exatos de download e os campos da API devem ser confirmados na fase 0.
+
+### 4.1 Formato do CSV
+
+- UTF-8 com BOM, separador `;`, campos entre aspas, ponto como separador decimal e 32 colunas.
+- **Há quebras de linha dentro de `txtTrecho`** (25 casos). Use um leitor de CSV; nunca divida o arquivo por linhas.
+- Leia em fluxo, sem carregar o arquivo inteiro na memória. Cada ano tem até 85 MB.
+- O texto `NA` em `sgUF` é um valor real, usado por lideranças. Não o converta em nulo.
+- `datEmissao` pode vir vazia (29.636 linhas). O mês da despesa é sempre `numAno` + `numMes`.
+- `vlrGlosa` e `vlrRestituicao` podem vir vazios.
+- `txtCNPJCPF` tem pontuação irregular. Guarde só os dígitos: 14 é CNPJ, 11 é CPF.
+- `ideCadastro` vazio indica liderança partidária, não deputado.
+- **`ideDocumento` se repete e não serve como chave única.** Há também 31 linhas idênticas que a Câmara conta nos totais. Nunca remova duplicatas.
+
+## 5. Regras de cálculo
+
+### 5.1 Valor usado
+
+A soma direta de `vlrLiquido` está errada, porque o sinal muda conforme a forma de pagamento. Quem define se o valor soma ou subtrai é o sinal de `vlrDocumento`:
+
+```rust
+/// Amounts are integer cents to avoid floating point errors.
+pub fn used_cents(document: i64, net: i64) -> i64 {
+    document.signum() * net.abs()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::used_cents;
+
+    #[test]
+    fn follows_the_sign_of_the_document() {
+        assert_eq!(used_cents(10_000, -10_000), 10_000); // reimbursed expense
+        assert_eq!(used_cents(74_210, 74_210), 74_210); // ticket issued by the Chamber
+        assert_eq!(used_cents(-51_830, -51_830), -51_830); // cancelled ticket
+    }
+}
+```
+
+O uso de um mês pode ser negativo. Não limite a zero.
+
+### 5.2 As três medidas
+
+| Medida | Fórmula |
+|---|---|
+| Total usado | Soma do valor usado |
+| Média por mês | Total ÷ meses de exercício, com mês incompleto proporcional aos dias |
+| Percentual da cota-base | Total ÷ soma das cotas-base mensais × 100 |
+
+- A cota-base do mês usa o estado do deputado, a tabela vigente e os dias de exercício.
+- Licença sem convocação de suplente não reduz a cota-base.
+- Adicionais por cargo ficam fora da conta. Quem ocupou cargo que pode gerar adicional recebe o aviso "Ocupou cargo que pode aumentar a cota".
+- Percentual acima de 100% é mantido e explicado.
+- Arredonde só na exibição: uma casa no percentual, duas em reais. A ordenação usa o valor sem arredondar.
+
+### 5.3 Meses parciais e consolidados
+
+Um mês é consolidado quando já passaram 90 dias do seu último dia. Em 23/12/2026, o último mês consolidado é agosto de 2026.
+
+### 5.4 Legislatura
+
+É definida pelo mês da despesa, não por `codLegislatura`, que vem vazio em 39 linhas de fevereiro de 2023. Janeiro de 2023 fica fora. Janeiro de 2027 pertence à 57ª.
+
+### 5.5 Ranking
+
+- Períodos: ano ou legislatura. Usa só meses consolidados, no total e na cota-base.
+- Entra quem tem pelo menos 90 dias de exercício no período consolidado. Quem não usou nada entra com 0%.
+- Ordem padrão: percentual da cota-base. Alternativas: total usado e média por mês.
+- Valores iguais recebem a mesma posição.
+- Filtros: estado, partido no fim do período e tipo de despesa.
+- Quem não entra continua no perfil e na busca, com o motivo.
+
+### 5.6 Categorias
+
+| Exibição | `numSubCota` |
+|---|---|
+| Divulgação do mandato | 5 |
+| Passagens aéreas | 9, 998, 999 |
+| Passagens em missão oficial | 996 |
+| Aluguel de veículos | 120 |
+| Escritório de apoio | 1 |
+| Combustíveis | 3 |
+| Outras despesas | 4, 8, 10, 11, 12, 13, 14, 40, 119, 121, 122, 123, 137, 145 |
+
+O perfil separa a missão oficial. O total geral da página inicial a soma em "Passagens aéreas". Um código desconhecido vai para "Outras despesas" e gera alerta.
+
+### 5.7 Lideranças partidárias
+
+Suas despesas não são atribuídas a nenhum deputado e ficam fora do ranking e do total da página inicial.
+
+## 6. Cota-base mensal (R$)
+
+| UF | Fev/2023 a fev/2026 | Desde mar/2026 |
+|---|---:|---:|
+| AC | 50.426,26 | 57.359,87 |
+| AL | 46.737,90 | 53.164,36 |
+| AM | 49.363,92 | 56.151,46 |
+| AP | 49.168,58 | 55.929,26 |
+| BA | 44.804,65 | 50.965,29 |
+| CE | 48.245,57 | 54.879,34 |
+| DF | 36.582,46 | 41.612,55 |
+| ES | 43.217,71 | 49.160,15 |
+| GO | 41.300,86 | 46.979,73 |
+| MA | 47.945,49 | 54.537,99 |
+| MG | 41.886,51 | 47.645,91 |
+| MS | 46.336,64 | 52.707,93 |
+| MT | 45.221,83 | 51.439,83 |
+| PA | 48.021,25 | 54.624,17 |
+| PB | 47.826,36 | 54.402,48 |
+| PE | 47.470,60 | 53.997,81 |
+| PI | 46.765,57 | 53.195,84 |
+| PR | 44.665,66 | 50.807,19 |
+| RJ | 41.553,77 | 47.267,41 |
+| RN | 48.525,79 | 55.198,09 |
+| RO | 49.466,29 | 56.267,90 |
+| RR | 51.406,33 | 58.474,70 |
+| RS | 46.669,70 | 53.086,78 |
+| SC | 45.671,58 | 51.951,42 |
+| SE | 45.933,06 | 52.248,86 |
+| SP | 42.837,33 | 48.727,46 |
+| TO | 45.297,41 | 51.525,80 |
+
+O início em março de 2026 foi deduzido dos tetos de deputados de seis estados e ainda precisa de confirmação em ato oficial. A tabela de 2027 está pendente. Cada linha guarda início e fim de vigência, para um reajuste nunca alterar meses anteriores.
+
+## 7. Modelo de dados
+
+Dinheiro sempre em centavos, `BIGINT`. Datas em UTC, exibidas no horário de Brasília.
+
+| Tabela | Conteúdo principal |
+|---|---|
+| `imports` | ano, SHA-256, tamanho, linhas, caminho do original, data da coleta |
+| `snapshots` | número, situação (`building`, `published`, `rejected`), data, motivo da rejeição |
+| `snapshot_imports` | qual importação de cada ano compõe a versão |
+| `current_snapshot` | uma linha, com a versão no ar |
+| `expenses` | despesas de uma importação, particionadas por `import_id` |
+| `deputies` | identificador da Câmara, nome, foto |
+| `deputy_terms` | estado, início e fim de cada período de exercício |
+| `deputy_parties` | partido e período |
+| `deputy_roles` | cargo que gera aviso e período |
+| `base_quotas` | UF, valor, início e fim da vigência |
+| `deputy_period_totals` | por versão: total, cota-base, dias, percentual, elegibilidade |
+| `deputy_month_totals` | por versão: uso por mês e categoria |
+| `supplier_totals` | por versão: valor por CNPJ, deputado e ano |
+| `changes` | valores que mudaram entre duas versões |
+
+Decisões:
+
+- **Importações são imutáveis.** Ano sem mudança reaproveita a importação anterior.
+- **A posição por filtro é calculada na consulta**, sobre `deputy_period_totals`. São no máximo algumas centenas de linhas por período.
+- **Dados cadastrais também precisam de versão.** Uma mudança em `deputy_terms` altera a cota-base; portanto, gera nova versão mesmo que nenhum CSV mude.
+- **Retenção:** as três últimas versões ficam no banco. Os arquivos originais ficam sempre no Object Storage, como prova da origem.
+- `cpf` do deputado, `txtPassageiro` e `nuCarteiraParlamentar` não são gravados no banco.
+
+O arquivo original contém esses campos. Por isso, o bucket é **privado** e não tem link público.
+
+## 8. Ingestão diária
+
+Roda às 09:00 UTC (5h em Manaus, 6h em Brasília).
+
+1. **Coordenar:** o agendador cria um job por ano e um para os dados cadastrais.
+2. **Baixar:** calcula o SHA-256. Se for igual ao da última importação, termina.
+3. **Arquivar:** grava o original no bucket privado.
+4. **Carregar:** lê em fluxo e grava com `COPY` em uma partição nova. O ano é recarregado inteiro, sem upsert.
+5. **Validar:** aplica a tabela abaixo.
+6. **Calcular:** gera os totais da nova versão.
+7. **Publicar:** troca `current_snapshot` em uma transação.
+8. **Aquecer:** gera a página inicial, os rankings principais e os perfis mais prováveis.
+
+Se nada mudou, nenhuma versão é criada, mas o site registra a data da verificação.
+
+**Limite importante:** a fila Flex encerra jobs em 90 segundos. Defina o timeout do job explicitamente, pois o padrão é 60. Se um ano não couber, divida em blocos de linhas. Todos os jobs podem ser repetidos sem duplicar dados.
+
+### Validação
+
+Os limites percentuais são iniciais e devem ser ajustados com a experiência.
+
+| Verificação | Se falhar |
+|---|---|
+| Colunas esperadas, na ordem esperada | Rejeita |
+| Todo valor numérico e todo mês válidos | Rejeita |
+| Linhas do ano não caíram mais de 2% | Rejeita |
+| Total de um ano encerrado não mudou mais de 1% | Rejeita |
+| Todo deputado com despesa tem cadastro e exercício | Rejeita |
+| Código de despesa desconhecido | Publica com alerta |
+| Uso com valor de documento igual a zero | Rejeita |
+
+Versão rejeitada nunca vai ao ar. O site continua com a anterior e a data dela.
+
+## 9. Cache
+
+Três regras:
+
+1. **A versão faz parte da chave.** Publicar uma versão troca as chaves, sem apagar nada.
+2. **Nunca use `flush`.** Ele ignora o prefixo e pode apagar filas e travas.
+3. **HTML é guardado pela aplicação, não pela borda.**
+
+| O quê | Chave | Validade |
+|---|---|---|
+| Versão no ar | `snapshot:current` | 5 minutos, atualizada na publicação |
+| Dados da página | `v{versao}:{pagina}:{parametros}` | 3 dias |
+| HTML pronto | `html:{build}:v{versao}:{url}` | 1 dia |
+
+- Requisição com `X-Inertia` recebe JSON e nunca usa o cache de HTML.
+- `{build}` evita HTML que aponta para arquivos de um deploy antigo.
+- A URL é normalizada: só parâmetros conhecidos, em ordem fixa. Parâmetro desconhecido é descartado, para ninguém encher o cache.
+- Página sem HTML do SSR **não é guardada**. Isso acontece quando o SSR falha.
+- Uma trava por chave impede que muitas visitas gerem a mesma página juntas.
+- HTML responde com `Cache-Control: private, no-cache`.
+- As páginas públicas não abrem sessão nem gravam cookie.
+
+## 10. Páginas
+
+| Rota | Conteúdo |
+|---|---|
+| `/` | Busca, botões de ranking e comparador, totais gerais. **Sem nomes de deputados** |
+| `/deputados/{id}-{nome}` | Perfil, com `?periodo=` |
+| `/ranking` | `periodo`, `ordem`, `sentido`, `uf`, `partido`, `despesa` |
+| `/comparar` | Dois ou três deputados, com `ids` e `periodo` |
+| `/fornecedores/{cnpj}` | Só CNPJ |
+| `/metodologia` | Regras, cota-base e pedido de correção |
+| `/deputados/{id}-{nome}/compartilhar` | Cartão e botões |
+| `/cartoes/{versao}/{id}/{periodo}.png` | Imagem do cartão |
+| `/up` | Verificação de saúde |
+
+- Toda combinação de filtros tem URL própria, que pode ser compartilhada.
+- "Menor uso" na página inicial abre o ranking já nesse sentido.
+- A busca ignora acentos e maiúsculas. Aceita nome, estado e partido.
+- Fornecedor é somado pelo CNPJ, mesmo com nomes diferentes. Os outros nomes aparecem na página.
+- Despesa sem nota publicada mostra essa informação, sem link.
+- O cartão é sempre claro. Traz deputado, medida, período, situação, data da coleta, fonte e link. Se mostrar posição, mostra também o total de comparados.
+- As páginas têm título, descrição e imagem próprios para redes sociais.
+
+### Tema
+
+O botão fica em todas as páginas e a escolha vai para o `localStorage`. Na primeira visita, o site segue o aparelho. Um script curto no `<head>` aplica o tema antes da primeira pintura:
+
+```html
+<script>
+  // Runs before first paint, so cached HTML can serve both themes.
+  try {
+    const saved = localStorage.getItem("cota-tema");
+    const dark = saved
+      ? saved === "dark"
+      : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  } catch {
+    document.documentElement.dataset.theme = "light";
+  }
+</script>
+```
+
+### Acessibilidade
+
+- Contraste mínimo de 4,5:1 nos textos, nos dois temas.
+- Navegação completa por teclado, com foco visível.
+- Gráficos também têm os valores em texto.
+
+## 11. Privacidade e segurança
+
+- CPF nunca aparece inteiro, inclusive quando faz parte do nome de uma empresa individual. A máscara é aplicada **antes de gravar no banco**.
+- Pessoa física aparece na despesa sem link para página própria.
+- Nome de passageiro nunca é gravado nem exibido.
+- Notas fiscais são só links para a Câmara. O site não guarda cópia.
+- Antes do lançamento, o site fica sem senha no endereço `*.laravel.cloud`, que não será divulgado. O Laravel Cloud já envia `noindex` nesse endereço.
+- Um domínio próprio não recebe esse `noindex`. Só o conecte na fase 6.
+- Segredos ficam nas variáveis do Laravel Cloud, nunca no Git.
+
+## 12. Infraestrutura
+
+| Recurso | Agora | No lançamento |
+|---|---|---|
+| Plano | Starter | Growth |
+| Aplicação | 1 Flex 1 GB, scale to zero | 2 ou mais réplicas, sempre ligadas |
+| Banco | 0,25 CU, com hibernação | Mais CU, sem hibernar |
+| Cache | Postgres | Valkey |
+| Fila | Gerenciada Flex | Igual |
+| Bucket | Privado | Igual, mais um público para cartões, se necessário |
+
+- Recursos do `Cargo.toml`: `database-postgres`, `redis` e `sqs`.
+- Build: `npm ci`, `npm run build:ssr`, `cargo build --release`.
+- Deploy: `cota-aberta migrate --force`.
+- SSR e agendador ativados na aplicação.
+- Limite de gasto definido no painel antes do primeiro deploy.
+- Criar recurso cobrado pelo MCP exige mostrar antes o item e o custo, e receber confirmação.
+
+## 13. Testes
+
+**Teste principal.** `official_monthly_totals.csv` tem 249 meses consolidados de 18 deputados, comparados com as páginas da Câmara:
+
+- 246 com `status = match` devem bater ao centavo com `official_total`.
+- 3 com `status = known_difference` devem bater com `calculated_total`. As diferenças são de R$ 672,18, R$ 280,11 e R$ 32,87, com causa provável em lançamentos posteriores, não confirmada.
+
+**Totais de referência.** Valem somente para os quatro arquivos coletados em 23/12/2026, com deputados, de fev/2023 a ago/2026:
+
+| Ano | Total usado (R$) |
+|---|---:|
+| 2023 | 231.599.058,97 |
+| 2024 | 253.022.452,84 |
+| 2025 | 264.054.694,32 |
+| 2026 | 171.674.090,13 |
+| **Soma** | **920.350.296,26** |
+
+São 657 deputados e 837.158 lançamentos. SHA-256 dos arquivos:
+
+```text
+7868cf4092a6e4b630344770f8656eef9f4f8e0395e6ac13febe7f382e628000  Ano-2023.csv
+28e57c04f594be41895df926b9669bf2428cce3b8fbb96989f1cce5bdf35d6e9  Ano-2024.csv
+d2cd863d88d83c5f4893325e82fc607bc49cbc0b2630b119b13fb12aee4a7d74  Ano-2025.csv
+a13bccaf6a25a152cfdad0315166cca20db9404c63a38c05ff7cadbdfcc47035  Ano-2026.csv
+```
+
+**Também precisam de teste**
+
+- Percentual do exemplo: R$ 373.600,00 ÷ (12 × R$ 41.300,86) = 75,4%.
+- Troca de tabela entre fevereiro e março de 2026.
+- Exercício parcial, empate, mês negativo, 0% e acima de 100%.
+- Elegibilidade com 89 e 90 dias.
+- Máscara de CPF no campo e no nome da empresa.
+- Quebra de linha dentro do CSV e linhas idênticas.
+- Falha no meio da ingestão mantém a versão anterior.
+- Navegação do Inertia nunca recebe HTML do cache.
+
+## 14. Fases
+
+Cada fase tem uma mini especificação aprovada antes do código e termina com deploy.
+
+### Fase 0: base e riscos
+
+Projeto criado, banco local, primeiro deploy, uma página de ranking com dados fictícios e SSR.
+
+Pronto quando:
+
+- [ ] Um job no Laravel Cloud baixa um arquivo anual da Câmara, e o tempo e a memória foram medidos.
+- [ ] A segunda visita recebe o HTML do cache sem chamar o SSR.
+- [ ] A navegação do Inertia funciona com esse cache ligado e sem sessão.
+- [ ] Desligar o SSR não deixa página vazia no cache.
+- [ ] O endereço `*.laravel.cloud` responde com `X-Robots-Tag: noindex`.
+
+Se o Inertia não aceitar páginas sem sessão, ou se o middleware não puder guardar a resposta, pare e reveja a seção 9.
+
+### Fase 1: ingestão
+
+Pronto quando os quatro anos carregam na nuvem, rodar de novo sem mudança não cria versão e um arquivo corrompido é rejeitado sem afetar o site.
+
+### Fase 2: cálculo
+
+Pronto quando o teste principal e os totais de referência passam, e a cota-base usa os dias de exercício da API.
+
+### Fase 3: perfil e ranking
+
+Pronto quando as duas telas usam dados reais nos dois temas, no celular e no computador, e os filtros geram URLs que podem ser compartilhadas.
+
+### Fase 4: início, busca, comparador, fornecedor e metodologia
+
+Pronto quando todos os links entre páginas funcionam e nenhuma página expõe CPF ou passageiro.
+
+### Fase 5: compartilhamento
+
+Pronto quando a imagem do cartão é gerada, a prévia aparece no WhatsApp e os botões de enviar, salvar e copiar funcionam.
+
+### Fase 6: lançamento
+
+- [ ] Todas as pendências da seção 15 resolvidas.
+- [ ] Teste de carga feito em ambiente temporário.
+- [ ] Growth, Valkey, réplicas e domínio configurados.
+- [ ] Restauração do banco testada.
+- [ ] Domínio próprio conectado só depois dos itens anteriores.
+
+## 15. Pendências
+
+| Pendência | Bloqueia |
+|---|---|
+| Endereços de download e campos da API | Fase 1 |
+| Períodos de exercício, licenças e suplentes na API | Fase 2 |
+| Lista de cargos que geram o aviso | Fase 3 |
+| Confirmar a vigência de março de 2026 | Lançamento |
+| Tabela de 2027 e novas despesas do Ato da Mesa 281/2026 | Dados de fev/2027 em diante |
+| Nome, domínio, responsável e e-mail de contato | Lançamento |
+| Prazo de 5 dias úteis para correções | Lançamento |
+| Revisão de advogado: LGPD, direito de resposta e linguagem | Lançamento |
+| Conferir automaticamente todos os deputados com a página oficial | Lançamento |

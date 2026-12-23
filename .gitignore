@@ -1,0 +1,33 @@
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+/.cargo/config.local.toml
+/.codex
+/.cursor/
+/.idea
+/.nova
+/.vite
+/.vscode
+/.zed
+/bootstrap/ssr
+/node_modules
+/public/build
+/public/hot
+/storage/framework/sessions/
+/target
+Thumbs.db
+
+# Original files from the Chamber contain CPFs and passenger names.
+Ano-*.csv
+Ano-*.csv.zip
+
+# Database dumps, except squashed migration schemas.
+*.dump
+*.pgdump
+*.backup
+*.bak
+*.sql
+*.sql.*
+!/database/schema/*.sql
