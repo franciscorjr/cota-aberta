@@ -1,6 +1,6 @@
 # Cota Aberta: especificação
 
-Versão 1.1, 23/12/2026. "Cota Aberta" é nome provisório.
+Versão 1.2, 23/12/2026. "Cota Aberta" é nome provisório.
 
 Site gratuito e sem anúncios que mostra quanto cada deputado federal usou da cota parlamentar (CEAP), só com dados oficiais da Câmara e as mesmas regras para todos.
 
@@ -61,6 +61,7 @@ cota-aberta/
 │           ├── usage.rs     # Sign rule
 │           ├── quota.rs     # Base quota tables and proration
 │           ├── period.rs    # Legislatures, partial and settled months
+│           ├── exercise.rs  # Days in office
 │           ├── ranking.rs   # Eligibility, order and ties
 │           └── privacy.rs   # CPF masking
 ├── src/                     # Laravel: routes, jobs, models, cache
@@ -141,6 +142,7 @@ O uso de um mês pode ser negativo. Não limite a zero.
 | Percentual da cota-base | Total ÷ soma das cotas-base mensais × 100 |
 
 - A cota-base do mês usa o estado do deputado, a tabela vigente e os dias de exercício.
+- O dia da entrada e o da saída contam como dias de exercício (Ato da Mesa 43/2009, art. 11 e 12). Na suspensão, o dia em que ela começa não conta.
 - Licença sem convocação de suplente não reduz a cota-base.
 - Adicionais por cargo ficam fora da conta. Quem ocupou cargo que pode gerar adicional recebe o aviso "Ocupou cargo que pode aumentar a cota".
 - Percentual acima de 100% é mantido e explicado.
@@ -180,6 +182,10 @@ O perfil separa a missão oficial. O total geral da página inicial a soma em "P
 ### 5.7 Lideranças partidárias
 
 Suas despesas não são atribuídas a nenhum deputado e ficam fora do ranking e do total da página inicial.
+
+### 5.8 Pessoas sem mandato na legislatura
+
+Algumas pessoas têm lançamentos sem ter exercido mandato na legislatura: são acertos de mandatos anteriores. Elas ficam fora da contagem de deputados, do ranking e das medianas.
 
 ## 6. Cota-base mensal (R$)
 
@@ -224,24 +230,27 @@ Dinheiro sempre em centavos, `BIGINT`. Datas em UTC, exibidas no horário de Bra
 | `ingestion_runs` | situação, início, fim, motivo, alertas e variação aceita de cada execução |
 | `imports` | ano, SHA-256, tamanho, linhas, caminho do original, situação (`ready`, `rejected`, `pruned`), data da coleta |
 | `ingestion_run_imports` | qual importação de cada ano a execução validou |
-| `snapshots` | número, execução e data de publicação |
+| `snapshots` | número, execução, data de publicação, cadastro, último mês consolidado e SHA-256 da tabela da cota-base |
+| `registry_imports` | SHA-256, contagens, caminho do original e situação de cada cadastro |
+| `registry_parts` | partes do cadastro, temporárias, de uma execução |
 | `snapshot_imports` | qual importação de cada ano compõe a versão |
 | `current_snapshot` | uma linha, com a versão no ar |
 | `expenses` | despesas de uma importação, particionadas por `import_id` |
 | `deputies` | identificador da Câmara, nome, foto |
+| `deputy_events` | eventos do histórico, da 57ª legislatura em diante |
 | `deputy_terms` | estado, início e fim de cada período de exercício |
 | `deputy_parties` | partido e período |
 | `deputy_roles` | cargo que gera aviso e período |
 | `base_quotas` | UF, valor, início e fim da vigência |
-| `deputy_period_totals` | por versão: total, cota-base, dias, percentual, elegibilidade |
-| `deputy_month_totals` | por versão: uso por mês e categoria |
+| `deputy_months` | por versão: dias de exercício, cota-base e total de cada mês |
+| `category_months` | por versão: uso por mês e categoria |
 | `supplier_totals` | por versão: valor por CNPJ, deputado e ano |
 | `changes` | valores que mudaram entre duas versões |
 
 Decisões:
 
 - **Importações são imutáveis.** Ano sem mudança reaproveita a importação anterior.
-- **A posição por filtro é calculada na consulta**, sobre `deputy_period_totals`. São no máximo algumas centenas de linhas por período.
+- **A posição por filtro é calculada na consulta**, sobre as somas de `deputy_months`. São no máximo algumas centenas de linhas por período.
 - **Dados cadastrais também precisam de versão.** Uma mudança em `deputy_terms` altera a cota-base; portanto, gera nova versão mesmo que nenhum CSV mude.
 - **Retenção:** as três últimas versões ficam no banco. Os arquivos originais ficam sempre no Object Storage, como prova da origem.
 - `cpf` do deputado, `txtPassageiro` e `nuCarteiraParlamentar` não são gravados no banco.
@@ -252,7 +261,7 @@ O arquivo original contém esses campos. Por isso, o bucket é **privado** e nã
 
 Roda às 09:00 UTC (5h em Manaus, 6h em Brasília).
 
-1. **Coordenar:** o agendador inicia uma execução, com uma cadeia de jobs: um por ano, em sequência, e a publicação no fim. Os dados cadastrais entram na fase 2.
+1. **Coordenar:** o agendador inicia uma execução, com uma cadeia de jobs: um por ano, a lista de deputados, os históricos em partes, o fechamento do cadastro e, no fim, o cálculo e a publicação. Uma execução com mais de 60 minutos é considerada parada.
 2. **Baixar:** calcula o SHA-256. Se já houver uma importação pronta com o mesmo arquivo, ela é reaproveitada.
 3. **Arquivar:** grava o original no bucket privado.
 4. **Carregar:** lê em fluxo e grava com `INSERT` de várias linhas, em blocos, em uma tabela nova, anexada a `expenses` como partição no fim. O ano é recarregado inteiro, sem upsert. O Laravel Rust 0.5 não expõe `COPY`.
@@ -261,7 +270,7 @@ Roda às 09:00 UTC (5h em Manaus, 6h em Brasília).
 7. **Publicar:** troca `current_snapshot` em uma transação.
 8. **Aquecer:** gera a página inicial, os rankings principais e os perfis mais prováveis.
 
-Se nada mudou, nenhuma versão é criada, mas o site registra a data da verificação.
+Se nada mudou, inclusive o último mês consolidado, nenhuma versão é criada, mas o site registra a data da verificação.
 
 **Limite importante:** a fila Flex encerra jobs em 90 segundos. Defina o timeout do job explicitamente, pois o padrão é 60. Se um ano não couber, divida em blocos de linhas. Todos os jobs podem ser repetidos sem duplicar dados.
 
@@ -275,7 +284,10 @@ Os limites percentuais são iniciais e devem ser ajustados com a experiência.
 | Todo valor numérico e todo mês válidos | Rejeita |
 | Linhas do ano não caíram mais de 2% | Rejeita |
 | Total de um ano encerrado não mudou mais de 1% | Rejeita |
-| Todo deputado com despesa tem cadastro e exercício (a partir da fase 2) | Rejeita |
+| Pessoa com despesa e sem exercício na legislatura | Publica com alerta, fora do ranking e da contagem |
+| Situação desconhecida, ou deputado sem nome, sem estado ou com dois estados na legislatura | Rejeita |
+| Deputado da versão no ar que sumiu do cadastro | Rejeita |
+| Menos de 495 ou mais de 516 em exercício em algum dia, sem contar o dia da saída | Rejeita |
 | Código de despesa desconhecido | Publica com alerta |
 | Uso com valor de documento igual a zero | Rejeita |
 
@@ -395,7 +407,9 @@ O botão fica em todas as páginas e a escolha vai para o `localStorage`. Na pri
 | 2026 | 171.674.090,13 |
 | **Soma** | **920.350.296,26** |
 
-São 657 deputados e 837.158 lançamentos. SHA-256 dos arquivos:
+São 657 pessoas e 837.158 lançamentos. Dez delas não exerceram mandato na 57ª legislatura e somam −R$ 20.047,43. Os **647 deputados** da 57ª até ago/2026 somam **R$ 920.370.343,69**.
+
+SHA-256 dos arquivos:
 
 ```text
 7868cf4092a6e4b630344770f8656eef9f4f8e0395e6ac13febe7f382e628000  Ano-2023.csv
@@ -471,7 +485,8 @@ Pronto quando a imagem do cartão é gerada, a prévia aparece no WhatsApp e os 
 | Confirmar a vigência de março de 2026 | Lançamento |
 | Tabela de 2027 e novas despesas do Ato da Mesa 281/2026 | Dados de fev/2027 em diante |
 | Nome, domínio, responsável e e-mail de contato | Lançamento |
-| Limite de 30 minutos por execução: a cadeia de jobs passa dele com sete anos de dados | Dados de 2029 |
+| Limite de 60 minutos por execução: cabem 15 jobs, e em 2028 podem ser 16 | Dados de 2028 |
+| Deputado que sumir da lista bloqueia a publicação: criar um comando para aceitar o caso após conferência manual | Lançamento |
 | Prazo de 5 dias úteis para correções | Lançamento |
 | Revisão de advogado: LGPD, direito de resposta e linguagem | Lançamento |
 | Conferir automaticamente todos os deputados com a página oficial | Lançamento |
