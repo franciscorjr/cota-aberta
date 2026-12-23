@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::io::{Cursor, Write};
 
-use laravel::http::client::{self, HttpFake, Request};
+use laravel::http::client::{self, FakeResponse, HttpFake, Request};
 use serde_json::{Value, json};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
@@ -109,6 +109,10 @@ pub fn url(year: i32) -> String {
     format!("https://www.camara.leg.br/cotas/Ano-{year}.csv.zip")
 }
 
+pub fn file(rows: &[Row]) -> FakeResponse {
+    client::response().body(zip(&csv(rows)))
+}
+
 /// Serves these files, and a registry of 513 deputies, as the Chamber would. Dropping the fake
 /// stops it.
 pub fn serve(files: &[(i32, &[Row])]) -> HttpFake {
@@ -116,9 +120,9 @@ pub fn serve(files: &[(i32, &[Row])]) -> HttpFake {
 }
 
 pub fn serve_with(files: &[(i32, &[Row])], registry: &Registry) -> HttpFake {
-    let http = files.iter().fold(client::fake(), |http, (year, rows)| {
-        http.with(&url(*year), client::response().body(zip(&csv(rows))))
-    });
+    let http = files
+        .iter()
+        .fold(client::fake(), |http, (year, rows)| http.with(&url(*year), file(rows)));
 
     registry.serve(http)
 }

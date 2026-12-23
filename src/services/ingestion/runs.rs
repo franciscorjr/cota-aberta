@@ -7,7 +7,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// A run that takes longer has lost its worker.
-pub const STALE_AFTER_MINUTES: i64 = 30;
+pub const STALE_AFTER_MINUTES: i64 = 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -83,6 +83,8 @@ pub enum Alert {
     CleanupFailed { import_id: i64 },
     HealthLeave { deputies: Vec<i32> },
     SettledDaysChanged { deputies: Vec<i32> },
+    WithoutExercise { deputies: Vec<i32> },
+    RegistryCleanupFailed,
 }
 
 impl fmt::Display for Alert {
@@ -102,6 +104,12 @@ impl fmt::Display for Alert {
             }
             Self::SettledDaysChanged { deputies } => {
                 write!(formatter, "the days in office of settled months changed: {deputies:?}")
+            }
+            Self::WithoutExercise { deputies } => {
+                write!(formatter, "expenses of people who were not in office: {deputies:?}")
+            }
+            Self::RegistryCleanupFailed => {
+                formatter.write_str("the old rows of the registry and the calculation could not be removed")
             }
         }
     }

@@ -5,6 +5,7 @@ mod sessions;
 
 use app::jobs::import_year::ImportYear;
 use app::jobs::publish_snapshot::PublishSnapshot;
+use app::jobs::registry::{CloseRegistry, ListDeputies};
 use app::services::ingestion::errors::ImportError;
 use app::services::ingestion::pipeline::{self, JOB_TRIES, StartError, worst_case_seconds};
 use app::services::ingestion::runs::{
@@ -469,7 +470,15 @@ async fn the_years_are_chained_before_the_publication(app: Application) -> larav
     pipeline::start(None).await?;
     let error = pipeline::start(None).await.unwrap_err();
 
-    jobs.assert_chained::<(ImportYear, ImportYear, ImportYear, ImportYear, PublishSnapshot)>();
+    jobs.assert_chained::<(
+        ImportYear,
+        ImportYear,
+        ImportYear,
+        ImportYear,
+        ListDeputies,
+        CloseRegistry,
+        PublishSnapshot,
+    )>();
     assert!(matches!(error.downcast_ref(), Some(StartError::AlreadyRunning)));
 
     Ok(())
@@ -496,8 +505,10 @@ async fn production_never_archives_to_a_local_disk(_app: Application) {
 #[test]
 fn a_run_ends_before_it_is_considered_stale() {
     assert_eq!(JOB_TRIES, 2);
-    assert_eq!(worst_case_seconds(5), 23 * 60);
-    assert!(worst_case_seconds(6) < STALE_AFTER_MINUTES * 60);
+    // Today: 649 deputies make five parts...
+    assert_eq!(worst_case_seconds(4, 5), 46 * 60);
+    // ...and 2027 may have up to 1,050. The limit must be reviewed before 2028.
+    assert!(worst_case_seconds(5, 7) < STALE_AFTER_MINUTES * 60);
 }
 
 #[laravel::test]

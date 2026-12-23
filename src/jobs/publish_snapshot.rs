@@ -1,8 +1,9 @@
 use laravel::queue::{Attempt, Queueable, job};
 
+use crate::services::calculation::NoBaseQuota;
 use crate::services::ingestion::pipeline::{JOB_TIMEOUT_SECONDS, RETRY_AFTER_SECONDS};
 use crate::services::ingestion::runs::RunNotActive;
-use crate::services::ingestion::snapshots::{self, YearNotImported};
+use crate::services::ingestion::snapshots::{self, RegistryNotImported, YearNotImported};
 
 /// Puts on the air what an ingestion run validated.
 #[derive(Queueable)]
@@ -14,7 +15,12 @@ pub struct PublishSnapshot {
 impl PublishSnapshot {
     async fn handle(self, attempt: &Attempt) -> laravel::Result<()> {
         match snapshots::publish(self.run_id).await {
-            Err(error) if error.is::<YearNotImported>() || error.is::<RunNotActive>() => {
+            Err(error)
+                if error.is::<YearNotImported>()
+                    || error.is::<RegistryNotImported>()
+                    || error.is::<NoBaseQuota>()
+                    || error.is::<RunNotActive>() =>
+            {
                 attempt.fail(error);
                 Ok(())
             }

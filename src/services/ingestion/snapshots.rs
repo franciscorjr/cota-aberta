@@ -1,12 +1,16 @@
 use std::ops::RangeInclusive;
 
-use cota_core::period::Date;
+use cota_core::period::{self, Date, legislature_days};
 use laravel::db::{self, AssertSqlSafe};
 use laravel::time::Timestamp;
+use laravel::time::civil;
 
 use super::importer::{LOCK_TIMEOUT, partition_name};
 use super::runs::{self, Alert, Run, RunStatus};
 use super::validation::Totals;
+use crate::services::calculation::{self, BaseQuotas};
+use crate::services::registry::content::civil_date;
+use crate::services::registry::parts::FIRST_LEGISLATURE;
 
 const FIRST_YEAR: i32 = 2023;
 /// Published versions whose rows stay in the database.
@@ -15,6 +19,19 @@ const KEPT_VERSIONS: i64 = 3;
 #[derive(Debug, thiserror::Error)]
 #[error("{0}: no validated import to publish")]
 pub struct YearNotImported(pub i32);
+
+#[derive(Debug, thiserror::Error)]
+#[error("no validated registry to publish")]
+pub struct RegistryNotImported;
+
+/// What a version is made of, besides its expenses. Versions older than the registry have none.
+#[derive(Debug, Default, PartialEq, db::FromRow)]
+struct Basis {
+    registry_import_id: Option<i64>,
+    /// The first day of the last settled month, which changes as days go by.
+    settled_until: Option<civil::Date>,
+    base_quotas_sha256: Option<String>,
+}
 
 #[derive(Debug, PartialEq, db::FromRow)]
 pub struct YearImport {
@@ -26,6 +43,8 @@ pub struct YearImport {
 pub struct Version {
     pub id: i64,
     pub published_at: Timestamp,
+    pub registry_import_id: Option<i64>,
+    pub settled_until: Option<civil::Date>,
 }
 
 #[derive(Debug, db::FromRow)]
@@ -40,9 +59,12 @@ pub struct PublishedImport {
 
 /// The version on the air.
 pub async fn current() -> laravel::Result<Option<Version>> {
-    db::query!("SELECT id, published_at FROM snapshots WHERE id = (SELECT snapshot_id FROM current_snapshot)")
-        .select_one_as()
-        .await
+    db::query!(
+        "SELECT id, published_at, registry_import_id, settled_until FROM snapshots
+         WHERE id = (SELECT snapshot_id FROM current_snapshot)"
+    )
+    .select_one_as()
+    .await
 }
 
 pub async fn published_imports(snapshot_id: i64) -> laravel::Result<Vec<PublishedImport>> {
@@ -115,10 +137,25 @@ async fn switch_version(run_id: i64) -> laravel::Result<RunStatus> {
             }
         }
 
-        let status = if imports == imports_of(current).await? {
+        let registry_import_id = ready_registry(&run).await?;
+        let quotas = BaseQuotas::load().await?;
+        let basis = Basis {
+            registry_import_id: Some(registry_import_id),
+            settled_until: settled_until(run.date()).map(civil_date),
+            base_quotas_sha256: Some(quotas.sha256.clone()),
+        };
+
+        let status = if imports == imports_of(current).await? && basis == basis_of(current).await? {
             RunStatus::Unchanged
         } else {
-            create_version(run_id, &imports).await?;
+            let snapshot_id = create_version(run_id, &imports, &basis).await?;
+            for alert in calculation::calculate(snapshot_id, registry_import_id, &quotas, run.date()).await? {
+                tracing::warn!(run_id, ?alert, "The calculation needs attention");
+                runs::alert(run_id, &alert).await?;
+            }
+            db::query!("UPDATE current_snapshot SET snapshot_id = {snapshot_id}")
+                .update()
+                .await?;
             RunStatus::Published
         };
         runs::finish(run_id, status, None).await?;
@@ -134,12 +171,45 @@ pub async fn imports_of(snapshot_id: Option<i64>) -> laravel::Result<Vec<YearImp
         .await
 }
 
-async fn create_version(run_id: i64, imports: &[YearImport]) -> laravel::Result<()> {
+/// The first day of the last settled month, once there is one.
+fn settled_until(today: Date) -> Option<Date> {
+    let (year, month) = period::last_settled_month(today);
+    let month = Date::first_of_month(year, month);
+
+    (month >= legislature_days(FIRST_LEGISLATURE).0).then_some(month)
+}
+
+/// Locks the registry the run validated, so that it can't be removed before the version uses it.
+async fn ready_registry(run: &Run) -> laravel::Result<i64> {
+    let registry_import_id = run.registry_import_id;
+
+    db::query!("SELECT id FROM registry_imports WHERE id = {registry_import_id} AND status = 'ready' FOR SHARE")
+        .select_one_as::<i64>()
+        .await?
+        .ok_or_else(|| RegistryNotImported.into())
+}
+
+async fn basis_of(snapshot_id: Option<i64>) -> laravel::Result<Basis> {
+    let basis = db::query!(
+        "SELECT registry_import_id, settled_until, base_quotas_sha256 FROM snapshots WHERE id = {snapshot_id}"
+    )
+    .select_one_as()
+    .await?;
+
+    Ok(basis.unwrap_or_default())
+}
+
+async fn create_version(run_id: i64, imports: &[YearImport], basis: &Basis) -> laravel::Result<i64> {
     let published_at = laravel::now().timestamp();
-    let snapshot_id: Option<i64> =
-        db::query!("INSERT INTO snapshots (run_id, published_at) VALUES ({run_id}, {published_at}) RETURNING id")
-            .insert_returning_id()
-            .await?;
+    let snapshot_id: i64 = db::query!(
+        "INSERT INTO snapshots (run_id, published_at, registry_import_id, settled_until, base_quotas_sha256)
+         VALUES ({run_id}, {published_at}, {basis.registry_import_id}, {basis.settled_until},
+                 {basis.base_quotas_sha256})
+         RETURNING id"
+    )
+    .insert_returning_id()
+    .await?
+    .ok_or_else(|| laravel::Error::msg("the version has no ID"))?;
     for YearImport { year, import_id } in imports {
         db::query!(
             "INSERT INTO snapshot_imports (snapshot_id, year, import_id) VALUES ({snapshot_id}, {year}, {import_id})"
@@ -147,11 +217,8 @@ async fn create_version(run_id: i64, imports: &[YearImport]) -> laravel::Result<
         .insert()
         .await?;
     }
-    db::query!("UPDATE current_snapshot SET snapshot_id = {snapshot_id}")
-        .update()
-        .await?;
 
-    Ok(())
+    Ok(snapshot_id)
 }
 
 /// Removes the rows of imports outside the last versions. The originals always stay archived. A
@@ -176,8 +243,60 @@ async fn prune(run_id: i64) -> laravel::Result<()> {
             runs::alert(run_id, &Alert::CleanupFailed { import_id }).await?;
         }
     }
+    if let Err(error) = remove_old_registries().await {
+        tracing::warn!(run_id, %error, "The old registry and calculation could not be removed");
+        runs::alert(run_id, &Alert::RegistryCleanupFailed).await?;
+    }
 
     Ok(())
+}
+
+async fn remove_old_registries() -> laravel::Result<()> {
+    db::transaction(async |_| {
+        db::query!(
+            "DELETE FROM registry_parts WHERE run_id NOT IN (SELECT id FROM ingestion_runs WHERE status = 'running')"
+        )
+        .delete()
+        .await?;
+        db::query!(
+            "DELETE FROM deputy_months WHERE snapshot_id NOT IN
+                 (SELECT id FROM snapshots ORDER BY id DESC LIMIT {KEPT_VERSIONS})"
+        )
+        .delete()
+        .await?;
+        db::query!(
+            "DELETE FROM category_months WHERE snapshot_id NOT IN
+                 (SELECT id FROM snapshots ORDER BY id DESC LIMIT {KEPT_VERSIONS})"
+        )
+        .delete()
+        .await?;
+
+        let old: Vec<i64> = db::query!(
+            "UPDATE registry_imports SET status = 'pruned'
+             WHERE status = 'ready'
+               AND id NOT IN (SELECT registry_import_id FROM
+                                 (SELECT registry_import_id FROM snapshots ORDER BY id DESC LIMIT {KEPT_VERSIONS}) kept
+                              WHERE registry_import_id IS NOT NULL)
+               AND id NOT IN (SELECT registry_import_id FROM ingestion_runs
+                              WHERE status = 'running' AND registry_import_id IS NOT NULL)
+             RETURNING id"
+        )
+        .select_as()
+        .await?;
+        for import_id in old {
+            for table in ["deputy_parties", "deputy_terms", "deputy_events", "deputies"] {
+                db::default_connection()?
+                    .query(AssertSqlSafe(format!(
+                        "DELETE FROM {table} WHERE registry_import_id = {import_id}"
+                    )))
+                    .delete()
+                    .await?;
+            }
+        }
+
+        Ok(())
+    })
+    .await
 }
 
 async fn remove_rows(import_id: i64) -> laravel::Result<()> {

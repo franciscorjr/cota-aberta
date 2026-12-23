@@ -12,6 +12,12 @@ pub async fn expenses_status(console: &mut Console) -> laravel::Result<()> {
                 "Version {}, published at {}.",
                 version.id, version.published_at
             ));
+            if let Some((registry, settled_until)) = version.registry_import_id.zip(version.settled_until) {
+                console.line(format!(
+                    "Registry import {registry}. Settled until {}.",
+                    settled_until.strftime("%Y-%m")
+                ));
+            }
             let imports = snapshots::published_imports(version.id).await?;
             console.table(
                 [

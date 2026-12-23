@@ -20,11 +20,11 @@ async fn only_one_run_is_active(_app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
-async fn a_run_expires_after_thirty_minutes(app: Application) -> laravel::Result<()> {
+async fn a_run_expires_after_sixty_minutes(app: Application) -> laravel::Result<()> {
     app.freeze_time();
     let expired = runs::start(None).await?.unwrap();
 
-    app.travel(30.minutes());
+    app.travel(60.minutes());
     assert_eq!(runs::start(None).await?, None);
 
     app.travel(1.minutes());
