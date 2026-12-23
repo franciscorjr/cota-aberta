@@ -9,7 +9,7 @@ use laravel::task;
 use sha2::{Digest, Sha256};
 use zip::ZipArchive;
 
-use crate::support::hex;
+use crate::support::{hex, peak_memory};
 
 const FILE_URL: &str = "https://www.camara.leg.br/cotas/Ano-{year}.csv.zip";
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(80);
@@ -148,14 +148,4 @@ pub fn digest_csv(zip: &[u8], max_bytes: u64) -> Result<FileDigest, ProbeError> 
         bytes,
         sha256: hex(&hasher.finalize()),
     })
-}
-
-/// The process's peak resident memory, which only Linux reports here.
-fn peak_memory() -> Option<String> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-
-    status
-        .lines()
-        .find_map(|line| line.strip_prefix("VmHWM:"))
-        .map(|peak| peak.trim().to_owned())
 }

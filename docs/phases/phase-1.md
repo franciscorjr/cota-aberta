@@ -118,7 +118,7 @@ Cuidados:
 - **Pior caso da cadeia:** cada job leva até 85 + 60 + 85 = 230 segundos. Com cinco anos e a publicação, são 23 minutos, abaixo dos 30 da execução vencida. O limite é atingido com sete anos, em 2029; antes disso, é preciso rever os tempos.
 - O Postgres pode repetir o valor recebido na mensagem de erro. Por isso, os valores são convertidos antes do `INSERT`, e o erro do banco é trocado por outro, só com o ano, as linhas e o código.
 - Em produção, a importação é recusada se o disco padrão for local: o original iria para um disco temporário e se perderia.
-- A mensagem de erro cita ano, linha e coluna, **nunca o conteúdo da linha**.
+- A mensagem de erro cita ano, linha e coluna, **nunca o conteúdo da linha**. A linha é a do lançamento, igual a `row_number`: o CSV tem quebras de linha dentro de campos.
 
 ### 1.4 Validar e publicar
 
