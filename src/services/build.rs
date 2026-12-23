@@ -1,0 +1,68 @@
+use std::fmt::Write as _;
+use std::fs::File;
+use std::io::{self, Read};
+use std::path::PathBuf;
+
+use laravel::config::Section;
+use laravel::config::app::App;
+use laravel::container::singleton;
+use sha2::{Digest, Sha256};
+
+/// Identifies the deployed code and assets, so cached HTML never outlives them.
+pub struct Build {
+    pub id: String,
+}
+
+impl Build {
+    /// Hashes every file in order. A missing file counts as absent rather than as empty.
+    pub fn from_files(paths: &[PathBuf]) -> io::Result<Self> {
+        let mut hasher = Sha256::new();
+
+        for path in paths {
+            match File::open(path) {
+                Ok(file) => {
+                    hasher.update([1]);
+                    hasher.update(digest(file)?);
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => hasher.update([0]),
+                Err(error) => return Err(error),
+            }
+        }
+
+        Ok(Self {
+            id: hex(&hasher.finalize()[..8]),
+        })
+    }
+}
+
+#[singleton]
+async fn build(app: Section<App>) -> laravel::Result<Build> {
+    let paths = [
+        app.public_path("build/manifest.json"),
+        std::env::current_exe()?,
+        app.resource_path("views/app.html"),
+        app.base_path.join("bootstrap/ssr/app.js"),
+    ];
+
+    Ok(laravel::task::spawn_blocking(move || Build::from_files(&paths)).await??)
+}
+
+fn digest(mut file: File) -> io::Result<[u8; 32]> {
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0; 64 * 1024];
+
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            return Ok(hasher.finalize().into());
+        }
+        hasher.update(&buffer[..read]);
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().fold(String::new(), |mut hex, byte| {
+        let _ = write!(hex, "{byte:02x}");
+        hex
+    })
+}

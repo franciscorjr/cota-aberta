@@ -1,0 +1,67 @@
+use std::fs;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+
+use laravel::axum::routing::post;
+use laravel::axum::{self, Json, Router};
+use laravel::foundation::ApplicationBuilder;
+use laravel::testing::prelude::json;
+use serde_json::Value;
+
+/// Stands in for the Inertia SSR server, on its own port and application directory.
+pub struct FakeSsr {
+    pub base_path: PathBuf,
+    renders: Arc<AtomicUsize>,
+}
+
+impl FakeSsr {
+    pub async fn start() -> Self {
+        let renders = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&renders);
+        let router = Router::new().route(
+            "/__inertia_ssr",
+            post(async move |Json(page): Json<Value>| {
+                counter.fetch_add(1, Ordering::SeqCst);
+                tokio::time::sleep(Duration::from_millis(50)).await;
+
+                Json(json!({ "head": [], "body": format!("<div id=\"app\">{page}</div>") }))
+            }),
+        );
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+        let base_path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("ssr-{port}"));
+        let _ = fs::remove_dir_all(&base_path);
+        fs::create_dir_all(base_path.join("public")).unwrap();
+        fs::create_dir_all(base_path.join("resources/views")).unwrap();
+        fs::copy(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/resources/views/app.html"),
+            base_path.join("resources/views/app.html"),
+        )
+        .unwrap();
+        fs::write(base_path.join("public/hot"), format!("http://127.0.0.1:{port}")).unwrap();
+
+        Self { base_path, renders }
+    }
+
+    /// An application whose pages this server renders.
+    pub fn app(&self) -> ApplicationBuilder {
+        app::testing::configure()
+            .with_env("INERTIA_SSR", "true")
+            .with_env("APP_BASE_PATH", self.base_path.to_string_lossy())
+    }
+
+    pub fn renders(&self) -> usize {
+        self.renders.load(Ordering::SeqCst)
+    }
+}
+
+impl Drop for FakeSsr {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.base_path);
+    }
+}

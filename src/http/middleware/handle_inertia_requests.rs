@@ -1,13 +1,29 @@
-use laravel::inertia::{self, Props, props};
+use laravel::context;
+use laravel::inertia::{self, Config, Props, RootPage, props};
 use laravel::prelude::*;
+use laravel::view::Html;
+
+use super::cache_pages::{CANONICAL_URL, SSR_MARKER};
 
 pub struct HandleInertiaRequests;
 
 impl inertia::Middleware for HandleInertiaRequests {
+    fn root_view(&self, page: &RootPage<'_>) -> laravel::Result<Html> {
+        let marker = if page.ssr() { SSR_MARKER } else { "" };
+
+        page.view("app").with_html("ssr_marker", Html::raw(marker)).render()
+    }
+
     async fn share(&self, _request: &Request) -> laravel::Result<Props> {
         Ok(props! {
             name => laravel::config().app.name.clone(),
         })
+    }
+
+    fn configure(&self, config: Config) -> Config {
+        // Inertia embeds the page's URL, and cached HTML must not carry one visitor's to another...
+        config
+            .resolve_url_using(|request| context::get_hidden(CANONICAL_URL).unwrap_or_else(|| request.url().to_owned()))
     }
 
     fn error_page(&self) -> Option<&str> {

@@ -28,6 +28,22 @@ pub struct RankingFilters {
     pub sentido: Direction,
 }
 
+impl RankingFilters {
+    /// The ranking's URL with every filter, always in the same order.
+    pub fn url(&self) -> String {
+        let period = match self.periodo {
+            Period::Y2025 => "2025",
+            Period::Y2026 => "2026",
+        };
+        let direction = match self.sentido {
+            Direction::Maior => "maior",
+            Direction::Menor => "menor",
+        };
+
+        format!("/ranking?periodo={period}&sentido={direction}")
+    }
+}
+
 #[derive(Serialize)]
 struct Deputy {
     name: &'static str,

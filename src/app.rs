@@ -4,8 +4,9 @@ use laravel::http::middleware::{HandleCors, PreventRequestForgery};
 use laravel::session::StartSession;
 use laravel::{Application, inertia};
 
-use crate::http::middleware::HandleInertiaRequests;
+use crate::http::middleware::{HandleInertiaRequests, page_cache};
 use crate::routes;
+use crate::services::build::Build;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -22,8 +23,15 @@ pub fn configure() -> ApplicationBuilder {
                 web.remove::<StartSession>()
                     .remove::<EncryptCookies>()
                     .remove::<PreventRequestForgery>()
+                    // The page cache must wrap Inertia, which renders after route middleware...
+                    .prepend(page_cache)
                     .append(inertia::middleware(HandleInertiaRequests));
             });
+        })
+        .booted(async |app| {
+            app.resolve::<Build>().await?;
+
+            Ok(())
         })
 }
 
