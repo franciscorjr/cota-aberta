@@ -15,6 +15,7 @@
         "check:fix": "vp check --fix"
     },
     "dependencies": {
+        "@fontsource-variable/public-sans": "^5.3.1",
         "@inertiajs/react": "^3.11.0",
         "@inertiajs/vite": "^3.11.0",
         "@tailwindcss/vite": "^4.3.3",
