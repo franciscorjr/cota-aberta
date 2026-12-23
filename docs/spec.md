@@ -99,7 +99,9 @@ Os endereços exatos de download e os campos da API devem ser confirmados na fas
 - `datEmissao` pode vir vazia (29.636 linhas). O mês da despesa é sempre `numAno` + `numMes`.
 - `vlrGlosa` e `vlrRestituicao` podem vir vazios.
 - `txtCNPJCPF` tem pontuação irregular. Guarde só os dígitos: 14 é CNPJ, 11 é CPF.
+- CPF também aparece em `txtNumero` (68 casos) e em `txtFornecedor`.
 - `ideCadastro` vazio indica liderança partidária, não deputado.
+- **`ideDocumento` é texto:** em 71.648 linhas de 2025 e 2026 não é um número, e em 17 está vazio.
 - **`ideDocumento` se repete e não serve como chave única.** Há também 31 linhas idênticas que a Câmara conta nos totais. Nunca remova duplicatas.
 
 ## 5. Regras de cálculo
@@ -218,8 +220,10 @@ Dinheiro sempre em centavos, `BIGINT`. Datas em UTC, exibidas no horário de Bra
 
 | Tabela | Conteúdo principal |
 |---|---|
-| `imports` | ano, SHA-256, tamanho, linhas, caminho do original, data da coleta |
-| `snapshots` | número, situação (`building`, `published`, `rejected`), data, motivo da rejeição |
+| `ingestion_runs` | situação, início, fim, motivo, alertas e variação aceita de cada execução |
+| `imports` | ano, SHA-256, tamanho, linhas, caminho do original, situação (`ready`, `rejected`, `pruned`), data da coleta |
+| `ingestion_run_imports` | qual importação de cada ano a execução validou |
+| `snapshots` | número, execução e data de publicação |
 | `snapshot_imports` | qual importação de cada ano compõe a versão |
 | `current_snapshot` | uma linha, com a versão no ar |
 | `expenses` | despesas de uma importação, particionadas por `import_id` |
@@ -247,10 +251,10 @@ O arquivo original contém esses campos. Por isso, o bucket é **privado** e nã
 
 Roda às 09:00 UTC (5h em Manaus, 6h em Brasília).
 
-1. **Coordenar:** o agendador cria um job por ano e um para os dados cadastrais.
-2. **Baixar:** calcula o SHA-256. Se for igual ao da última importação, termina.
+1. **Coordenar:** o agendador inicia uma execução, com uma cadeia de jobs: um por ano, em sequência, e a publicação no fim. Os dados cadastrais entram na fase 2.
+2. **Baixar:** calcula o SHA-256. Se já houver uma importação pronta com o mesmo arquivo, ela é reaproveitada.
 3. **Arquivar:** grava o original no bucket privado.
-4. **Carregar:** lê em fluxo e grava com `COPY` em uma partição nova. O ano é recarregado inteiro, sem upsert.
+4. **Carregar:** lê em fluxo e grava com `INSERT` de várias linhas, em blocos, em uma tabela nova, anexada a `expenses` como partição no fim. O ano é recarregado inteiro, sem upsert. O Laravel Rust 0.5 não expõe `COPY`.
 5. **Validar:** aplica a tabela abaixo.
 6. **Calcular:** gera os totais da nova versão.
 7. **Publicar:** troca `current_snapshot` em uma transação.
@@ -270,7 +274,7 @@ Os limites percentuais são iniciais e devem ser ajustados com a experiência.
 | Todo valor numérico e todo mês válidos | Rejeita |
 | Linhas do ano não caíram mais de 2% | Rejeita |
 | Total de um ano encerrado não mudou mais de 1% | Rejeita |
-| Todo deputado com despesa tem cadastro e exercício | Rejeita |
+| Todo deputado com despesa tem cadastro e exercício (a partir da fase 2) | Rejeita |
 | Código de despesa desconhecido | Publica com alerta |
 | Uso com valor de documento igual a zero | Rejeita |
 
@@ -347,7 +351,7 @@ O botão fica em todas as páginas e a escolha vai para o `localStorage`. Na pri
 
 ## 11. Privacidade e segurança
 
-- CPF nunca aparece inteiro, inclusive quando faz parte do nome de uma empresa individual. A máscara é aplicada **antes de gravar no banco**.
+- CPF nunca aparece inteiro, inclusive quando faz parte do nome de uma empresa individual ou do número do documento. A máscara é aplicada **antes de gravar no banco**.
 - Pessoa física aparece na despesa sem link para página própria.
 - Nome de passageiro nunca é gravado nem exibido.
 - Notas fiscais são só links para a Câmara. O site não guarda cópia.
@@ -430,11 +434,11 @@ Se o Inertia não aceitar páginas sem sessão, ou se o middleware não puder gu
 
 ### Fase 1: ingestão
 
-Pronto quando os quatro anos carregam na nuvem, rodar de novo sem mudança não cria versão e um arquivo corrompido é rejeitado sem afetar o site.
+Pronto quando os quatro anos carregam na nuvem, o teste principal passa, rodar de novo sem mudança não cria versão e um arquivo corrompido é rejeitado sem afetar o site.
 
 ### Fase 2: cálculo
 
-Pronto quando o teste principal e os totais de referência passam, e a cota-base usa os dias de exercício da API.
+Pronto quando os totais de referência passam, e a cota-base usa os dias de exercício da API.
 
 ### Fase 3: perfil e ranking
 
