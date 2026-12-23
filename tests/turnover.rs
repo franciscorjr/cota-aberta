@@ -5,7 +5,10 @@ mod chamber;
 
 use app::services::ingestion::runs::{self, Alert, Run, RunStatus};
 use app::services::ingestion::{pipeline, snapshots};
-use chamber::{Deputy, FIRST_DEPUTY, Registry, Row, event, event_with, listed, row, serve_with};
+use app::services::periods;
+use chamber::{Deputy, FIRST_DEPUTY, Registry, Row, event, event_with, file, listed, row, url};
+use cota_core::ranking::{Direction, Measure, rank};
+use laravel::http::client::{self, HttpFake};
 use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -23,10 +26,18 @@ fn january(year: i32) -> Row {
 
 /// Runs an ingestion where 2027 has this many rows.
 async fn ingest(app: &Application, time: &str, count: usize, registry: &Registry) -> Run {
+    ingest_through(client::fake(), app, time, count, registry).await
+}
+
+/// The same, with some answers already faked.
+async fn ingest_through(http: HttpFake, app: &Application, time: &str, count: usize, registry: &Registry) -> Run {
     app.travel_to(time.parse::<Timestamp>().unwrap());
-    let files = YEARS.map(|year| (year, vec![january(year); if year == 2027 { count } else { 200 }]));
-    let files = files.each_ref().map(|(year, rows)| (*year, rows.as_slice()));
-    let _http = serve_with(&files, registry);
+    let http = YEARS.into_iter().fold(http, |http, year| {
+        let rows = vec![january(year); if year == 2027 { count } else { 200 }];
+
+        http.with(&url(year), file(&rows))
+    });
+    let _http = registry.serve(http);
     let _ = pipeline::start(None).await;
 
     runs::last().await.unwrap().unwrap()
@@ -107,6 +118,122 @@ async fn a_new_legislature_is_published_while_deputies_take_office(app: Applicat
         json!({ "deputy_id": FIRST_DEPUTY, "year": 2027, "month": 2 }),
     )
     .await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_new_list_may_be_empty_only_in_the_first_month(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    ingest(&app, "2027-01-30T09:00:00Z", 200, &Registry::default()).await;
+
+    for (time, count, last_day) in [
+        ("2027-02-01T09:00:00Z", 201, "2027-02-01"),
+        ("2027-02-28T09:00:00Z", 202, "2027-02-28"),
+    ] {
+        let run = ingest(&app, time, count, &ended()).await;
+
+        assert_eq!(run.status, RunStatus::Published, "{:?}", run.reason);
+        assert_eq!(
+            run.alerts,
+            [
+                Alert::UnusualSeats {
+                    days: vec![("2027-02-01".into(), last_day.into())],
+                    fewest: 0,
+                    most: 0,
+                },
+                Alert::EmptyList { legislature: 58 },
+            ]
+        );
+        assert_eq!(snapshots::current_totals(2027).await?.unwrap().rows, count as i32);
+    }
+
+    let run = ingest(&app, "2027-03-01T09:00:00Z", 203, &ended()).await;
+    assert_eq!(run.status, RunStatus::Failed);
+    assert_eq!(
+        run.reason.as_deref(),
+        Some("the registry is incomplete: the list of legislature 58 is empty")
+    );
+    assert_eq!(snapshots::current_totals(2027).await?.unwrap().rows, 202);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_failed_answer_is_never_an_empty_list(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    ingest(&app, "2027-01-30T09:00:00Z", 200, &Registry::default()).await;
+    let list = |legislature: i32| format!("*/deputados?idLegislatura={legislature}&*");
+
+    type Failure<'a> = &'a dyn Fn(HttpFake) -> HttpFake;
+    let cases: [(Failure, &str); 5] = [
+        (
+            &|http| http.with(&list(58), client::failed_connection()),
+            "the connection to the Chamber failed for the list of legislature 58",
+        ),
+        (
+            &|http| http.with(&list(58), 503),
+            "the Chamber answered the list of legislature 58 with status 503",
+        ),
+        (
+            &|http| http.with(&list(58), 404),
+            "the Chamber answered the list of legislature 58 with status 404",
+        ),
+        (
+            &|http| http.with(&list(58), json!({ "erro": "invented" })),
+            "the Chamber's answer to the list of legislature 58 doesn't have the expected format",
+        ),
+        (
+            &|http| http.with(&list(57), json!({ "dados": [], "links": [] })),
+            "the registry is incomplete: the list of legislature 57 is empty",
+        ),
+    ];
+    for (fail, reason) in cases {
+        let run = ingest_through(fail(client::fake()), &app, "2027-02-03T09:00:00Z", 201, &ended()).await;
+
+        assert_eq!((run.status, run.reason.as_deref()), (RunStatus::Failed, Some(reason)));
+    }
+    assert_eq!(snapshots::current_totals(2027).await?.unwrap().rows, 200);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_listed_deputy_without_events_uses_the_name_of_the_list(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    ingest(&app, "2027-01-30T09:00:00Z", 200, &Registry::default()).await;
+    let id = FIRST_DEPUTY + 600;
+    let with_name = |name: serde_json::Value| {
+        let mut registry = ended();
+        let row = listed(id, &[("idLegislatura", json!(58)), ("nome", name)]);
+        let deputy = Deputy {
+            listed: vec![row],
+            events: Vec::new(),
+        };
+        registry.0.insert(id, deputy);
+
+        registry
+    };
+
+    for name in [json!(null), json!(" ")] {
+        let run = ingest(&app, "2027-02-03T09:00:00Z", 201, &with_name(name)).await;
+        assert_eq!(run.status, RunStatus::Rejected);
+        assert_eq!(
+            run.reason.as_deref(),
+            Some("the registry was rejected: deputy 900601 has no name")
+        );
+    }
+
+    let run = ingest(&app, "2027-02-03T09:00:00Z", 201, &with_name(json!("Eleita Inventada"))).await;
+    assert_eq!(run.status, RunStatus::Published, "{:?}", run.reason);
+    app.assert_database_has("deputies", json!({ "deputy_id": id, "name": "Eleita Inventada" }))
+        .await;
+    app.assert_database_missing("deputy_terms", json!({ "deputy_id": id }))
+        .await;
+    let version = snapshots::current().await?.unwrap();
+    let uses = periods::uses(version.id, (2027, 2), (2027, 2)).await?;
+    assert!(!periods::deputies(&uses).contains(&id));
+    assert!(rank(&uses, Measure::QuotaShare, Direction::HighestUse).is_empty());
 
     Ok(())
 }

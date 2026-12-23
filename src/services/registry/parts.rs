@@ -25,7 +25,13 @@ pub async fn store_list(run_id: i64) -> laravel::Result<Vec<i32>> {
     if load::<Vec<ListedDeputy>>(run_id, LIST).await?.is_none() {
         let mut deputies = Vec::new();
         for legislature in FIRST_LEGISLATURE..=last_legislature(&run) {
-            deputies.extend(api::deputies(legislature).await?);
+            let listed = api::deputies(legislature).await?;
+            if listed.is_empty() && !may_be_empty(&run, legislature) {
+                return Err(
+                    RegistryError::Incomplete(format!("the list of legislature {legislature} is empty")).into(),
+                );
+            }
+            deputies.extend(listed);
         }
         store(run_id, LIST, &deputies).await?;
     }
@@ -76,6 +82,13 @@ pub fn last_legislature(run: &Run) -> i32 {
     let date = run.date();
 
     period::legislature(date.year, date.month)
+}
+
+/// The Chamber may take the first month of a new legislature to list its deputies.
+fn may_be_empty(run: &Run, legislature: i32) -> bool {
+    let (today, first_day) = (run.date(), period::legislature_days(legislature).0);
+
+    legislature > FIRST_LEGISLATURE && (today.year, today.month) == (first_day.year, first_day.month)
 }
 
 async fn active_run(run_id: i64) -> laravel::Result<Run> {

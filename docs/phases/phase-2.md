@@ -99,6 +99,7 @@ category_months    snapshot_id, deputy_id, year, month, category, used_cents
 - `snapshots` também guarda o SHA-256 da tabela da cota-base usada no cálculo.
 - `ingestion_runs` ganha `registry_import_id`, o cadastro que a execução validou.
 - `deputies.name` é o nome eleitoral do evento mais recente. Os eventos trazem o nome em maiúsculas; quando a lista tem o mesmo nome, vale a grafia dela.
+- Um deputado listado sem nenhum evento usa o nome da lista. Ele tem zero dia de exercício e fica fora da contagem e do ranking. Sem nome nos dois lugares, o cadastro é rejeitado.
 - `category_months.category` usa as sete categorias de exibição, com a missão oficial separada.
 - As pessoas sem mandato na legislatura têm linha em `deputy_months`, com zero dia e zero cota-base, e não aparecem em `deputies`.
 - `base_quotas` recebe por migração as 27 linhas de cada tabela da seção 6 da especificação.
@@ -110,7 +111,7 @@ category_months    snapshot_id, deputy_id, year, month, category, used_cents
 
 - Listar os deputados da legislatura do mês corrente e das anteriores a partir da 57ª.
 - Consultar os históricos em jobs de até 150 deputados, com 4 consultas ao mesmo tempo.
-- Repetir falhas de conexão, 429 e 5xx, respeitando `Retry-After`. Um deputado sem resposta derruba a coleta; nunca seguir com dados incompletos.
+- Repetir falhas de conexão, 429 e 5xx, respeitando `Retry-After`. Um deputado sem resposta derruba a coleta; nunca seguir com dados incompletos. Falha de conexão ou resposta com erro não conta como lista vazia.
 - Identificar o projeto no `User-Agent`, com o endereço do repositório.
 - O job da lista guarda o que leu e põe as partes na cadeia, logo antes do fechamento. Uma nova tentativa usa a lista guardada, sem repetir partes.
 - Juntar as partes, ordenar tudo de forma fixa e calcular o SHA-256. Conteúdo igual reaproveita a importação.
@@ -126,6 +127,7 @@ Se a compactação exigir uma biblioteca nova, pare e pergunte.
 |---|---|
 | Situação desconhecida | Rejeita |
 | Deputado sem nome ou sem estado, ou com mais de um estado na mesma legislatura | Rejeita |
+| Lista de uma legislatura nova vazia | Publica com alerta, só no mês em que ela começa. Nos outros casos, a coleta falha |
 | Deputado da versão no ar que sumiu. Pulada se essa versão não tiver cadastro | Rejeita |
 | Em algum dia desde 1º/2/2023, menos de 495 ou mais de 516 em exercício, sem contar o dia da saída | Rejeita se o dia for de mês consolidado. Nos outros meses, publica com alerta, com as datas e a menor e a maior soma |
 | Dias de exercício já consolidados mudaram | Publica com alerta e lista os deputados |
@@ -196,6 +198,8 @@ Use deputados e históricos **inventados**.
 - [x] Pessoa sem mandato fica fora da contagem de deputados, do ranking e do grupo usado nas medianas.
 - [x] A verificação de deputado que sumiu é pulada quando a versão no ar não tem cadastro.
 - [x] Na virada da legislatura, com poucas posses registradas, as despesas novas são publicadas com alerta.
+- [x] A lista vazia da 58ª é aceita com alerta só em fevereiro de 2027; uma resposta com erro, nunca.
+- [x] Deputado listado sem eventos usa o nome da lista.
 - [x] A soma dos anos é igual ao total da legislatura.
 - [x] Só a mudança do último mês consolidado cria versão.
 - [x] Repetir a execução sem mudança resulta em `unchanged`.
@@ -238,8 +242,7 @@ Quando a cadeira troca de mãos no mesmo dia, a Câmara dá a cota daquele dia a
 
 - **Limite de 60 minutos.** Cabem 15 jobs. Em 2028, com seis anos e cerca de 1.000 deputados, seriam 16. Rever antes de 2028.
 - **Virada para a 58ª, em 1º/2/2027.** O limite diário não bloqueia mais, mas estes casos ainda bloqueiam:
-  - a lista da 58ª vazia, como a API responde em 23/12/2026;
-  - deputado novo na lista, mas ainda sem nenhum evento no histórico;
+  - a lista da 58ª vazia depois de fevereiro de 2027;
   - deputado listado sem estado, ou evento sem partido;
   - arquivo de despesas de 2027 inexistente ou vazio, que a fase 1 só aceita em janeiro.
 - **Posses atrasadas.** Se algum dia de fevereiro de 2027 continuar fora do limite, o cadastro passa a ser rejeitado quando o mês for consolidado, em 29/5/2027.

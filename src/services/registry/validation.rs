@@ -82,6 +82,14 @@ pub fn check(registry: &Registry, today: Date, published: Option<&Published>) ->
         check_missing(registry, published)?;
     }
     let mut alerts = Vec::from_iter(check_seats(&exercises, today)?);
+    let legislature = period::legislature(today.year, today.month);
+    if !registry
+        .deputies
+        .iter()
+        .any(|deputy| deputy.listed.iter().any(|row| row.legislature == legislature))
+    {
+        alerts.push(Alert::EmptyList { legislature });
+    }
     let health_leaves = exercises
         .iter()
         .filter(|(_, exercise)| !exercise.health_leaves.is_empty());

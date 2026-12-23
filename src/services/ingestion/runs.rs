@@ -90,6 +90,9 @@ pub enum Alert {
     CleanupFailed {
         import_id: i64,
     },
+    EmptyList {
+        legislature: i32,
+    },
     HealthLeave {
         deputies: Vec<i32>,
     },
@@ -116,6 +119,12 @@ impl fmt::Display for Alert {
             Self::EmptyFile { year } => write!(formatter, "{year}: the file has no rows yet"),
             Self::CleanupFailed { import_id } => {
                 write!(formatter, "the old rows of import {import_id} could not be removed")
+            }
+            Self::EmptyList { legislature } => {
+                write!(
+                    formatter,
+                    "the Chamber doesn't list any deputy of legislature {legislature} yet"
+                )
             }
             Self::HealthLeave { deputies } => {
                 write!(

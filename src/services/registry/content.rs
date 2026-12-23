@@ -104,8 +104,16 @@ impl Registry {
 
 impl Deputy {
     /// The electoral name in the most recent event. Events have it in capitals, so the spelling of
-    /// the list is used when it is the same name.
+    /// the list is used when it is the same name. A deputy without events has only the list's name.
     pub fn name(&self) -> Option<&str> {
+        if self.events.is_empty() {
+            return self
+                .listed
+                .iter()
+                .max_by_key(|row| row.legislature)
+                .and_then(|row| row.name.as_deref())
+                .filter(|name| !name.is_empty());
+        }
         let latest = self
             .events
             .iter()

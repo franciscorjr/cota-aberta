@@ -51,7 +51,7 @@ struct EventRow {
     id_legislatura: i32,
 }
 
-/// Everyone who appears in a legislature. A deputy has a row for each party.
+/// Everyone who appears in a legislature, which may be no one yet. A deputy has a row for each party.
 pub async fn deputies(legislature: i32) -> Result<Vec<ListedDeputy>, RegistryError> {
     let what = format!("the list of legislature {legislature}");
     let mut deputies = Vec::new();
@@ -60,9 +60,6 @@ pub async fn deputies(legislature: i32) -> Result<Vec<ListedDeputy>, RegistryErr
         let url = format!("{API_URL}/deputados?idLegislatura={legislature}&ordem=ASC&ordenarPor=nome&pagina={page}");
         let answer: Answer<DeputyRow> = get(&url, &what).await?;
         let has_next = answer.links.iter().any(|link| link.rel == "next");
-        if answer.dados.is_empty() && page == 1 {
-            return Err(RegistryError::Incomplete(format!("{what} is empty")));
-        }
         deputies.extend(answer.dados.into_iter().map(|row| ListedDeputy {
             id: row.id,
             legislature: row.id_legislatura,

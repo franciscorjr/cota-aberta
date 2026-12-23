@@ -286,8 +286,9 @@ Os limites percentuais são iniciais e devem ser ajustados com a experiência.
 | Linhas do ano não caíram mais de 2% | Rejeita |
 | Total de um ano encerrado não mudou mais de 1% | Rejeita |
 | Pessoa com despesa e sem exercício na legislatura | Publica com alerta, fora do ranking e da contagem |
-| Situação desconhecida, ou deputado sem nome, sem estado ou com dois estados na legislatura | Rejeita |
+| Situação desconhecida, ou deputado sem nome (o da lista só vale para quem não tem evento), sem estado ou com dois estados na legislatura | Rejeita |
 | Deputado da versão no ar que sumiu do cadastro | Rejeita |
+| Lista de deputados vazia | Falha. No mês em que uma legislatura começa, a lista dela pode estar vazia: publica com alerta |
 | Menos de 495 ou mais de 516 em exercício em algum dia, sem contar o dia da saída | Rejeita em mês consolidado; nos outros, publica com alerta |
 | Código de despesa desconhecido | Publica com alerta |
 | Uso com valor de documento igual a zero | Rejeita |
