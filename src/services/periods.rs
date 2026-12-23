@@ -1,6 +1,6 @@
 //! Adds up the months of a version.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use cota_core::quota;
 use cota_core::ranking::PeriodUse;
@@ -32,4 +32,21 @@ pub async fn uses(snapshot_id: i64, first: (i32, u8), last: (i32, u8)) -> larave
     }
 
     Ok(uses.into_values().collect())
+}
+
+/// Who was a deputy in the period.
+pub fn deputies(uses: &[PeriodUse]) -> BTreeSet<i32> {
+    uses.iter()
+        .filter(|person| person.is_deputy())
+        .map(|person| person.deputy_id)
+        .collect()
+}
+
+/// The total of a period for the deputies of its whole legislature, including those who weren't in
+/// office in the period itself. This way the years add up to the legislature.
+pub fn total_used_cents(uses: &[PeriodUse], legislature_deputies: &BTreeSet<i32>) -> i64 {
+    uses.iter()
+        .filter(|person| legislature_deputies.contains(&person.deputy_id))
+        .map(|person| person.used_cents)
+        .sum()
 }

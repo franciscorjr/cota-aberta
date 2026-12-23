@@ -22,11 +22,11 @@ const UNFINISHED: (i32, u8) = (2026, 12);
 
 /// The periods of the reference calculation, all until August 2026.
 pub const PERIODS: [Period; 5] = [
-    Period::new("2023", (2023, 2), (2023, 12), 566, 530),
-    Period::new("2024", (2024, 1), (2024, 12), 580, 558),
-    Period::new("2025", (2025, 1), (2025, 12), 578, 528),
-    Period::new("2026", (2026, 1), (2026, 8), 568, 542),
-    Period::new("57", (2023, 2), (2026, 8), 647, 631),
+    Period::new("2023", (2023, 2), (2023, 12), 566, 530, 23_161_906_784),
+    Period::new("2024", (2024, 1), (2024, 12), 580, 558, 25_302_249_140),
+    Period::new("2025", (2025, 1), (2025, 12), 578, 528, 26_405_469_432),
+    Period::new("2026", (2026, 1), (2026, 8), 568, 542, 17_167_409_013),
+    Period::new("57", (2023, 2), (2026, 8), 647, 631, 92_037_034_369),
 ];
 
 pub struct Period {
@@ -35,16 +35,26 @@ pub struct Period {
     pub last: (i32, u8),
     pub deputies: usize,
     pub ranked: usize,
+    /// Of every deputy of the legislature, so that the years add up to it.
+    pub used_cents: i64,
 }
 
 impl Period {
-    const fn new(name: &'static str, first: (i32, u8), last: (i32, u8), deputies: usize, ranked: usize) -> Self {
+    const fn new(
+        name: &'static str,
+        first: (i32, u8),
+        last: (i32, u8),
+        deputies: usize,
+        ranked: usize,
+        used_cents: i64,
+    ) -> Self {
         Self {
             name,
             first,
             last,
             deputies,
             ranked,
+            used_cents,
         }
     }
 }
@@ -95,7 +105,7 @@ pub struct ReferenceRow {
 pub struct Published {
     /// Base quota by deputy, year and month.
     pub quotas: HashMap<(i32, i32, u8), i64>,
-    /// In the order of [`PERIODS`].
+    /// In the order of [`PERIODS`], which ends with the whole legislature.
     pub periods: Vec<Vec<PeriodUse>>,
 }
 
@@ -170,11 +180,16 @@ pub fn compare(limits: &[OfficialLimit], rows: &[ReferenceRow], published: &Publ
         checks.extend(compare_limits(limits, published, status, name));
     }
     checks.extend(compare_calculation(rows, published));
+    let deputies = published
+        .periods
+        .last()
+        .map(|uses| periods::deputies(uses))
+        .unwrap_or_default();
     checks.extend(
         PERIODS
             .iter()
             .zip(&published.periods)
-            .map(|(period, uses)| count(period, uses)),
+            .map(|(period, uses)| summarize(period, uses, &deputies)),
     );
 
     checks
@@ -284,20 +299,25 @@ fn describe((days, base_quota_cents, used_cents): (i64, i64, i64)) -> String {
     )
 }
 
-/// How many people were deputies in the period, and how many of them are ranked.
-fn count(period: &Period, uses: &[PeriodUse]) -> Check {
-    let deputies: Vec<_> = uses.iter().filter(|person| person.is_deputy()).collect();
-    let ranked = deputies.iter().filter(|person| person.is_eligible()).count();
-    let used_cents = deputies.iter().map(|person| person.used_cents).sum();
+/// How many people were deputies in the period, how many of them are ranked, and the total used by
+/// the deputies of the legislature.
+fn summarize(period: &Period, uses: &[PeriodUse], legislature_deputies: &BTreeSet<i32>) -> Check {
+    let deputies = periods::deputies(uses).len();
+    let ranked = uses.iter().filter(|person| person.is_eligible()).count();
+    let used_cents = periods::total_used_cents(uses, legislature_deputies);
     let mut text = format!(
-        "{}: {} in office, {ranked} ranked, R$ {} used",
+        "{}: {deputies} in office, {ranked} ranked, R$ {} used",
         period.name,
-        deputies.len(),
         format_cents(used_cents)
     );
-    let passed = deputies.len() == period.deputies && ranked == period.ranked;
+    let passed = (deputies, ranked, used_cents) == (period.deputies, period.ranked, period.used_cents);
     if !passed {
-        text += &format!(" (expected {} and {})", period.deputies, period.ranked);
+        text += &format!(
+            " (expected {}, {} and R$ {})",
+            period.deputies,
+            period.ranked,
+            format_cents(period.used_cents)
+        );
     }
 
     Check {

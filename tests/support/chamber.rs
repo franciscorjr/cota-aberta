@@ -173,9 +173,14 @@ impl Registry {
 
         http.with(&format!("{API}*"), move |request: &Request| {
             let path = request.url().strip_prefix(API).unwrap();
-            if let Some(query) = path.strip_prefix("?idLegislatura=57&") {
+            if let Some(query) = path.strip_prefix("?idLegislatura=") {
                 assert!(query.ends_with("&pagina=1"));
-                let rows: Vec<_> = registry.values().flat_map(|deputy| deputy.listed.clone()).collect();
+                let legislature: i32 = query.split('&').next().unwrap().parse().unwrap();
+                let rows: Vec<_> = registry
+                    .values()
+                    .flat_map(|deputy| deputy.listed.clone())
+                    .filter(|row| row["idLegislatura"] == legislature)
+                    .collect();
 
                 return client::response().json(json!({ "dados": rows, "links": [{ "rel": "self", "href": "" }] }));
             }

@@ -26,7 +26,8 @@ Atualize `docs/spec.md` no primeiro commit:
 2. O número de deputados da 57ª até ago/2026 é **647**, com R$ 920.370.343,69. O número anterior, 657, incluía as 10 pessoas acima.
 3. O último mês consolidado passa a fazer parte da versão.
 4. O prazo para considerar uma execução parada sobe de 30 para 60 minutos.
-5. Despesa de quem não exerceu mandato na legislatura não rejeita a carga. A pessoa fica fora da contagem de deputados, do ranking e das medianas.
+5. O total em reais de um ano soma todos os deputados com exercício **na legislatura**, mesmo sem exercício naquele ano. Assim, a soma dos anos é o total da legislatura. Contagem, ranking e medianas usam só quem teve exercício no período.
+6. Despesa de quem não exerceu mandato na legislatura não rejeita a carga. A pessoa fica fora da contagem de deputados, do ranking e das medianas.
 
 ## Tarefas
 
@@ -126,7 +127,7 @@ Se a compactação exigir uma biblioteca nova, pare e pergunte.
 | Situação desconhecida | Rejeita |
 | Deputado sem nome ou sem estado, ou com mais de um estado na mesma legislatura | Rejeita |
 | Deputado da versão no ar que sumiu. Pulada se essa versão não tiver cadastro | Rejeita |
-| Em algum dia desde 1º/2/2023, menos de 495 ou mais de 516 em exercício, sem contar o dia da saída | Rejeita |
+| Em algum dia desde 1º/2/2023, menos de 495 ou mais de 516 em exercício, sem contar o dia da saída | Rejeita se o dia for de mês consolidado. Nos outros meses, publica com alerta, com as datas e a menor e a maior soma |
 | Dias de exercício já consolidados mudaram | Publica com alerta e lista os deputados |
 | Pessoa com despesa e sem exercício na legislatura | Publica; fica fora do ranking e da contagem de deputados |
 | Licença de saúde iniciada em exercício | Publica com alerta |
@@ -163,13 +164,15 @@ A comparação com o cálculo de referência vai sempre até ago/2026, mesmo que
 
 Também deve mostrar:
 
-| Período | Com exercício | No ranking |
-|---|---:|---:|
-| 2023, desde fevereiro | 566 | 530 |
-| 2024 | 580 | 558 |
-| 2025 | 578 | 528 |
-| 2026, até agosto | 568 | 542 |
-| 57ª, até ago/2026 | 647 | 631 |
+| Período | Com exercício | No ranking | Total usado (R$) |
+|---|---:|---:|---:|
+| 2023, desde fevereiro | 566 | 530 | 231.619.067,84 |
+| 2024 | 580 | 558 | 253.022.491,40 |
+| 2025 | 578 | 528 | 264.054.694,32 |
+| 2026, até agosto | 568 | 542 | 171.674.090,13 |
+| 57ª, até ago/2026 | 647 | 631 | 920.370.343,69 |
+
+O total é o dos deputados com exercício na legislatura até ago/2026.
 
 `expenses:verify` continua funcionando como antes. Os 657 daquele comando são pessoas com lançamentos, não deputados em exercício.
 
@@ -192,6 +195,8 @@ Use deputados e históricos **inventados**.
 - [x] Uma nova tentativa do job da lista não duplica as partes, e elas rodam antes do fechamento.
 - [x] Pessoa sem mandato fica fora da contagem de deputados, do ranking e do grupo usado nas medianas.
 - [x] A verificação de deputado que sumiu é pulada quando a versão no ar não tem cadastro.
+- [x] Na virada da legislatura, com poucas posses registradas, as despesas novas são publicadas com alerta.
+- [x] A soma dos anos é igual ao total da legislatura.
 - [x] Só a mudança do último mês consolidado cria versão.
 - [x] Repetir a execução sem mudança resulta em `unchanged`.
 - [x] Falha no cálculo mantém a versão anterior no ar.
@@ -232,6 +237,12 @@ Quando a cadeira troca de mãos no mesmo dia, a Câmara dá a cota daquele dia a
 ## Pendências para depois
 
 - **Limite de 60 minutos.** Cabem 15 jobs. Em 2028, com seis anos e cerca de 1.000 deputados, seriam 16. Rever antes de 2028.
+- **Virada para a 58ª, em 1º/2/2027.** O limite diário não bloqueia mais, mas estes casos ainda bloqueiam:
+  - a lista da 58ª vazia, como a API responde em 23/12/2026;
+  - deputado novo na lista, mas ainda sem nenhum evento no histórico;
+  - deputado listado sem estado, ou evento sem partido;
+  - arquivo de despesas de 2027 inexistente ou vazio, que a fase 1 só aceita em janeiro.
+- **Posses atrasadas.** Se algum dia de fevereiro de 2027 continuar fora do limite, o cadastro passa a ser rejeitado quando o mês for consolidado, em 29/5/2027.
 - **Deputado que sumir da lista** bloqueia a publicação, inclusive das despesas novas. Antes do lançamento, criar um comando para aceitar o caso após conferência manual.
 
 ## Resultados

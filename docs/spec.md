@@ -146,6 +146,7 @@ O uso de um mês pode ser negativo. Não limite a zero.
 - Licença sem convocação de suplente não reduz a cota-base.
 - Adicionais por cargo ficam fora da conta. Quem ocupou cargo que pode gerar adicional recebe o aviso "Ocupou cargo que pode aumentar a cota".
 - Percentual acima de 100% é mantido e explicado.
+- O total em reais de um ano soma todos os deputados com exercício na legislatura, mesmo sem exercício naquele ano, para a soma dos anos ser igual ao total da legislatura. Contagem, ranking e medianas usam só quem teve exercício no período.
 - Arredonde só na exibição: uma casa no percentual, duas em reais. A ordenação usa o valor sem arredondar.
 
 ### 5.3 Meses parciais e consolidados
@@ -287,7 +288,7 @@ Os limites percentuais são iniciais e devem ser ajustados com a experiência.
 | Pessoa com despesa e sem exercício na legislatura | Publica com alerta, fora do ranking e da contagem |
 | Situação desconhecida, ou deputado sem nome, sem estado ou com dois estados na legislatura | Rejeita |
 | Deputado da versão no ar que sumiu do cadastro | Rejeita |
-| Menos de 495 ou mais de 516 em exercício em algum dia, sem contar o dia da saída | Rejeita |
+| Menos de 495 ou mais de 516 em exercício em algum dia, sem contar o dia da saída | Rejeita em mês consolidado; nos outros, publica com alerta |
 | Código de despesa desconhecido | Publica com alerta |
 | Uso com valor de documento igual a zero | Rejeita |
 
@@ -485,6 +486,7 @@ Pronto quando a imagem do cartão é gerada, a prévia aparece no WhatsApp e os 
 | Confirmar a vigência de março de 2026 | Lançamento |
 | Tabela de 2027 e novas despesas do Ato da Mesa 281/2026 | Dados de fev/2027 em diante |
 | Nome, domínio, responsável e e-mail de contato | Lançamento |
+| Virada para a 58ª: casos que ainda bloqueiam a publicação, listados em `phases/phase-2.md` | 1º/2/2027 |
 | Limite de 60 minutos por execução: cabem 15 jobs, e em 2028 podem ser 16 | Dados de 2028 |
 | Deputado que sumir da lista bloqueia a publicação: criar um comando para aceitar o caso após conferência manual | Lançamento |
 | Prazo de 5 dias úteis para correções | Lançamento |

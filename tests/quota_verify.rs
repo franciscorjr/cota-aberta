@@ -40,6 +40,16 @@ fn reference_version() -> Published {
     }
 }
 
+#[test]
+fn the_years_add_up_to_the_legislature() {
+    let (years, legislature) = PERIODS.split_at(4);
+
+    assert_eq!(
+        years.iter().map(|period| period.used_cents).sum::<i64>(),
+        legislature[0].used_cents
+    );
+}
+
 fn problems(published: &Published) -> Vec<Check> {
     let mut checks = compare(&official_limits().unwrap(), &reference_rows().unwrap(), published);
     checks.retain(|check| check.outcome != Outcome::Passed);
@@ -155,7 +165,7 @@ fn differences_from_the_reference_calculation_are_listed_by_deputy() {
             "deputy 62881, 2023: expected 334 days, quota R$ 530701.27, used R$ 522110.96, \
              found 333 days, quota R$ 530701.27, used R$ 522110.96",
             "deputy 1, 2024: not in the reference",
-            "2024: 581 in office, 558 ranked, R$ 253028203.23 used (expected 580 and 558)",
+            "2024: 581 in office, 558 ranked, R$ 253022491.40 used (expected 580, 558 and R$ 253022491.40)",
         ]
     );
 }

@@ -377,6 +377,37 @@ async fn each_rule_rejects_the_registry(app: Application) -> laravel::Result<()>
 }
 
 #[laravel::test]
+async fn unusual_seats_in_open_months_only_raise_an_alert(app: Application) -> laravel::Result<()> {
+    in_june_2023(&app);
+    let _disk = storage::fake("local")?;
+    let mut registry = Registry::default();
+    for id in FIRST_DEPUTY..FIRST_DEPUTY + 19 {
+        registry.deputy(id).events.extend([
+            event("2023-05-10T10:00", "Licença"),
+            event("2023-05-12T10:00", "Exercício"),
+        ]);
+    }
+    for id in FIRST_DEPUTY..FIRST_DEPUTY + 30 {
+        registry.deputy(id).events.push(event("2023-06-01T08:00", "Licença"));
+    }
+
+    let run = collect_run(&app, &registry).await;
+
+    assert!(run.registry_import_id.is_some());
+    assert_eq!(
+        run.alerts.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        ["from 483 to 494 deputies in office on 2023-05-10 to 2023-05-11, 2023-06-01, in months that aren't settled"]
+    );
+
+    // The same days are an error once the month is settled.
+    app.travel_to("2023-08-29T09:00:00Z".parse::<Timestamp>().unwrap());
+    let reason = "494 deputies were in office on 2023-05-10, outside 495 to 516";
+    assert_rejected(&app, &registry, reason).await;
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn seats_that_change_hands_are_counted_once(app: Application) -> laravel::Result<()> {
     in_june_2023(&app);
     let _disk = storage::fake("local")?;

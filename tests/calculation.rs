@@ -144,6 +144,36 @@ async fn people_without_a_mandate_are_kept_apart(app: Application) -> laravel::R
 }
 
 #[laravel::test]
+async fn the_total_of_a_year_has_every_deputy_of_the_legislature(app: Application) -> laravel::Result<()> {
+    at(&app, "2023-12-01T09:00:00Z");
+    let _disk = storage::fake("local")?;
+    let registry =
+        Registry::default().with_events(&[("2023-02-01T12:00", "Exercício"), ("2023-03-10T12:00", "Licença")]);
+    let rows = [
+        expense(FIRST_DEPUTY, "3", "10.00", "3"),
+        expense(FIRST_DEPUTY, "5", "20.00", "3"),
+        expense(FIRST_DEPUTY + 1, "5", "1.00", "3"),
+        expense(FORMER_DEPUTY, "5", "500.00", "3"),
+    ];
+    ingest(&rows, &registry).await;
+    let version = on_air().await;
+
+    let legislature = periods::uses(version, (2023, 2), (2023, 8)).await?;
+    let deputies = periods::deputies(&legislature);
+    let mut total = 0;
+    for (first, last, in_office) in [((2023, 2), (2023, 4), 513), ((2023, 5), (2023, 8), 512)] {
+        let uses = periods::uses(version, first, last).await?;
+        assert_eq!(periods::deputies(&uses).len(), in_office);
+        total += periods::total_used_cents(&uses, &deputies);
+    }
+
+    assert_eq!(total, 3100);
+    assert_eq!(total, periods::total_used_cents(&legislature, &deputies));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_newly_settled_month_makes_a_version(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
     let (rows, registry) = ([expense(FIRST_DEPUTY, "3", "10.00", "3")], Registry::default());

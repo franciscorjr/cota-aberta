@@ -35,14 +35,11 @@ pub async fn quota_verify(console: &mut Console) -> laravel::Result<u8> {
         console.line(format!("[{outcome}] {}", check.text));
     }
     let published_on = version.published_at.to_zoned_datetime(TimeZone::UTC).date();
-    if let Some([fewest, most]) = reference::seats_range(registry_import_id, published_on).await? {
-        let describe = |(date, seats): (cota_core::period::Date, usize)| {
-            format!("{seats} on {}-{:02}-{:02}", date.year, date.month, date.day)
-        };
+    if let Some([(fewest_on, fewest), (most_on, most)]) =
+        reference::seats_range(registry_import_id, published_on).await?
+    {
         console.line(format!(
-            "Deputies in office by day: from {} to {}.",
-            describe(fewest),
-            describe(most)
+            "Deputies in office by day: from {fewest} on {fewest_on} to {most} on {most_on}."
         ));
     }
 

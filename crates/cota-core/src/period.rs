@@ -1,3 +1,5 @@
+use std::fmt;
+
 const SETTLED_AFTER_DAYS: i64 = 90;
 
 /// A calendar date.
@@ -82,6 +84,12 @@ pub fn legislature_days(legislature: i32) -> (Date, Date) {
     let year = 2023 + (legislature - 57) * 4;
 
     (Date::new(year, 2, 1), Date::new(year + 4, 1, 31))
+}
+
+impl fmt::Display for Date {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}-{:02}-{:02}", self.year, self.month, self.day)
+    }
 }
 
 /// The legislature an expense month belongs to. Each one lasts 48 months, from February.
@@ -190,6 +198,7 @@ mod tests {
             assert_eq!(day.next(), next);
             assert_eq!(next.previous(), day);
         }
+        assert_eq!(Date::new(2024, 2, 9).to_string(), "2024-02-09");
     }
 
     #[test]

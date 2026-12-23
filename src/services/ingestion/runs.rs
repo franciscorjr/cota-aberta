@@ -77,13 +77,34 @@ impl RunStatus {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, db::Json)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Alert {
-    UnknownCategories { year: i32, codes: Vec<i32> },
-    MissingFile { year: i32 },
-    EmptyFile { year: i32 },
-    CleanupFailed { import_id: i64 },
-    HealthLeave { deputies: Vec<i32> },
-    SettledDaysChanged { deputies: Vec<i32> },
-    WithoutExercise { deputies: Vec<i32> },
+    UnknownCategories {
+        year: i32,
+        codes: Vec<i32>,
+    },
+    MissingFile {
+        year: i32,
+    },
+    EmptyFile {
+        year: i32,
+    },
+    CleanupFailed {
+        import_id: i64,
+    },
+    HealthLeave {
+        deputies: Vec<i32>,
+    },
+    SettledDaysChanged {
+        deputies: Vec<i32>,
+    },
+    /// Each item of `days` is the first and the last day of a stretch.
+    UnusualSeats {
+        days: Vec<(String, String)>,
+        fewest: usize,
+        most: usize,
+    },
+    WithoutExercise {
+        deputies: Vec<i32>,
+    },
     RegistryCleanupFailed,
 }
 
@@ -104,6 +125,23 @@ impl fmt::Display for Alert {
             }
             Self::SettledDaysChanged { deputies } => {
                 write!(formatter, "the days in office of settled months changed: {deputies:?}")
+            }
+            Self::UnusualSeats { days, fewest, most } => {
+                let days: Vec<_> = days
+                    .iter()
+                    .map(|(first, last)| {
+                        if first == last {
+                            first.clone()
+                        } else {
+                            format!("{first} to {last}")
+                        }
+                    })
+                    .collect();
+                write!(
+                    formatter,
+                    "from {fewest} to {most} deputies in office on {}, in months that aren't settled",
+                    days.join(", ")
+                )
             }
             Self::WithoutExercise { deputies } => {
                 write!(formatter, "expenses of people who were not in office: {deputies:?}")

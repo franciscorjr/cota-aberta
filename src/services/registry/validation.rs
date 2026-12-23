@@ -81,9 +81,7 @@ pub fn check(registry: &Registry, today: Date, published: Option<&Published>) ->
     if let Some(published) = published {
         check_missing(registry, published)?;
     }
-    check_seats(&exercises, today)?;
-
-    let mut alerts = Vec::new();
+    let mut alerts = Vec::from_iter(check_seats(&exercises, today)?);
     let health_leaves = exercises
         .iter()
         .filter(|(_, exercise)| !exercise.health_leaves.is_empty());
@@ -188,18 +186,41 @@ fn check_missing(registry: &Registry, published: &Published) -> Result<(), Regis
     Ok(())
 }
 
-fn check_seats(exercises: &Exercises, today: Date) -> Result<(), RegistryError> {
-    for (date, seats) in seats_held(exercises, today) {
-        if !(MIN_SEATS_HELD..=MAX_SEATS_HELD).contains(&seats) {
-            let Date { year, month, day } = date;
-            return Err(RegistryError::Rejected(format!(
-                "{seats} deputies were in office on {year}-{month:02}-{day:02}, \
-                 outside {MIN_SEATS_HELD} to {MAX_SEATS_HELD}"
-            )));
-        }
+/// Rejects an unusual number of deputies in a settled month. The Chamber may still be recording the
+/// others, above all when a legislature starts, so those only raise an alert.
+fn check_seats(exercises: &Exercises, today: Date) -> Result<Option<Alert>, RegistryError> {
+    let unusual: Vec<_> = seats_held(exercises, today)
+        .filter(|(_, seats)| !(MIN_SEATS_HELD..=MAX_SEATS_HELD).contains(seats))
+        .collect();
+    let settled = unusual
+        .iter()
+        .find(|(date, _)| period::is_settled(date.year, date.month, today));
+    if let Some((date, seats)) = settled {
+        return Err(RegistryError::Rejected(format!(
+            "{seats} deputies were in office on {date}, outside {MIN_SEATS_HELD} to {MAX_SEATS_HELD}"
+        )));
     }
 
-    Ok(())
+    let mut stretches: Vec<(Date, Date)> = Vec::new();
+    for (date, _) in &unusual {
+        match stretches.last_mut() {
+            Some((_, last)) if last.next() == *date => *last = *date,
+            _ => stretches.push((*date, *date)),
+        }
+    }
+    let seats = || unusual.iter().map(|(_, seats)| *seats);
+
+    Ok(seats()
+        .min()
+        .zip(seats().max())
+        .map(|(fewest, most)| Alert::UnusualSeats {
+            days: stretches
+                .iter()
+                .map(|(first, last)| (first.to_string(), last.to_string()))
+                .collect(),
+            fewest,
+            most,
+        }))
 }
 
 /// How many deputies held a seat at the end of each day until today.
