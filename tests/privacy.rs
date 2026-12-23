@@ -6,9 +6,13 @@ mod logs;
 mod sessions;
 
 use app::jobs::import_year::ImportYear;
+use app::jobs::registry::{CloseRegistry, CollectHistories, ListDeputies};
 use app::services::ingestion::errors::ImportError;
 use app::services::ingestion::runs;
-use chamber::{CARD, DEPUTY_CPF, PASSENGER, SUPPLIER_CPF, row, serve};
+use chamber::{
+    BIRTH, CARD, DEPUTY_CPF, EMAIL, FIRST_DEPUTY, PASSENGER, Registry, SUPPLIER_CPF, event_with, row, serve, serve_with,
+};
+use laravel::http::client;
 use laravel::testing::prelude::*;
 use laravel::{db, storage};
 
@@ -74,7 +78,41 @@ async fn personal_data_never_reaches_the_database_or_the_logs() {
         assert_clean("database", &format!("{0} {0:?}", result.error().unwrap()));
         assert!(result.error().unwrap().to_string().contains("storing rows 1 to 1"));
 
+        // The registry has personal data in its known fields, in others, and in an answer that fails.
+        let mut registry = Registry::default();
+        registry.deputy(FIRST_DEPUTY).events = vec![event_with(
+            "2023-02-01T12:00",
+            "Exercício",
+            &[("descricaoStatus", json!(format!("Entrada {SUPPLIER_CPF}")))],
+        )];
+        let _http = serve_with(&[], &registry);
+        app.job(ListDeputies { run_id }).await.assert_succeeded();
+        {
+            let _http = client::fake().with("*", client::response().status(500).body(secret.clone() + EMAIL));
+            let result = app.job(CollectHistories { run_id, part: 1 }).await;
+            assert_clean("history", &format!("{0} {0:?}", result.error().unwrap()));
+        }
+        {
+            let _http = client::fake().with("*", json!({ "dados": [{ "dataHora": secret }] }));
+            let result = app.job(CollectHistories { run_id, part: 1 }).await;
+            assert_clean("history", &format!("{0} {0:?}", result.error().unwrap()));
+        }
+        let _http = serve_with(&[], &registry);
+        for part in 1..=4 {
+            app.job(CollectHistories { run_id, part }).await.assert_succeeded();
+        }
+        app.job(CloseRegistry { run_id }).await.assert_succeeded();
+
         for (table, content) in [
+            (
+                "registry",
+                text(
+                    "SELECT concat((SELECT string_agg(t::text, ' ') FROM registry_parts t),
+                                   (SELECT string_agg(t::text, ' ') FROM deputies t),
+                                   (SELECT string_agg(t::text, ' ') FROM deputy_events t))",
+                )
+                .await,
+            ),
             (
                 "expenses",
                 text("SELECT coalesce(string_agg(t::text, ' '), '') FROM expenses t").await,
@@ -91,11 +129,12 @@ async fn personal_data_never_reaches_the_database_or_the_logs() {
     .await;
 
     assert!(logs.text().contains("Expense file imported"));
+    assert!(logs.text().contains("Registry imported"));
     assert_clean("logs", &logs.text());
 }
 
 fn assert_clean(place: &str, text: &str) {
-    for secret in [DEPUTY_CPF, SUPPLIER_CPF, "123.456.789", PASSENGER, CARD] {
+    for secret in [DEPUTY_CPF, SUPPLIER_CPF, "123.456.789", PASSENGER, CARD, EMAIL, BIRTH] {
         assert!(!text.contains(secret), "{place} contains {secret}");
     }
 }

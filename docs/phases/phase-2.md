@@ -177,25 +177,25 @@ Também deve mostrar:
 
 Use deputados e históricos **inventados**.
 
-- [ ] Um período único, vários períodos, período aberto e fim da legislatura.
-- [ ] Entrada e `CONVOCADO` no mesmo horário.
-- [ ] Saída e volta no mesmo dia contam um dia só.
-- [ ] Dia da saída conta; dia do início da suspensão, não.
-- [ ] Licença de saúde em exercício mantém o período e gera alerta.
-- [ ] Evento sem situação e troca de partido não mudam o exercício.
-- [ ] Meses de 28, 29, 30 e 31 dias, e a troca de tabela entre fevereiro e março de 2026.
-- [ ] Mês sem tabela falha.
-- [ ] Elegibilidade com 89 e 90 dias, empate, 0%, acima de 100% e total negativo.
-- [ ] Repetição na lista não duplica deputado.
-- [ ] Uma consulta sem resposta impede a publicação.
-- [ ] Cada regra de validação tem um caso que falha.
-- [ ] Uma nova tentativa do job da lista não duplica as partes, e elas rodam antes do fechamento.
-- [ ] Pessoa sem mandato fica fora da contagem de deputados, do ranking e do grupo usado nas medianas.
-- [ ] A verificação de deputado que sumiu é pulada quando a versão no ar não tem cadastro.
-- [ ] Só a mudança do último mês consolidado cria versão.
-- [ ] Repetir a execução sem mudança resulta em `unchanged`.
-- [ ] Falha no cálculo mantém a versão anterior no ar.
-- [ ] Nenhuma tabela, arquivo ou log contém CPF, e-mail ou data de nascimento.
+- [x] Um período único, vários períodos, período aberto e fim da legislatura.
+- [x] Entrada e `CONVOCADO` no mesmo horário.
+- [x] Saída e volta no mesmo dia contam um dia só.
+- [x] Dia da saída conta; dia do início da suspensão, não.
+- [x] Licença de saúde em exercício mantém o período e gera alerta.
+- [x] Evento sem situação e troca de partido não mudam o exercício.
+- [x] Meses de 28, 29, 30 e 31 dias, e a troca de tabela entre fevereiro e março de 2026.
+- [x] Mês sem tabela falha.
+- [x] Elegibilidade com 89 e 90 dias, empate, 0%, acima de 100% e total negativo.
+- [x] Repetição na lista não duplica deputado.
+- [x] Uma consulta sem resposta impede a publicação.
+- [x] Cada regra de validação tem um caso que falha.
+- [x] Uma nova tentativa do job da lista não duplica as partes, e elas rodam antes do fechamento.
+- [x] Pessoa sem mandato fica fora da contagem de deputados, do ranking e do grupo usado nas medianas.
+- [x] A verificação de deputado que sumiu é pulada quando a versão no ar não tem cadastro.
+- [x] Só a mudança do último mês consolidado cria versão.
+- [x] Repetir a execução sem mudança resulta em `unchanged`.
+- [x] Falha no cálculo mantém a versão anterior no ar.
+- [x] Nenhuma tabela, arquivo ou log contém CPF, e-mail ou data de nascimento.
 
 ## Conferência no Mac
 
@@ -233,3 +233,21 @@ Quando a cadeira troca de mãos no mesmo dia, a Câmara dá a cota daquele dia a
 
 - **Limite de 60 minutos.** Cabem 15 jobs. Em 2028, com seis anos e cerca de 1.000 deputados, seriam 16. Rever antes de 2028.
 - **Deputado que sumir da lista** bloqueia a publicação, inclusive das despesas novas. Antes do lançamento, criar um comando para aceitar o caso após conferência manual.
+
+## Resultados
+
+### No Mac, em 23/12/2026
+
+`expenses:verify` e `quota:verify` passaram em todos os itens, com **zero** divergência no cálculo de referência. A primeira execução partiu de uma versão sem cadastro e publicou uma nova. A segunda resultou em `unchanged`.
+
+| Etapa | Primeira execução | Segunda execução |
+|---|---:|---:|
+| Lista de deputados | 3,7 s | 0,9 s |
+| Históricos, em 5 partes | 57,4 s | 59,2 s |
+| Fechar o cadastro | 0,15 s | 0,07 s |
+| Calcular e publicar | 0,88 s | 0,02 s |
+
+- **Parte mais lenta:** 15,2 segundos.
+- **Soma diária de deputados em exercício,** sem contar o dia da saída: de 504, em 30/7/2025, a 514, em 31/12/2024.
+- **Banco:** 329 MB, dos quais cerca de 19 MB são das tabelas novas.
+- **Memória:** pico de 109 MiB do processo, com os arquivos de despesas já importados.
