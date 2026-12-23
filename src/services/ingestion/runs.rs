@@ -81,6 +81,8 @@ pub enum Alert {
     MissingFile { year: i32 },
     EmptyFile { year: i32 },
     CleanupFailed { import_id: i64 },
+    HealthLeave { deputies: Vec<i32> },
+    SettledDaysChanged { deputies: Vec<i32> },
 }
 
 impl fmt::Display for Alert {
@@ -91,6 +93,15 @@ impl fmt::Display for Alert {
             Self::EmptyFile { year } => write!(formatter, "{year}: the file has no rows yet"),
             Self::CleanupFailed { import_id } => {
                 write!(formatter, "the old rows of import {import_id} could not be removed")
+            }
+            Self::HealthLeave { deputies } => {
+                write!(
+                    formatter,
+                    "health leaves that started in office, to be checked: {deputies:?}"
+                )
+            }
+            Self::SettledDaysChanged { deputies } => {
+                write!(formatter, "the days in office of settled months changed: {deputies:?}")
             }
         }
     }

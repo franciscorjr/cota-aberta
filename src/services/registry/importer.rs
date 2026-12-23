@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 
 use super::content::{Registry, civil_date};
 use super::errors::RegistryError;
-use super::parts;
+use super::{parts, validation};
 use crate::services::ingestion::runs::{self, RunNotActive, RunStatus};
 use crate::support::{gzip, hex};
 
@@ -27,6 +27,17 @@ pub async fn close(run_id: i64) -> laravel::Result<()> {
     let path = archive_path(&sha256);
     archive(&path, &content).await?;
 
+    // A stored registry is checked again too, because the version on the air may have changed...
+    let alerts = match validation::check(&registry, run.date(), validation::published().await?.as_ref()) {
+        Ok(alerts) => alerts,
+        Err(error) => {
+            if let RegistryError::Rejected(reason) = &error {
+                record_rejection(run_id, &registry, &sha256, &path, reason).await?;
+            }
+            return Err(error.into());
+        }
+    };
+
     let reused = db::transaction(async |_| {
         runs::lock_active(run_id).await?;
         let ready: Option<i64> =
@@ -40,6 +51,10 @@ pub async fn close(run_id: i64) -> laravel::Result<()> {
         db::query!("UPDATE ingestion_runs SET registry_import_id = {import_id} WHERE id = {run_id}")
             .update()
             .await?;
+        for alert in &alerts {
+            tracing::warn!(run_id, ?alert, "The registry needs attention");
+            runs::alert(run_id, alert).await?;
+        }
 
         Ok(ready.is_some())
     })
@@ -71,6 +86,31 @@ async fn archive(path: &str, content: &[u8]) -> Result<(), RegistryError> {
     };
 
     store.await.map_err(|error| RegistryError::Archive(error.to_string()))
+}
+
+async fn record_rejection(
+    run_id: i64,
+    registry: &Registry,
+    sha256: &str,
+    path: &str,
+    reason: &str,
+) -> laravel::Result<()> {
+    let (deputy_count, event_count) = (registry.deputies.len() as i32, registry.event_count() as i32);
+    let collected_at = laravel::now().timestamp();
+
+    db::transaction(async |_| {
+        runs::lock_active(run_id).await?;
+        db::query!(
+            "INSERT INTO registry_imports
+                 (sha256, deputy_count, event_count, archive_path, status, reason, collected_at)
+             VALUES ({sha256}, {deputy_count}, {event_count}, {path}, 'rejected', {reason}, {collected_at})"
+        )
+        .insert()
+        .await?;
+
+        Ok(())
+    })
+    .await
 }
 
 async fn store(registry: &Registry, sha256: &str, path: &str) -> laravel::Result<i64> {
