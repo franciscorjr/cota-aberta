@@ -240,12 +240,12 @@ O bucket contém os arquivos originais, com CPF e nomes de passageiros. Por isso
 
 ## Pronto quando
 
-- [ ] CI verde.
-- [ ] Os quatro anos carregados na nuvem, cada um em menos de 60 segundos.
-- [ ] `expenses:verify` correto na nuvem.
-- [ ] A segunda execução resulta em `unchanged`.
-- [ ] Um arquivo corrompido é rejeitado em teste, sem afetar a versão no ar.
-- [ ] Os quatro originais estão no bucket privado.
+- [x] CI verde.
+- [x] Os quatro anos carregados na nuvem, cada um em menos de 60 segundos.
+- [x] `expenses:verify` correto na nuvem.
+- [x] A segunda execução resulta em `unchanged`.
+- [x] Um arquivo corrompido é rejeitado em teste, sem afetar a versão no ar.
+- [x] Os quatro originais estão no bucket privado.
 - [ ] Agendamento ligado e uma execução automática conferida.
 
 ## Pare e me mostre se
@@ -274,11 +274,13 @@ Versão otimizada, com os quatro arquivos de referência. `expenses:verify` pass
 
 ### Na nuvem
 
-Preencher no fim da fase.
+`expenses:verify` passou em todos os itens, e a segunda execução resultou em `unchanged`.
 
-| Ano | Linhas | Total usado (R$) | Tempo na nuvem | Memória |
-|---|---:|---:|---:|---:|
-| 2023 | | | | |
-| 2024 | | | | |
-| 2025 | | | | |
-| 2026 | | | | |
+| Ano | Linhas | Total usado (R$) | Tempo |
+|---|---:|---:|---:|
+| 2023 | 232.763 | 248.248.544,09 | 7.698 ms |
+| 2024 | 232.945 | 254.040.553,03 | 7.077 ms |
+| 2025 | 236.744 | 265.193.214,80 | 8.388 ms |
+| 2026 | 184.525 | 232.262.271,76 | 6.539 ms |
+
+Pico de memória: 126.592 kB. É o do processo, que atendeu os quatro anos.
