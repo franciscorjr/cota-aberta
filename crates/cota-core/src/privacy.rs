@@ -1,24 +1,40 @@
 use std::ops::Range;
 
 const CPF_DIGITS: usize = 11;
-const CNPJ_DIGITS: usize = 14;
+const CNPJ_LENGTH: usize = 14;
 /// Longest run of separators between two parts of the same document.
 const MAX_SEPARATOR: usize = 3;
 
-/// The supplier's document as it may be stored: the digits of a CNPJ, or a masked CPF. Returns
-/// `None` when the text is neither.
+/// The supplier's document as it may be stored: a CNPJ without punctuation, or a masked CPF.
+/// Returns `None` when the text is neither. Check digits aren't verified, because the Chamber
+/// publishes CNPJs with wrong ones.
 #[must_use]
 pub fn supplier_document(text: &str) -> Option<String> {
-    if !text.chars().all(|char| char.is_ascii_digit() || is_separator(char)) {
-        return None;
+    let document: String = text
+        .chars()
+        .filter(|char| !is_separator(*char))
+        .map(|char| char.to_ascii_uppercase())
+        .collect();
+
+    if document.len() == CPF_DIGITS && document.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Some(mask(&document));
     }
 
-    let digits: String = text.chars().filter(char::is_ascii_digit).collect();
-    match digits.len() {
-        CNPJ_DIGITS => Some(digits),
-        CPF_DIGITS => Some(mask(&digits)),
-        _ => None,
-    }
+    is_cnpj(&document).then_some(document)
+}
+
+/// Whether the text has the format of a CNPJ: 12 digits or letters, then 2 digits.
+fn is_cnpj(document: &str) -> bool {
+    let bytes = document.as_bytes();
+    let is_numeric = bytes.iter().all(u8::is_ascii_digit);
+
+    bytes.len() == CNPJ_LENGTH
+        && bytes[..12]
+            .iter()
+            .all(|byte| byte.is_ascii_digit() || byte.is_ascii_uppercase())
+        && bytes[12..].iter().all(u8::is_ascii_digit)
+        // Three letters before a CPF, as in `CPF 123.456.789-09`, would also fit the format...
+        && (is_numeric || count_valid_cpfs(document) == 0)
 }
 
 /// Masks every sequence of 11 digits, valid CPF or not, with or without punctuation. Individual
@@ -228,9 +244,44 @@ mod tests {
             supplier_document("12.345.678/0001-95").as_deref(),
             Some("12345678000195")
         );
-        for text in ["", "123", "123456789012", "1234567890A", "12ABC34501DE35"] {
+        for text in ["", "123", "123456789012", "1234567890A", "1234567800019É"] {
             assert_eq!(supplier_document(text), None);
         }
+    }
+
+    #[test]
+    fn alphanumeric_cnpjs_keep_their_letters() {
+        for text in [
+            "12.ABC.345/01DE-35",
+            "12.abc.345/01de-35",
+            "12ABC34501DE35",
+            "12A.BC3.450/1DE3-5",
+        ] {
+            assert_eq!(supplier_document(text).as_deref(), Some("12ABC34501DE35"));
+        }
+        for text in [
+            "12.ABC.345/01DE-3A",
+            "12.ABC.345/01DE-A5",
+            "12.ABC.345/01DE-3",
+            "12.ABC.345/01DE-355",
+            "12.ÁBC.345/01DE-35",
+            "12_ABC34501DE35",
+        ] {
+            assert_eq!(supplier_document(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn check_digits_of_a_cnpj_are_not_verified() {
+        assert_eq!(
+            supplier_document("12.345.678/0001-00").as_deref(),
+            Some("12345678000100")
+        );
+    }
+
+    #[test]
+    fn a_labelled_cpf_is_never_taken_for_a_cnpj() {
+        assert_eq!(supplier_document("CPF 123.456.789-09"), None);
     }
 
     #[test]

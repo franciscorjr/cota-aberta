@@ -129,6 +129,20 @@ async fn the_format_of_the_chamber_is_understood(app: Application) -> laravel::R
 }
 
 #[laravel::test]
+async fn an_alphanumeric_cnpj_is_stored_without_punctuation(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _http = serve(&[(2025, &[row(&[("txtCNPJCPF", "12.ABC.345/01DE-35")])])]);
+    let run_id = runs::start(None).await?.unwrap();
+
+    app.job(ImportYear { run_id, year: 2025 }).await.assert_succeeded();
+
+    app.assert_database_has("expenses", json!({ "supplier_document": "12ABC34501DE35" }))
+        .await;
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn identical_rows_are_stored_and_counted_twice(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
     let _http = serve(&[(2025, &rows(2025, 2))]);
@@ -253,6 +267,11 @@ fn every_rule_has_a_file_that_breaks_it() {
         (with("vlrDocumento", "0.0"), Rule::ZeroDocument, "vlrDocumento: zero"),
         (with("txtCNPJCPF", "123"), Rule::SupplierDocument, "txtCNPJCPF"),
         (with("txtCNPJCPF", ""), Rule::SupplierDocument, "txtCNPJCPF"),
+        (
+            with("txtCNPJCPF", "12.ABC.345/01DE-3A"),
+            Rule::SupplierDocument,
+            "txtCNPJCPF",
+        ),
     ] {
         let (broken, message) = rule_broken_by(&csv);
 

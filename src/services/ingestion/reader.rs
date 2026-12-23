@@ -214,7 +214,7 @@ impl<'a> Row<'a> {
             self.reject(
                 Rule::SupplierDocument,
                 column::SUPPLIER_DOCUMENT,
-                "neither 11 nor 14 digits",
+                "neither a CPF nor a CNPJ",
             )
         })?;
 

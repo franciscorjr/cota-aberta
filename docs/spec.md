@@ -98,7 +98,8 @@ Os endereços exatos de download e os campos da API devem ser confirmados na fas
 - O texto `NA` em `sgUF` é um valor real, usado por lideranças. Não o converta em nulo.
 - `datEmissao` pode vir vazia (29.636 linhas). O mês da despesa é sempre `numAno` + `numMes`.
 - `vlrGlosa` e `vlrRestituicao` podem vir vazios.
-- `txtCNPJCPF` tem pontuação irregular. Guarde só os dígitos: 14 é CNPJ, 11 é CPF.
+- `txtCNPJCPF` tem pontuação irregular. Remova só a pontuação e os espaços, e converta para maiúsculas. **CNPJ** tem 14 posições: 12 números ou letras, seguidos de 2 números. **CPF** tem 11 números. Outro formato rejeita a carga.
+- O dígito verificador do CNPJ não é conferido: a Câmara publica alguns errados, e o site mostra o que ela publica.
 - CPF também aparece em `txtNumero` (68 casos) e em `txtFornecedor`.
 - `ideCadastro` vazio indica liderança partidária, não deputado.
 - **`ideDocumento` é texto:** em 71.648 linhas de 2025 e 2026 não é um número, e em 17 está vazio.
@@ -470,6 +471,7 @@ Pronto quando a imagem do cartão é gerada, a prévia aparece no WhatsApp e os 
 | Confirmar a vigência de março de 2026 | Lançamento |
 | Tabela de 2027 e novas despesas do Ato da Mesa 281/2026 | Dados de fev/2027 em diante |
 | Nome, domínio, responsável e e-mail de contato | Lançamento |
+| Limite de 30 minutos por execução: a cadeia de jobs passa dele com sete anos de dados | Dados de 2029 |
 | Prazo de 5 dias úteis para correções | Lançamento |
 | Revisão de advogado: LGPD, direito de resposta e linguagem | Lançamento |
 | Conferir automaticamente todos os deputados com a página oficial | Lançamento |

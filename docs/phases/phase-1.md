@@ -39,12 +39,19 @@ Sem banco, HTTP ou Laravel.
 
 | Campo | Regra de máscara |
 |---|---|
-| `txtCNPJCPF` com 11 dígitos | Sempre |
+| `txtCNPJCPF` com 11 números | Sempre |
 | `txtFornecedor` | Toda sequência de 11 dígitos, com ou sem pontuação, mesmo que não seja CPF válido |
 | `txtNumero` | Toda sequência isolada de 11 dígitos que seja CPF válido, mesmo dentro de um texto maior. Muitas notas têm 11 dígitos, por isso as outras ficam |
 | `txtTrecho` | A mesma regra de `txtNumero`, por precaução. Nos arquivos atuais não há nenhum caso |
 
-CNPJ de 14 dígitos nunca é mascarado.
+CNPJ nunca é mascarado.
+
+`txtCNPJCPF` perde só a pontuação e os espaços, e passa para maiúsculas:
+
+- **CNPJ:** 14 posições, sendo 12 números ou letras seguidos de 2 números. `12.ABC.345/01DE-35` é guardado como `12ABC34501DE35`.
+- **CPF:** 11 números, sempre mascarado.
+- **Qualquer outro formato rejeita a carga**, inclusive três letras seguidas de um CPF válido, como `CPF 123.456.789-09`. Esse texto tem 14 posições, mas guardaria um CPF inteiro.
+- O dígito verificador do CNPJ não é conferido.
 
 ### 1.2 Tabelas
 
@@ -81,7 +88,7 @@ current_snapshot       a single row pointing to the published snapshot
 | `category_code`, `category_name` | `numSubCota`, `txtDescricao` | inteiro, texto |
 | `subcategory_code`, `subcategory_name` | `numEspecificacaoSubCota`, `txtDescricaoEspecificacao` | inteiro, texto |
 | `supplier_name` | `txtFornecedor` | texto, mascarado |
-| `supplier_document` | `txtCNPJCPF` | 14 dígitos ou CPF mascarado |
+| `supplier_document` | `txtCNPJCPF` | CNPJ sem pontuação ou CPF mascarado |
 | `document_number` | `txtNumero` | texto, mascarado |
 | `document_type` | `indTipoDocumento` | inteiro |
 | `issued_at` | `datEmissao` | data e hora sem fuso, nulo se vazio |
@@ -130,7 +137,7 @@ Regras por ano:
 | Todas as linhas com o ano do arquivo e mês de 1 a 12 | Rejeita |
 | Valores numéricos válidos, com documento e líquido preenchidos | Rejeita |
 | Valor de documento igual a zero com líquido diferente de zero | Rejeita |
-| Documento do fornecedor com 11 ou 14 dígitos | Rejeita |
+| Documento do fornecedor no formato de CPF ou de CNPJ, numérico ou alfanumérico | Rejeita |
 | Linhas gravadas iguais às lidas | Rejeita |
 | Linhas do ano não caíram mais de 2% sobre a versão no ar | Rejeita |
 | Total de ano encerrado não mudou mais de 1% sobre a versão no ar | Rejeita |
