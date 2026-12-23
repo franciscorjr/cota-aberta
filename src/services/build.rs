@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::PathBuf;
@@ -7,6 +6,8 @@ use laravel::config::Section;
 use laravel::config::app::App;
 use laravel::container::singleton;
 use sha2::{Digest, Sha256};
+
+use crate::support::hex;
 
 /// Identifies the deployed code and assets, so cached HTML never outlives them.
 pub struct Build {
@@ -58,11 +59,4 @@ fn digest(mut file: File) -> io::Result<[u8; 32]> {
         }
         hasher.update(&buffer[..read]);
     }
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::new(), |mut hex, byte| {
-        let _ = write!(hex, "{byte:02x}");
-        hex
-    })
 }
