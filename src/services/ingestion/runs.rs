@@ -1,0 +1,139 @@
+use cota_core::period::Date;
+use laravel::db;
+use laravel::prelude::*;
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
+
+/// A run that takes longer has lost its worker.
+pub const STALE_AFTER_MINUTES: i64 = 30;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum RunStatus {
+    Running,
+    Unchanged,
+    Published,
+    Rejected,
+    Failed,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("the ingestion run {0} is no longer running")]
+pub struct RunNotActive(pub i64);
+
+#[derive(Debug, db::FromRow)]
+pub struct Run {
+    pub id: i64,
+    pub status: RunStatus,
+    pub started_at: Timestamp,
+    pub finished_at: Option<Timestamp>,
+    pub reason: Option<String>,
+    #[db(json)]
+    pub alerts: Vec<Alert>,
+    pub accepted_year: Option<i32>,
+    pub accepted_reason: Option<String>,
+    pub accepted_csv_sha256: Option<String>,
+}
+
+impl Run {
+    /// The date the run's rules apply to. It never changes, even if the run crosses into a new year.
+    pub fn date(&self) -> Date {
+        let date = self
+            .started_at
+            .to_zoned_datetime(laravel::time::tz::TimeZone::UTC)
+            .date();
+
+        Date::new(i32::from(date.year()), date.month() as u8, date.day() as u8)
+    }
+
+    pub fn accepts_variation_of(&self, year: i32, csv_sha256: &str) -> bool {
+        self.accepted_year == Some(year) && self.accepted_csv_sha256.as_deref() == Some(csv_sha256)
+    }
+}
+
+/// Something worth checking that doesn't stop a version from being published.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, db::Json)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Alert {
+    UnknownCategories { year: i32, codes: Vec<i32> },
+    MissingFile { year: i32 },
+    EmptyFile { year: i32 },
+    CleanupFailed { import_id: i64 },
+}
+
+/// A file whose drop or variation was checked by a person.
+#[derive(Clone, Debug)]
+pub struct AcceptedVariation {
+    pub year: i32,
+    pub reason: String,
+    pub csv_sha256: String,
+}
+
+/// Starts a run and returns its ID, or `None` while another one is active.
+pub async fn start(accepted: Option<AcceptedVariation>) -> laravel::Result<Option<i64>> {
+    let now = laravel::now();
+    let stale_before = now.minus(STALE_AFTER_MINUTES.minutes()).timestamp();
+    let started_at = now.timestamp();
+    let (year, reason, csv_sha256) = match accepted {
+        Some(accepted) => (Some(accepted.year), Some(accepted.reason), Some(accepted.csv_sha256)),
+        None => (None, None, None),
+    };
+
+    db::transaction(async |_| {
+        db::query!(
+            "UPDATE ingestion_runs
+             SET status = 'failed', finished_at = {started_at}, reason = 'the run stopped responding'
+             WHERE status = 'running' AND started_at < {stale_before}"
+        )
+        .update()
+        .await?;
+
+        db::query!(
+            "INSERT INTO ingestion_runs (status, started_at, accepted_year, accepted_reason, accepted_csv_sha256)
+             VALUES ('running', {started_at}, {year}, {reason}, {csv_sha256})
+             ON CONFLICT DO NOTHING
+             RETURNING id"
+        )
+        .insert_returning_id()
+        .await
+    })
+    .await
+}
+
+pub async fn find(run_id: i64) -> laravel::Result<Run> {
+    db::query!("SELECT * FROM ingestion_runs WHERE id = {run_id}")
+        .select_one_as::<Run>()
+        .await?
+        .ok_or_else(|| RunNotActive(run_id).into())
+}
+
+/// Locks the run until the transaction ends, so that it can't expire before the caller commits.
+/// Fails unless the run is still active.
+pub async fn lock_active(run_id: i64) -> laravel::Result<Run> {
+    db::query!("SELECT * FROM ingestion_runs WHERE id = {run_id} AND status = 'running' FOR UPDATE")
+        .select_one_as::<Run>()
+        .await?
+        .ok_or_else(|| RunNotActive(run_id).into())
+}
+
+/// Ends the run and returns whether it was still active. An ended run is never changed.
+pub async fn finish(run_id: i64, status: RunStatus, reason: Option<&str>) -> laravel::Result<bool> {
+    let finished_at = laravel::now().timestamp();
+    let updated = db::query!(
+        "UPDATE ingestion_runs SET status = {status}, finished_at = {finished_at}, reason = {reason}
+         WHERE id = {run_id} AND status = 'running'"
+    )
+    .update()
+    .await?;
+
+    Ok(updated == 1)
+}
+
+pub async fn alert(run_id: i64, alert: &Alert) -> laravel::Result<()> {
+    let alerts = vec![alert.clone()];
+    db::query!("UPDATE ingestion_runs SET alerts = alerts || {alerts}::jsonb WHERE id = {run_id}")
+        .update()
+        .await?;
+
+    Ok(())
+}
