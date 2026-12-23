@@ -1,6 +1,7 @@
 pub mod chamber;
 pub mod errors;
 pub mod importer;
+pub mod official;
 pub mod pipeline;
 pub mod reader;
 pub mod runs;

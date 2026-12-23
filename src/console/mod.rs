@@ -2,6 +2,7 @@ use laravel::schedule::{self, Schedule};
 
 pub mod expenses_import;
 pub mod expenses_status;
+pub mod expenses_verify;
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
