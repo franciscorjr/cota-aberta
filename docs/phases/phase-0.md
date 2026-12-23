@@ -58,7 +58,7 @@ Regras, na ordem:
 
 1. Só `GET` nas rotas públicas de uma lista explícita. O resto passa direto.
 2. Requisição com `X-Inertia` passa direto, sem ler nem gravar.
-3. A chave é `html:{build}:v0:{caminho}?{parametros}`. `{build}` é um hash que combina o manifesto do Vite, o executável, `resources/views/app.html` e `bootstrap/ssr/app.js`, calculado uma vez, na inicialização. Só o manifesto não basta: um deploy que mudasse apenas o Rust ou o `app.html` serviria HTML antigo por até 1 dia. Os parâmetros são validados, com ordem fixa e padrões preenchidos. Desconhecidos são descartados.
+3. A chave é `html:{build}:v0:{caminho}?{parametros}`. `{build}` é um hash que combina o manifesto do Vite, o executável, `resources/views/app.html`, `bootstrap/ssr/app.js`, `APP_NAME` e `APP_LOCALE`, calculado uma vez, na inicialização. Só o manifesto não basta: um deploy que mudasse apenas o Rust ou o `app.html` serviria HTML antigo por até 1 dia. Os parâmetros são validados, com ordem fixa e padrões preenchidos. Desconhecidos são descartados.
 4. Achou: responde com o HTML guardado.
 5. Não achou: usa uma trava por chave, para gerar a página uma vez só. Se a trava demorar, gera sem gravar.
 6. Só grava se o status for 200, o tipo for HTML, não houver `Set-Cookie` e a página tiver sido renderizada pelo SSR.
@@ -107,7 +107,7 @@ Build: `npm ci`, `npm run build:ssr` e `cargo build --release`. Deploy: `cota-ab
 - [x] `?sentido=maior&periodo=2025`, `?periodo=2025&sentido=maior` e `/ranking` usam a mesma chave.
 - [x] `?utm_source=x` não cria outra entrada.
 - [x] Depois de `/ranking?utm_source=x`, o HTML de `/ranking` não contém `utm_source`.
-- [x] Mudar o manifesto, o executável, o `app.html` ou o `bootstrap/ssr/app.js` muda a chave.
+- [x] Mudar o manifesto, o executável, o `app.html`, o `bootstrap/ssr/app.js`, o `APP_NAME` ou o `APP_LOCALE` muda a chave.
 - [x] 2025 e 2026 nunca trocam de conteúdo.
 - [x] Nenhuma resposta tem `Set-Cookie`.
 - [x] Página 404 e erro 500 não são guardados.

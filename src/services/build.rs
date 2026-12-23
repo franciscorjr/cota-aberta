@@ -9,15 +9,19 @@ use sha2::{Digest, Sha256};
 
 use crate::support::hex;
 
-/// Identifies the deployed code and assets, so cached HTML never outlives them.
+/// Identifies the deployed code, assets and settings, so cached HTML never outlives them.
 pub struct Build {
     pub id: String,
 }
 
 impl Build {
-    /// Hashes every file in order. A missing file counts as absent rather than as empty.
-    pub fn from_files(paths: &[PathBuf]) -> io::Result<Self> {
+    /// Hashes every setting and file in order. A missing file counts as absent rather than as empty.
+    pub fn new(settings: &[String], paths: &[PathBuf]) -> io::Result<Self> {
         let mut hasher = Sha256::new();
+
+        for setting in settings {
+            hasher.update(Sha256::digest(setting));
+        }
 
         for path in paths {
             match File::open(path) {
@@ -38,6 +42,8 @@ impl Build {
 
 #[singleton]
 async fn build(app: Section<App>) -> laravel::Result<Build> {
+    // Settings that appear in the HTML...
+    let settings = [app.name.clone(), app.locale.clone()];
     let paths = [
         app.public_path("build/manifest.json"),
         std::env::current_exe()?,
@@ -45,7 +51,7 @@ async fn build(app: Section<App>) -> laravel::Result<Build> {
         app.base_path.join("bootstrap/ssr/app.js"),
     ];
 
-    Ok(laravel::task::spawn_blocking(move || Build::from_files(&paths)).await??)
+    Ok(laravel::task::spawn_blocking(move || Build::new(&settings, &paths)).await??)
 }
 
 fn digest(mut file: File) -> io::Result<[u8; 32]> {

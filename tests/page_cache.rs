@@ -189,7 +189,7 @@ fn changing_any_deployed_file_changes_the_key() {
     for path in &paths {
         fs::write(path, "before").unwrap();
     }
-    let key = || cache_key(&Build::from_files(&paths).unwrap(), RANKING);
+    let key = || cache_key(&Build::new(&[], &paths).unwrap(), RANKING);
     let original = key();
     assert_eq!(key(), original);
 
@@ -203,4 +203,21 @@ fn changing_any_deployed_file_changes_the_key() {
         fs::write(path, "before").unwrap();
         assert_eq!(key(), original);
     }
+}
+
+#[tokio::test]
+async fn changing_the_name_or_the_locale_changes_the_key() {
+    async fn key(name: &str, locale: &str) -> String {
+        let app = app::testing::configure()
+            .with_env("APP_NAME", name)
+            .with_env("APP_LOCALE", locale)
+            .create();
+
+        cache_key(&app.resolve::<Build>().await, RANKING)
+    }
+    let original = key("Cota Aberta", "pt_BR").await;
+
+    assert_eq!(key("Cota Aberta", "pt_BR").await, original);
+    assert_ne!(key("Outro nome", "pt_BR").await, original);
+    assert_ne!(key("Cota Aberta", "en").await, original);
 }
