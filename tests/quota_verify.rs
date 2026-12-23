@@ -1,0 +1,185 @@
+#[path = "support/chamber.rs"]
+mod chamber;
+
+use std::collections::HashMap;
+
+use app::services::reference::{
+    Check, LimitStatus, Outcome, PERIODS, Published, compare, official_limits, reference_rows,
+};
+use chamber::{rows, serve};
+use cota_core::ranking::PeriodUse;
+use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
+use laravel::{db, storage};
+
+/// A version that agrees with every reference. Each limit's whole quota is in January.
+fn reference_version() -> Published {
+    let rows = reference_rows().unwrap();
+
+    Published {
+        quotas: official_limits()
+            .unwrap()
+            .iter()
+            .map(|limit| ((limit.deputy_id, limit.year, 1), limit.base_quota_cents))
+            .collect::<HashMap<_, _>>(),
+        periods: PERIODS
+            .iter()
+            .map(|period| {
+                let rows = rows.iter().filter(|row| row.period == period.name);
+
+                rows.map(|row| PeriodUse {
+                    deputy_id: row.deputy_id,
+                    exercise_days: row.exercise_days,
+                    month_units: 0,
+                    base_quota_cents: row.base_quota_cents,
+                    used_cents: row.used_cents,
+                })
+                .collect()
+            })
+            .collect(),
+    }
+}
+
+fn problems(published: &Published) -> Vec<Check> {
+    let mut checks = compare(&official_limits().unwrap(), &reference_rows().unwrap(), published);
+    checks.retain(|check| check.outcome != Outcome::Passed);
+
+    checks
+}
+
+#[test]
+fn the_references_are_embedded() {
+    let limits = official_limits().unwrap();
+    let count = |status| limits.iter().filter(|limit| limit.status == status).count();
+
+    assert_eq!(count(LimitStatus::Match), 13);
+    assert_eq!(count(LimitStatus::OfficialAbove), 14);
+    assert_eq!(count(LimitStatus::HandoverDay), 1);
+    assert_eq!(reference_rows().unwrap().len(), 2944);
+}
+
+#[test]
+fn a_version_equal_to_the_references_passes() {
+    let checks = compare(
+        &official_limits().unwrap(),
+        &reference_rows().unwrap(),
+        &reference_version(),
+    );
+
+    assert!(
+        checks.iter().all(|check| check.outcome == Outcome::Passed),
+        "{checks:?}"
+    );
+    let texts: Vec<_> = checks.iter().map(|check| check.text.as_str()).collect();
+    assert_eq!(
+        texts[..4],
+        [
+            "limits equal to the base quota: 13 of 13",
+            "limits above the base quota: 14 of 14",
+            "limits that differ by a handover day: 1 of 1",
+            "reference calculation: 2944 rows, 0 differences",
+        ]
+    );
+    assert_eq!(texts[8], "57: 647 in office, 631 ranked, R$ 920370343.69 used");
+}
+
+#[test]
+fn only_the_limits_of_the_unfinished_year_are_warnings() {
+    let limits = official_limits().unwrap();
+    let mut warnings = Vec::new();
+
+    for limit in &limits {
+        let mut published = reference_version();
+        *published.quotas.get_mut(&(limit.deputy_id, limit.year, 1)).unwrap() += 1;
+        let problems = problems(&published);
+
+        // The group and the limit itself.
+        assert_eq!(problems.len(), 2);
+        assert_eq!(problems[0].outcome, problems[1].outcome);
+        match problems[0].outcome {
+            Outcome::Warning => warnings.push(limit.deputy_id),
+            outcome => assert_eq!(outcome, Outcome::Failed),
+        }
+    }
+
+    assert_eq!(warnings, [73604, 74428, 160527, 209787]);
+}
+
+#[test]
+fn a_failure_is_never_hidden_by_a_warning() {
+    let mut published = reference_version();
+    *published.quotas.get_mut(&(73604, 2026, 1)).unwrap() += 1;
+    *published.quotas.get_mut(&(74044, 2026, 1)).unwrap() += 1;
+
+    let problems = problems(&published);
+
+    assert_eq!(problems[0].outcome, Outcome::Failed);
+    assert_eq!(problems[0].text, "limits equal to the base quota: 11 of 13");
+}
+
+#[test]
+fn months_after_the_last_one_are_left_out() {
+    let mut published = reference_version();
+    // The limit of this deputy ends in October.
+    published.quotas.insert((74044, 2026, 11), 1);
+    assert!(problems(&published).is_empty());
+
+    published.quotas.insert((74044, 2026, 10), 1);
+    assert_eq!(problems(&published)[0].outcome, Outcome::Failed);
+}
+
+#[test]
+fn differences_from_the_reference_calculation_are_listed_by_deputy() {
+    let mut published = reference_version();
+    published.periods[0][0].exercise_days -= 1;
+    published.periods[1].push(PeriodUse {
+        deputy_id: 1,
+        exercise_days: 10,
+        ..PeriodUse::default()
+    });
+    // Someone without a mandate is expected to be missing.
+    published.periods[4].push(PeriodUse {
+        deputy_id: 2,
+        used_cents: -100,
+        ..PeriodUse::default()
+    });
+
+    let problems = problems(&published);
+
+    assert!(problems.iter().all(|check| check.outcome == Outcome::Different));
+    let texts: Vec<_> = problems.iter().map(|check| check.text.as_str()).collect();
+    assert_eq!(
+        texts,
+        [
+            "reference calculation: 2944 rows, 2 differences",
+            "deputy 62881, 2023: expected 334 days, quota R$ 530701.27, used R$ 522110.96, \
+             found 333 days, quota R$ 530701.27, used R$ 522110.96",
+            "deputy 1, 2024: not in the reference",
+            "2024: 581 in office, 558 ranked, R$ 253028203.23 used (expected 580 and 558)",
+        ]
+    );
+}
+
+#[laravel::test]
+async fn verifying_needs_a_version_with_a_registry(app: Application) -> laravel::Result<()> {
+    app.command("quota:verify").await.assert_exit_code(1);
+
+    app.travel_to("2023-06-01T09:00:00Z".parse::<Timestamp>().unwrap());
+    let _disk = storage::fake("local")?;
+    let _http = serve(&[(2023, &rows(2023, 3))]);
+    app.command("expenses:import").await.assert_successful();
+    // Invented deputies have no official limits.
+    app.command("quota:verify")
+        .await
+        .assert_exit_code(1)
+        .assert_output_contains("[FAILED] limits equal to the base quota: 0 of 13")
+        .assert_output_contains("[DIFFERENT] 2023: 513 in office, 513 ranked")
+        .assert_output_contains("Deputies in office by day: from 513 on 2023-02-01 to 513 on ");
+
+    db::query!("UPDATE snapshots SET registry_import_id = NULL")
+        .update()
+        .await?;
+    app.command("quota:verify").await.assert_exit_code(1);
+
+    Ok(())
+}

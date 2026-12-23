@@ -3,9 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use cota_core::exercise::{self, Exercise};
 use cota_core::period::{self, Date, legislature_days};
 use laravel::db;
-use laravel::time::civil;
+use laravel::time::civil::{self, DateTime};
 
-use super::content::Registry;
+use super::content::{Deputy, Event, Registry};
 use super::errors::RegistryError;
 use super::parts::FIRST_LEGISLATURE;
 use crate::services::ingestion::runs::Alert;
@@ -110,6 +110,50 @@ fn exercises(registry: &Registry) -> Result<Exercises, RegistryError> {
     }
 
     Ok(exercises)
+}
+
+/// The exercise of every deputy, from the events of a stored registry.
+pub async fn stored_exercises(registry_import_id: i64) -> laravel::Result<Exercises> {
+    #[derive(db::FromRow)]
+    struct Row {
+        deputy_id: i32,
+        legislature: i32,
+        occurred_at: DateTime,
+        situation: Option<String>,
+        description: Option<String>,
+        party: String,
+        state: String,
+    }
+
+    let rows: Vec<Row> = db::query!(
+        "SELECT deputy_id, legislature, occurred_at, situation, description, party, state FROM deputy_events
+         WHERE registry_import_id = {registry_import_id} ORDER BY deputy_id, position"
+    )
+    .select_as()
+    .await?;
+    let mut deputies: BTreeMap<i32, Vec<Event>> = BTreeMap::new();
+    for row in rows {
+        deputies.entry(row.deputy_id).or_default().push(Event {
+            legislature: row.legislature,
+            occurred_at: row.occurred_at,
+            situation: row.situation,
+            condition: None,
+            description: row.description,
+            name: None,
+            party: row.party,
+            state: Some(row.state),
+        });
+    }
+    let deputies = deputies
+        .into_iter()
+        .map(|(id, events)| Deputy {
+            id,
+            listed: Vec::new(),
+            events,
+        })
+        .collect();
+
+    Ok(exercises(&Registry { deputies })?)
 }
 
 fn check_identities(registry: &Registry) -> Result<(), RegistryError> {

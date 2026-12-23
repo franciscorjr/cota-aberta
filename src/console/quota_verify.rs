@@ -1,0 +1,60 @@
+use laravel::console::{Console, command};
+use laravel::time::tz::TimeZone;
+
+use crate::services::ingestion::snapshots;
+use crate::services::reference::{self, Outcome};
+
+/// Compare the published base quotas with the Chamber's limits and the reference calculation.
+#[command("quota:verify")]
+pub async fn quota_verify(console: &mut Console) -> laravel::Result<u8> {
+    let Some(version) = snapshots::current().await? else {
+        console.error("No version has been published yet.");
+        return Ok(1);
+    };
+    let Some(registry_import_id) = version.registry_import_id else {
+        console.error("The published version has no registry. Run expenses:import first.");
+        return Ok(1);
+    };
+
+    let checks = reference::compare(
+        &reference::official_limits()?,
+        &reference::reference_rows()?,
+        &reference::published(version.id).await?,
+    );
+    console.line(format!(
+        "Version {}, published at {}.",
+        version.id, version.published_at
+    ));
+    for check in &checks {
+        let outcome = match check.outcome {
+            Outcome::Passed => "OK",
+            Outcome::Warning => "WARNING",
+            Outcome::Different => "DIFFERENT",
+            Outcome::Failed => "FAILED",
+        };
+        console.line(format!("[{outcome}] {}", check.text));
+    }
+    let published_on = version.published_at.to_zoned_datetime(TimeZone::UTC).date();
+    if let Some([fewest, most]) = reference::seats_range(registry_import_id, published_on).await? {
+        let describe = |(date, seats): (cota_core::period::Date, usize)| {
+            format!("{seats} on {}-{:02}-{:02}", date.year, date.month, date.day)
+        };
+        console.line(format!(
+            "Deputies in office by day: from {} to {}.",
+            describe(fewest),
+            describe(most)
+        ));
+    }
+
+    if checks.iter().any(|check| check.outcome == Outcome::Failed) {
+        console.error("The base quota differs from the limits the Chamber publishes.");
+        return Ok(1);
+    }
+    if checks.iter().all(|check| check.outcome == Outcome::Passed) {
+        console.success("Nothing differs from the references.");
+    } else {
+        console.warn("Some differences need checking, but none is an error.");
+    }
+
+    Ok(0)
+}
