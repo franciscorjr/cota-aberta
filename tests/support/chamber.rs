@@ -1,9 +1,11 @@
 //! Builds files in the Chamber's format, with invented data only.
 #![allow(dead_code)]
 
+use std::collections::BTreeMap;
 use std::io::{Cursor, Write};
 
-use laravel::http::client::{self, HttpFake};
+use laravel::http::client::{self, HttpFake, Request};
+use serde_json::{Value, json};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
@@ -107,9 +109,136 @@ pub fn url(year: i32) -> String {
     format!("https://www.camara.leg.br/cotas/Ano-{year}.csv.zip")
 }
 
-/// Serves these files as the Chamber would. Dropping the fake stops it.
+/// Serves these files, and a registry of 513 deputies, as the Chamber would. Dropping the fake
+/// stops it.
 pub fn serve(files: &[(i32, &[Row])]) -> HttpFake {
-    files.iter().fold(client::fake(), |http, (year, rows)| {
+    serve_with(files, &Registry::default())
+}
+
+pub fn serve_with(files: &[(i32, &[Row])], registry: &Registry) -> HttpFake {
+    let http = files.iter().fold(client::fake(), |http, (year, rows)| {
         http.with(&url(*year), client::response().body(zip(&csv(rows))))
-    })
+    });
+
+    registry.serve(http)
+}
+
+const API: &str = "https://dadosabertos.camara.leg.br/api/v2/deputados";
+/// The person of the default expense row.
+pub const FIRST_DEPUTY: i32 = 900_001;
+pub const EMAIL: &str = "inventada@example.com";
+pub const BIRTH: &str = "1970-12-31";
+
+/// Invented deputies, with their rows in the Chamber's list and their events.
+#[derive(Clone)]
+pub struct Registry(pub BTreeMap<i32, Deputy>);
+
+#[derive(Clone)]
+pub struct Deputy {
+    pub listed: Vec<Value>,
+    pub events: Vec<Value>,
+}
+
+impl Default for Registry {
+    /// Every deputy enters on the first day and never leaves.
+    fn default() -> Self {
+        Self::of(513)
+    }
+}
+
+impl Registry {
+    pub fn of(deputies: i32) -> Self {
+        let ids = FIRST_DEPUTY..FIRST_DEPUTY + deputies;
+
+        Self(ids.map(|id| (id, Deputy::new(id))).collect())
+    }
+
+    pub fn deputy(&mut self, id: i32) -> &mut Deputy {
+        self.0.get_mut(&id).unwrap()
+    }
+
+    /// Replaces the events of the first deputy.
+    pub fn with_events(mut self, events: &[(&str, &str)]) -> Self {
+        self.deputy(FIRST_DEPUTY).events = events.iter().map(|(time, situation)| event(time, situation)).collect();
+
+        self
+    }
+
+    pub fn serve(&self, http: HttpFake) -> HttpFake {
+        let registry = self.0.clone();
+
+        http.with(&format!("{API}*"), move |request: &Request| {
+            let path = request.url().strip_prefix(API).unwrap();
+            if let Some(query) = path.strip_prefix("?idLegislatura=57&") {
+                assert!(query.ends_with("&pagina=1"));
+                let rows: Vec<_> = registry.values().flat_map(|deputy| deputy.listed.clone()).collect();
+
+                return client::response().json(json!({ "dados": rows, "links": [{ "rel": "self", "href": "" }] }));
+            }
+
+            // Anything else, such as a deputy's own page, doesn't exist here...
+            path.strip_prefix('/')
+                .and_then(|path| path.strip_suffix("/historico"))
+                .and_then(|id| registry.get(&id.parse().ok()?))
+                .map_or(client::response().status(404), |deputy| {
+                    client::response().json(json!({ "dados": deputy.events, "links": [] }))
+                })
+        })
+    }
+}
+
+impl Deputy {
+    pub fn new(id: i32) -> Self {
+        Self {
+            listed: vec![listed(id, &[])],
+            events: vec![event("2023-02-01T12:00", "Exercício")],
+        }
+    }
+}
+
+/// A row of the list, with the personal data the Chamber sends.
+pub fn listed(id: i32, changes: &[(&str, Value)]) -> Value {
+    let mut row = json!({
+        "id": id,
+        "uri": format!("{API}/{id}"),
+        "nome": "Deputada Inventada",
+        "siglaPartido": "INV",
+        "siglaUf": "SP",
+        "idLegislatura": 57,
+        "urlFoto": format!("https://example.com/{id}.jpg"),
+        "email": EMAIL,
+        "cpf": DEPUTY_CPF,
+        "dataNascimento": BIRTH,
+    });
+    for (field, value) in changes {
+        row[*field] = value.clone();
+    }
+
+    row
+}
+
+pub fn event(time: &str, situation: &str) -> Value {
+    event_with(time, situation, &[])
+}
+
+pub fn event_with(time: &str, situation: &str, changes: &[(&str, Value)]) -> Value {
+    let mut event = json!({
+        "id": 1,
+        "nome": "FULANA INVENTADA DA SILVA",
+        "nomeEleitoral": "DEPUTADA INVENTADA",
+        "siglaPartido": "INV",
+        "siglaUf": "SP",
+        "idLegislatura": 57,
+        "dataHora": time,
+        "situacao": situation,
+        "condicaoEleitoral": "Titular",
+        "descricaoStatus": "Evento inventado",
+        "email": EMAIL,
+        "dataNascimento": BIRTH,
+    });
+    for (field, value) in changes {
+        event[*field] = value.clone();
+    }
+
+    event
 }

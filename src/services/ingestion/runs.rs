@@ -35,6 +35,7 @@ pub struct Run {
     pub accepted_year: Option<i32>,
     pub accepted_reason: Option<String>,
     pub accepted_csv_sha256: Option<String>,
+    pub registry_import_id: Option<i64>,
 }
 
 impl Run {
