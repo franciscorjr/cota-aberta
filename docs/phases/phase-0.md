@@ -101,18 +101,18 @@ Build: `npm ci`, `npm run build:ssr` e `cargo build --release`. Deploy: `cota-ab
 
 ## Testes automáticos
 
-- [ ] Primeira visita é `MISS` e a segunda é `HIT`, com o mesmo HTML. Use um SSR simulado.
-- [ ] Com SSR desligado, a segunda visita continua `MISS`.
-- [ ] `X-Inertia` recebe JSON, mesmo com o HTML já guardado, e nunca altera o cache.
-- [ ] `?sentido=maior&periodo=2025`, `?periodo=2025&sentido=maior` e `/ranking` usam a mesma chave.
-- [ ] `?utm_source=x` não cria outra entrada.
-- [ ] Depois de `/ranking?utm_source=x`, o HTML de `/ranking` não contém `utm_source`.
-- [ ] Mudar o manifesto, o executável, o `app.html` ou o `bootstrap/ssr/app.js` muda a chave.
-- [ ] 2025 e 2026 nunca trocam de conteúdo.
-- [ ] Nenhuma resposta tem `Set-Cookie`.
-- [ ] Página 404 e erro 500 não são guardados.
-- [ ] O job lida com 200, 403, 404 e tempo esgotado, usando o cliente HTTP falso.
-- [ ] O job recusa ZIP ou CSV acima do limite e ZIP sem exatamente um CSV.
+- [x] Primeira visita é `MISS` e a segunda é `HIT`, com o mesmo HTML. Use um SSR simulado.
+- [x] Com SSR desligado, a segunda visita continua `MISS`.
+- [x] `X-Inertia` recebe JSON, mesmo com o HTML já guardado, e nunca altera o cache.
+- [x] `?sentido=maior&periodo=2025`, `?periodo=2025&sentido=maior` e `/ranking` usam a mesma chave.
+- [x] `?utm_source=x` não cria outra entrada.
+- [x] Depois de `/ranking?utm_source=x`, o HTML de `/ranking` não contém `utm_source`.
+- [x] Mudar o manifesto, o executável, o `app.html` ou o `bootstrap/ssr/app.js` muda a chave.
+- [x] 2025 e 2026 nunca trocam de conteúdo.
+- [x] Nenhuma resposta tem `Set-Cookie`.
+- [x] Página 404 e erro 500 não são guardados.
+- [x] O job lida com 200, 403, 404 e tempo esgotado, usando o cliente HTTP falso.
+- [x] O job recusa ZIP ou CSV acima do limite e ZIP sem exatamente um CSV.
 
 ## Conferência na nuvem
 
@@ -132,11 +132,11 @@ No navegador: ir do início ao ranking, trocar os filtros, usar o botão voltar 
 
 ## Pronto quando
 
-- [ ] CI verde.
-- [ ] `HIT` na segunda visita na nuvem, sem `Set-Cookie` e com `noindex`.
-- [ ] Navegação do Inertia sem erros depois de o cache estar cheio.
-- [ ] O download dos quatro anos funciona na nuvem, com tempo e memória registrados aqui.
-- [ ] Os quatro SHA-256 dos CSV foram comparados com os da especificação. Diferença é esperada se a Câmara atualizou o arquivo.
+- [x] CI verde.
+- [x] `HIT` na segunda visita na nuvem, sem `Set-Cookie` e com `noindex`. A aplicação não grava cookies, mas a rede do Laravel Cloud adiciona o cookie `__cf_bm`.
+- [x] Navegação do Inertia sem erros depois de o cache estar cheio.
+- [x] O download dos quatro anos funciona na nuvem, com tempo e memória registrados aqui.
+- [x] Os quatro SHA-256 dos CSV foram comparados com os da especificação. Diferença é esperada se a Câmara atualizou o arquivo.
 
 ## Pare e me mostre se
 
@@ -147,11 +147,15 @@ No navegador: ir do início ao ranking, trocar os filtros, usar o botão voltar 
 
 ## Resultados
 
-Preencher no fim da fase.
+Medidos no Laravel Cloud.
 
 | Ano | Status | Formato | Bytes | Tempo | Memória |
 |---|---|---|---:|---:|---:|
-| 2023 | | | | | |
-| 2024 | | | | | |
-| 2025 | | | | | |
-| 2026 | | | | | |
+| 2023 | 200 | application/zip | 7.888.956 | 2.264 ms | 63.124 kB |
+| 2024 | 200 | application/zip | 8.154.507 | 612 ms | 83.744 kB |
+| 2025 | 200 | application/zip | 8.540.375 | 610 ms | 83.496 kB |
+| 2026 | 200 | application/zip | 7.412.748 | 582 ms | 93.364 kB |
+
+- Os bytes são os do ZIP.
+- Os quatro CSV são idênticos aos da especificação.
+- A memória é o pico do processo, que atendeu os quatro jobs em sequência. Por isso, não é o consumo isolado de cada ano.
