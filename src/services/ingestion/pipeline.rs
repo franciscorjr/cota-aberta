@@ -1,8 +1,8 @@
 use laravel::config::app::App;
 use laravel::queue::{self, JobTimedOut, Queueable, callback};
-use laravel::storage;
+use laravel::{db, storage};
 
-use super::errors::ImportError;
+use super::errors::{ImportError, Rule};
 use super::runs::{self, AcceptedVariation, RunNotActive, RunStatus};
 use super::snapshots::{YearNotImported, expected_years};
 use crate::jobs::import_year::ImportYear;
@@ -20,6 +20,36 @@ pub enum StartError {
     AlreadyRunning,
     #[error("the default disk is local, so the original files would be lost: attach a private bucket")]
     LocalDisk,
+    #[error("the last rejected file of {0} doesn't exist or wasn't rejected for its variation")]
+    NoVariationToAccept(i32),
+}
+
+#[derive(db::FromRow)]
+struct RejectedFile {
+    csv_sha256: Option<String>,
+    rejected_rule: Rule,
+}
+
+/// Accepts the drop or variation of the last file rejected for a year. No other file is covered.
+pub async fn accept_variation(year: i32, reason: String) -> laravel::Result<AcceptedVariation> {
+    let rejected: Option<RejectedFile> = db::query!(
+        "SELECT csv_sha256, rejected_rule FROM imports
+         WHERE year = {year} AND status = 'rejected' ORDER BY id DESC LIMIT 1"
+    )
+    .select_one_as()
+    .await?;
+
+    match rejected {
+        Some(RejectedFile {
+            csv_sha256: Some(csv_sha256),
+            rejected_rule,
+        }) if rejected_rule.is_variation() => Ok(AcceptedVariation {
+            year,
+            reason,
+            csv_sha256,
+        }),
+        _ => Err(StartError::NoVariationToAccept(year).into()),
+    }
 }
 
 /// Starts a run: one job per year, in order, and then the publication.

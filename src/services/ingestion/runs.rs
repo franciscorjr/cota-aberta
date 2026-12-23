@@ -1,3 +1,5 @@
+use std::fmt;
+
 use cota_core::period::Date;
 use laravel::db;
 use laravel::prelude::*;
@@ -58,6 +60,18 @@ impl Run {
     }
 }
 
+impl RunStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Running => "running",
+            Self::Unchanged => "unchanged",
+            Self::Published => "published",
+            Self::Rejected => "rejected",
+            Self::Failed => "failed",
+        }
+    }
+}
+
 /// Something worth checking that doesn't stop a version from being published.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, db::Json)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -66,6 +80,19 @@ pub enum Alert {
     MissingFile { year: i32 },
     EmptyFile { year: i32 },
     CleanupFailed { import_id: i64 },
+}
+
+impl fmt::Display for Alert {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownCategories { year, codes } => write!(formatter, "{year}: unknown categories {codes:?}"),
+            Self::MissingFile { year } => write!(formatter, "{year}: the file doesn't exist yet"),
+            Self::EmptyFile { year } => write!(formatter, "{year}: the file has no rows yet"),
+            Self::CleanupFailed { import_id } => {
+                write!(formatter, "the old rows of import {import_id} could not be removed")
+            }
+        }
+    }
 }
 
 /// A file whose drop or variation was checked by a person.
@@ -112,6 +139,12 @@ pub async fn find(run_id: i64) -> laravel::Result<Run> {
         .select_one_as::<Run>()
         .await?
         .ok_or_else(|| RunNotActive(run_id).into())
+}
+
+pub async fn last() -> laravel::Result<Option<Run>> {
+    db::query!("SELECT * FROM ingestion_runs ORDER BY id DESC LIMIT 1")
+        .select_one_as()
+        .await
 }
 
 /// Locks the run until the transaction ends, so that it can't expire before the caller commits.

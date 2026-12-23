@@ -2,6 +2,7 @@ use std::ops::RangeInclusive;
 
 use cota_core::period::Date;
 use laravel::db::{self, AssertSqlSafe};
+use laravel::time::Timestamp;
 
 use super::importer::{LOCK_TIMEOUT, partition_name};
 use super::runs::{self, Alert, Run, RunStatus};
@@ -19,6 +20,39 @@ pub struct YearNotImported(pub i32);
 pub struct YearImport {
     pub year: i32,
     pub import_id: i64,
+}
+
+#[derive(Debug, db::FromRow)]
+pub struct Version {
+    pub id: i64,
+    pub published_at: Timestamp,
+}
+
+#[derive(Debug, db::FromRow)]
+pub struct PublishedImport {
+    pub year: i32,
+    pub import_id: i64,
+    pub csv_sha256: String,
+    pub rows: i32,
+    pub used_cents: i64,
+    pub collected_at: Timestamp,
+}
+
+/// The version on the air.
+pub async fn current() -> laravel::Result<Option<Version>> {
+    db::query!("SELECT id, published_at FROM snapshots WHERE id = (SELECT snapshot_id FROM current_snapshot)")
+        .select_one_as()
+        .await
+}
+
+pub async fn published_imports(snapshot_id: i64) -> laravel::Result<Vec<PublishedImport>> {
+    db::query!(
+        "SELECT chosen.year, chosen.import_id, csv_sha256, row_count AS rows, used_cents, collected_at
+         FROM snapshot_imports chosen JOIN imports ON imports.id = chosen.import_id
+         WHERE chosen.snapshot_id = {snapshot_id} ORDER BY chosen.year"
+    )
+    .select_as()
+    .await
 }
 
 /// The years a version is made of.

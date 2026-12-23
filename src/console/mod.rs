@@ -1,1 +1,10 @@
-pub mod chamber_probe;
+use laravel::schedule::{self, Schedule};
+
+pub mod expenses_import;
+pub mod expenses_status;
+
+#[schedule::tasks]
+fn schedule(schedule: &mut Schedule) {
+    // The scheduler runs in UTC. This is 6:00 in Brasília, which has no daylight saving time...
+    schedule.command("expenses:import").daily_at("09:00").on_one_runner();
+}

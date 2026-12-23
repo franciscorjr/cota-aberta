@@ -45,9 +45,25 @@ pub fn parse_cents(text: &str) -> Result<Option<i64>, InvalidAmount> {
     Ok(Some(sign * cents))
 }
 
+/// Writes cents as an amount with two decimals, such as `-1234.50`.
+#[must_use]
+pub fn format_cents(cents: i64) -> String {
+    let sign = if cents < 0 { "-" } else { "" };
+    let cents = cents.unsigned_abs();
+
+    format!("{sign}{}.{:02}", cents / 100, cents % 100)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{InvalidAmount, parse_cents};
+    use super::{InvalidAmount, format_cents, parse_cents};
+
+    #[test]
+    fn cents_are_written_with_two_decimals() {
+        for (cents, text) in [(-123_450, "-1234.50"), (7, "0.07"), (-7, "-0.07"), (0, "0.00")] {
+            assert_eq!(format_cents(cents), text);
+        }
+    }
 
     #[test]
     fn amounts_become_integer_cents() {
