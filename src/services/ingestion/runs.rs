@@ -46,6 +46,13 @@ impl Run {
         Date::new(i32::from(date.year()), date.month() as u8, date.day() as u8)
     }
 
+    /// The Chamber may take until February to publish a new year's file, or its first entry.
+    pub fn is_new_year(&self, year: i32) -> bool {
+        let date = self.date();
+
+        date.year == year && date.month == 1
+    }
+
     pub fn accepts_variation_of(&self, year: i32, csv_sha256: &str) -> bool {
         self.accepted_year == Some(year) && self.accepted_csv_sha256.as_deref() == Some(csv_sha256)
     }

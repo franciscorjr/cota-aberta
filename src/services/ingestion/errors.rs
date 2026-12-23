@@ -71,6 +71,16 @@ pub enum Rule {
     ZeroDocument,
     SupplierDocument,
     RowCount,
+    Empty,
+    RowDrop,
+    TotalChange,
+}
+
+impl Rule {
+    /// Whether a person may accept the file after checking it.
+    pub fn is_variation(self) -> bool {
+        matches!(self, Self::RowDrop | Self::TotalChange)
+    }
 }
 
 /// Says where a file broke a rule, but never with which content.

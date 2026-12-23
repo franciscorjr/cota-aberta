@@ -6,16 +6,17 @@ use laravel::{storage, task};
 use sha2::{Digest, Sha256};
 use tokio::sync::mpsc;
 
-use super::errors::{ImportError, Rejection, Rule};
+use super::errors::{ImportError, Rejection};
 use super::reader::{self, Expense, FileDigest, MAX_CSV_BYTES};
-use super::runs::{self, RunNotActive, RunStatus};
-use super::{chamber, errors};
+use super::runs::{self, Alert, Run, RunNotActive, RunStatus};
+use super::validation::{self, Totals};
+use super::{chamber, errors, snapshots};
 use crate::support::{hex, peak_memory};
 
 /// Blocks read ahead of the database. The file never accumulates in memory.
 const BLOCKS_AHEAD: usize = 2;
 /// How long to wait for `expenses` before giving up, because the site's reads queue behind it.
-const LOCK_TIMEOUT: &str = "5s";
+pub const LOCK_TIMEOUT: &str = "5s";
 
 struct SourceFile {
     year: i32,
@@ -30,19 +31,20 @@ impl SourceFile {
     }
 }
 
-struct Totals {
-    rows: i32,
-    used_cents: i64,
-}
-
 /// Imports the Chamber's file for a year, or reuses the import that already holds it.
 pub async fn import(run_id: i64, year: i32) -> laravel::Result<()> {
     let started = Instant::now();
-    if runs::find(run_id).await?.status != RunStatus::Running {
+    let run = runs::find(run_id).await?;
+    if run.status != RunStatus::Running {
         return Err(RunNotActive(run_id).into());
     }
 
-    let zip = Arc::new(chamber::download(year).await?);
+    let zip = match chamber::download(year).await {
+        Err(ImportError::Status { status: 404, .. }) if snapshots::may_lack(&run, year).await? => {
+            return skip(run_id, year).await;
+        }
+        zip => Arc::new(zip?),
+    };
     let download_ms = started.elapsed().as_millis();
     let zip_sha256 = hex(&Sha256::digest(zip.as_slice()));
     let csv = match task::spawn_blocking({
@@ -77,7 +79,7 @@ pub async fn import(run_id: i64, year: i32) -> laravel::Result<()> {
 
     archive(&file).await?;
 
-    let totals = match load(run_id, &file).await {
+    let totals = match load(&run, &file).await {
         Ok(totals) => totals,
         Err(error) => {
             if let Some(ImportError::Rejected { rejection, .. }) = error.downcast_ref() {
@@ -100,6 +102,17 @@ pub async fn import(run_id: i64, year: i32) -> laravel::Result<()> {
     );
 
     Ok(())
+}
+
+/// Goes on without a new year's file that doesn't exist yet.
+async fn skip(run_id: i64, year: i32) -> laravel::Result<()> {
+    tracing::warn!(run_id, year, "The file of the new year doesn't exist yet");
+
+    db::transaction(async |_| {
+        runs::lock_active(run_id).await?;
+        runs::alert(run_id, &Alert::MissingFile { year }).await
+    })
+    .await
 }
 
 async fn reuse(run_id: i64, file: &SourceFile) -> laravel::Result<bool> {
@@ -139,8 +152,8 @@ async fn archive(file: &SourceFile) -> Result<(), ImportError> {
 
 /// Loads the file into a table of its own and attaches it to `expenses` at the very end, because
 /// creating it as a partition would block the site's reads until the load is over.
-async fn load(run_id: i64, file: &SourceFile) -> laravel::Result<Totals> {
-    let year = file.year;
+async fn load(run: &Run, file: &SourceFile) -> laravel::Result<Totals> {
+    let (run_id, year) = (run.id, file.year);
 
     db::transaction(async |tx| {
         let failed = |action: &str| {
@@ -156,7 +169,7 @@ async fn load(run_id: i64, file: &SourceFile) -> laravel::Result<Totals> {
         let table = partition_name(import_id);
 
         // The check lets PostgreSQL attach the table without scanning its rows...
-        run(
+        execute(
             tx,
             format!(
                 "CREATE TABLE {table}
@@ -173,17 +186,18 @@ async fn load(run_id: i64, file: &SourceFile) -> laravel::Result<Totals> {
             format!("CREATE INDEX ON {table} (deputy_id, year, month)"),
             format!("CREATE INDEX ON {table} (supplier_document)"),
         ] {
-            run(tx, statement).await.map_err(failed("creating the indexes"))?;
+            execute(tx, statement).await.map_err(failed("creating the indexes"))?;
         }
 
         let totals = stored_totals(tx, &table).await.map_err(failed("adding up the rows"))?;
-        if totals.rows != read_rows {
-            let rejection = Rejection::new(
-                Rule::RowCount,
-                format!("{read_rows} rows were read, but {} were stored", totals.rows),
-            );
-            return Err(ImportError::Rejected { year, rejection }.into());
-        }
+        let current = snapshots::current_totals(year)
+            .await
+            .map_err(failed("reading the current version"))?;
+        validation::check(run, year, &file.csv.sha256, read_rows, &totals, current.as_ref())
+            .map_err(|rejection| ImportError::Rejected { year, rejection })?;
+        let codes = category_codes(tx, &table)
+            .await
+            .map_err(failed("reading the categories"))?;
 
         runs::lock_active(run_id).await?;
         record_ready(import_id, file, &totals)
@@ -192,11 +206,15 @@ async fn load(run_id: i64, file: &SourceFile) -> laravel::Result<Totals> {
         assign(run_id, year, import_id)
             .await
             .map_err(failed("recording the import"))?;
+        for alert in validation::alerts(year, &totals, codes) {
+            tracing::warn!(run_id, year, ?alert, "The expense file needs attention");
+            runs::alert(run_id, &alert).await?;
+        }
 
-        run(tx, format!("SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'"))
+        execute(tx, format!("SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'"))
             .await
             .map_err(failed("limiting the wait for locks"))?;
-        run(
+        execute(
             tx,
             format!("ALTER TABLE expenses ATTACH PARTITION {table} FOR VALUES IN ({import_id})"),
         )
@@ -286,6 +304,14 @@ async fn stored_totals(tx: &mut Transaction<'_>, table: &str) -> laravel::Result
     })
 }
 
+async fn category_codes(tx: &mut Transaction<'_>, table: &str) -> laravel::Result<Vec<i32>> {
+    tx.query(AssertSqlSafe(format!(
+        "SELECT DISTINCT category_code FROM {table} ORDER BY category_code"
+    )))
+    .select_as()
+    .await
+}
+
 async fn record_ready(import_id: i64, file: &SourceFile, totals: &Totals) -> laravel::Result<()> {
     let (year, zip_sha256, zip_bytes) = (file.year, &file.zip_sha256, file.zip.len() as i64);
     let (csv_sha256, csv_bytes) = (&file.csv.sha256, file.csv.bytes as i64);
@@ -352,7 +378,7 @@ pub fn partition_name(import_id: i64) -> String {
 }
 
 /// Runs a statement built only from numbers and constants.
-async fn run(tx: &mut Transaction<'_>, sql: String) -> laravel::Result<()> {
+async fn execute(tx: &mut Transaction<'_>, sql: String) -> laravel::Result<()> {
     tx.query(AssertSqlSafe(sql)).statement().await?;
 
     Ok(())

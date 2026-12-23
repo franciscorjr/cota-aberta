@@ -1,0 +1,79 @@
+use laravel::config::app::App;
+use laravel::queue::{self, JobTimedOut, Queueable, callback};
+use laravel::storage;
+
+use super::errors::ImportError;
+use super::runs::{self, AcceptedVariation, RunNotActive, RunStatus};
+use super::snapshots::{YearNotImported, expected_years};
+use crate::jobs::import_year::ImportYear;
+use crate::jobs::publish_snapshot::PublishSnapshot;
+
+// Every job of the chain follows these limits. With the longest waits, a run must end before it
+// is considered stale. The `tries` of the jobs must be literals, so they repeat `JOB_TRIES`...
+pub const JOB_TRIES: u32 = 2;
+pub const JOB_TIMEOUT_SECONDS: i64 = 85;
+pub const RETRY_AFTER_SECONDS: i64 = 60;
+
+#[derive(Debug, thiserror::Error)]
+pub enum StartError {
+    #[error("another ingestion run is active")]
+    AlreadyRunning,
+    #[error("the default disk is local, so the original files would be lost: attach a private bucket")]
+    LocalDisk,
+}
+
+/// Starts a run: one job per year, in order, and then the publication.
+pub async fn start(accepted: Option<AcceptedVariation>) -> laravel::Result<i64> {
+    if laravel::config().section::<App>().env.is_production() && storage::path("")?.is_some() {
+        return Err(StartError::LocalDisk.into());
+    }
+
+    let run_id = runs::start(accepted).await?.ok_or(StartError::AlreadyRunning)?;
+    let years = expected_years(runs::find(run_id).await?.date());
+    let chain = queue::chain(years.map(|year| ImportYear { run_id, year }))
+        .then(PublishSnapshot { run_id })
+        .catch(EndRun { run_id });
+    if let Err(error) = chain.await {
+        runs::finish(run_id, RunStatus::Failed, Some("the jobs could not be queued")).await?;
+        return Err(error);
+    }
+
+    Ok(run_id)
+}
+
+/// How long a run can take when every job uses all its attempts.
+pub fn worst_case_seconds(years: usize) -> i64 {
+    let tries = i64::from(JOB_TRIES);
+    let job = tries * JOB_TIMEOUT_SECONDS + (tries - 1) * RETRY_AFTER_SECONDS;
+
+    job * (years as i64 + 1)
+}
+
+/// Ends a run whose chain stopped. The version on the air isn't touched.
+#[derive(Queueable)]
+pub struct EndRun {
+    pub run_id: i64,
+}
+
+#[callback]
+impl EndRun {
+    async fn catch(self, error: &laravel::Error) -> laravel::Result<()> {
+        let status = match error.downcast_ref() {
+            Some(ImportError::Rejected { .. }) => RunStatus::Rejected,
+            _ => RunStatus::Failed,
+        };
+        // Only these messages are known to carry nothing from the files...
+        let reason = if error.is::<ImportError>()
+            || error.is::<YearNotImported>()
+            || error.is::<RunNotActive>()
+            || error.is::<JobTimedOut>()
+        {
+            error.to_string()
+        } else {
+            "unexpected error".into()
+        };
+        runs::finish(self.run_id, status, Some(&reason)).await?;
+
+        Ok(())
+    }
+}
