@@ -213,7 +213,9 @@ async fn changing_the_name_or_the_locale_changes_the_key() {
             .with_env("APP_LOCALE", locale)
             .create();
 
-        cache_key(&app.resolve::<Build>().await, RANKING)
+        let build = app.resolve::<Build>().await;
+
+        cache_key(&build, RANKING)
     }
     let original = key("Cota Aberta", "pt_BR").await;
 
