@@ -192,24 +192,24 @@ O arquivo de 2023 inclui janeiro, que pertence à 56ª legislatura. A linha é i
 
 Use CSVs pequenos e **inventados**. Nunca coloque trechos dos arquivos reais no repositório.
 
-- [ ] `"-1234.5"` vira `-123450`; `"1.234,50"`, `"1e3"` e `"1.005"` são rejeitados.
-- [ ] Os sinais: reembolso, passagem emitida, passagem cancelada e lançamentos fora do padrão.
-- [ ] CPF mascarado nos três campos, com e sem pontuação. CNPJ e nota de 11 dígitos sem CPF válido ficam intactos.
-- [ ] Quebra de linha dentro de `txtTrecho`, BOM, `NA`, data vazia, glosa vazia e `ideDocumento` não numérico.
-- [ ] Duas linhas idênticas viram duas linhas e somam duas vezes.
-- [ ] Repetir a importação não cria nada novo.
-- [ ] Um erro no último bloco não deixa partição nem linhas para trás.
-- [ ] Arquivo rejeitado mantém a versão anterior no ar.
-- [ ] Cada regra de validação tem um caso que falha.
-- [ ] Duas execuções ao mesmo tempo: só uma roda.
-- [ ] Uma execução vencida não grava `ready` nem publica, com duas sessões reais do banco.
-- [ ] `--accept-variation` aceita só o arquivo rejeitado: outro arquivo é rejeitado, e sem rejeição por variação o comando recusa.
-- [ ] Uma leitura de `expenses` responde durante a carga.
-- [ ] Status 404 não é repetido; 503 e falha de conexão são, 60 segundos depois.
-- [ ] Mudança em um ano reaproveita as importações dos outros três.
-- [ ] A limpeza preserva a versão no ar, as duas anteriores e todos os originais.
-- [ ] Nenhuma coluna do banco contém o CPF ou o passageiro inventados no arquivo de teste.
-- [ ] As mensagens de erro e os logs também não contêm esses dados.
+- [x] `"-1234.5"` vira `-123450`; `"1.234,50"`, `"1e3"` e `"1.005"` são rejeitados.
+- [x] Os sinais: reembolso, passagem emitida, passagem cancelada e lançamentos fora do padrão.
+- [x] CPF mascarado nos três campos, com e sem pontuação. CNPJ e nota de 11 dígitos sem CPF válido ficam intactos.
+- [x] Quebra de linha dentro de `txtTrecho`, BOM, `NA`, data vazia, glosa vazia e `ideDocumento` não numérico.
+- [x] Duas linhas idênticas viram duas linhas e somam duas vezes.
+- [x] Repetir a importação não cria nada novo.
+- [x] Um erro no último bloco não deixa partição nem linhas para trás.
+- [x] Arquivo rejeitado mantém a versão anterior no ar.
+- [x] Cada regra de validação tem um caso que falha.
+- [x] Duas execuções ao mesmo tempo: só uma roda.
+- [x] Uma execução vencida não grava `ready` nem publica, com duas sessões reais do banco.
+- [x] `--accept-variation` aceita só o arquivo rejeitado: outro arquivo é rejeitado, e sem rejeição por variação o comando recusa.
+- [x] Uma leitura de `expenses` responde durante a carga.
+- [x] Status 404 não é repetido; 503 e falha de conexão são, 60 segundos depois.
+- [x] Mudança em um ano reaproveita as importações dos outros três.
+- [x] A limpeza preserva a versão no ar, as duas anteriores e todos os originais.
+- [x] Nenhuma coluna do banco contém o CPF ou o passageiro inventados no arquivo de teste.
+- [x] As mensagens de erro e os logs também não contêm esses dados.
 
 ## Conferência no Mac
 
@@ -227,7 +227,7 @@ Use CSVs pequenos e **inventados**. Nunca coloque trechos dos arquivos reais no 
 | Agendador | Ligado na aplicação, após a primeira carga conferida | cerca de 0,10 |
 | Banco | Cerca de 0,5 GB com três versões | cerca de 0,25 |
 
-Um ano ocupa cerca de 70 MB no Postgres, com índices. Os quatro ZIPs somam 32 MB. O agendamento acorda o ambiente uma vez por dia.
+Um ano ocupa de 65 a 80 MB no Postgres, com índices. Os quatro ZIPs somam 32 MB. O agendamento acorda o ambiente uma vez por dia.
 
 O bucket contém os arquivos originais, com CPF e nomes de passageiros. Por isso é **privado**, sem link público e sem endereço no site.
 
@@ -249,6 +249,23 @@ O bucket contém os arquivos originais, com CPF e nomes de passageiros. Por isso
 - For preciso gravar CPF, passageiro ou trecho do arquivo em log.
 
 ## Resultados
+
+### No Mac, em 23/12/2026
+
+Versão otimizada, com os quatro arquivos de referência. `expenses:verify` passou em todos os itens, e a segunda execução resultou em `unchanged`.
+
+| Ano | Linhas | Total usado (R$) | Tempo | Download | Tabela com índices |
+|---|---:|---:|---:|---:|---:|
+| 2023 | 232.763 | 248.248.544,09 | 4,8 s | 1,4 s | 78 MB |
+| 2024 | 232.945 | 254.040.553,03 | 4,3 s | 1,0 s | 78 MB |
+| 2025 | 236.744 | 265.193.214,80 | 4,3 s | 0,9 s | 80 MB |
+| 2026 | 184.525 | 232.262.271,76 | 3,6 s | 0,8 s | 65 MB |
+
+- Execução inteira: 17 segundos, com pico de 169 MiB de memória. Banco: 310 MB.
+- CPFs válidos: zero em todas as colunas de texto, exceto 8 coincidências em `source_document_id`, como previsto. Nenhum dos CPFs dos arquivos originais aparece no banco.
+- Máscaras aplicadas: 7.009 em `supplier_document`, 2.939 em `supplier_name` e 68 em `document_number`.
+
+### Na nuvem
 
 Preencher no fim da fase.
 
