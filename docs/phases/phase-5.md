@@ -167,11 +167,11 @@ As imagens e capturas não vão para o repositório.
 
 ## Pronto quando
 
-- [ ] CI verde. O job Rust não passa do dobro do tempo de antes da `resvg`.
-- [ ] Imagem em menos de 300 ms na nuvem.
+- [x] CI verde. O job Rust não passa do dobro do tempo de antes da `resvg`.
+- [x] Imagem em menos de 300 ms na nuvem.
 - [ ] Prévia correta no WhatsApp, com imagem, título e descrição.
 - [ ] Enviar, salvar e copiar funcionam em um iPhone.
-- [ ] Um link com marca antiga abre a imagem atual.
+- [x] Um link com marca antiga abre a imagem atual.
 
 ## Pare e me mostre se
 
@@ -183,7 +183,6 @@ As imagens e capturas não vão para o repositório.
 
 ## Pendências para o lançamento
 
-- **Conferir `APP_URL` na nuvem.** Os cartões, os links e os metadados usam esse endereço, com `https://`.
 - **Só divulgar os cartões depois do domínio definitivo.** Cada imagem mostra o endereço do site, e hoje ele é provisório. Até lá, testar só em conversas privadas.
 
 ## Resultados da conferência no Mac (24/12/2026)
@@ -213,4 +212,17 @@ Com a versão local 12, em um Mac M2 e na compilação final.
 
 O menu de envio foi testado com uma simulação do navegador: com imagem, sem suporte a arquivos, cancelado e com erro. O envio real falta conferir em um iPhone.
 
-Falta conferir depois do push: o tempo do job Rust. Antes da `resvg`, ele levava 6 min 1 s (commit `bd23824`) e 6 min 8 s (commit `f859864`).
+## Resultado na nuvem em 24/12/2026
+
+Commit `a9f107f`.
+
+| Conferência | Resultado |
+|---|---|
+| Tempo do job Rust no CI | De 6 min 1 s, antes da `resvg`, para 7 min 31 s |
+| Tempo das imagens | Entre 0,08 e 0,28 s |
+| Marca antiga | 302 para a imagem atual |
+| Metadados | Certos, também quando a página sai do cache e com `fbclid` |
+| `APP_URL` | Certo |
+| `expenses:verify` e `quota:verify` | Sem diferença |
+
+**Ainda falta conferir:** o envio por um iPhone e a prévia no WhatsApp.
