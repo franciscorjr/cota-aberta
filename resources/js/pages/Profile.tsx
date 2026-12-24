@@ -47,6 +47,7 @@ interface Props {
     categories: CategoryUse[];
     suppliers: Supplier[];
     expenses: Expense[];
+    expensesUrl: string;
     parties: Days[];
     periodsInOffice: Choice[];
     chamberUrl: string;
@@ -239,9 +240,12 @@ export default function Profile(props: Props) {
                                 <h2 className="section-title mb-2">Despesas mais recentes</h2>
                                 <ul>
                                     {expenses.map((expense, index) => (
-                                        <ExpenseRow key={index} expense={expense} />
+                                        <ExpenseRow key={index} expense={expense} showPartial />
                                     ))}
                                 </ul>
+                                <Link href={props.expensesUrl} className="button-link mt-4">
+                                    Ver todas as despesas
+                                </Link>
                             </section>
                         )}
                         {parties.length > 0 && (

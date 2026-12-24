@@ -1,0 +1,210 @@
+#[path = "support/chamber.rs"]
+mod chamber;
+#[path = "support/site.rs"]
+mod site;
+
+use chamber::{Row, SUPPLIER_CPF};
+use laravel::storage;
+use laravel::testing::prelude::*;
+use serde_json::Value;
+use site::{ANA, FEBRUARY, deputy, expense, publish, registry};
+
+const PAGE: &str = "/deputados/900001-ana-inventada/despesas";
+const PROFILE: &str = "/deputados/900001-ana-inventada";
+const INVOICE: &str = "https://www.camara.leg.br/cota-parlamentar/documentos/publ/1.pdf";
+
+async fn publish_ana(app: &Application, expenses: &[Row]) {
+    let registry = registry(&[(
+        ANA,
+        deputy(ANA, "Ana Inventada", "SP", &[(FEBRUARY, "Exercício", "AAA")]),
+    )]);
+
+    publish(app, &registry, expenses).await;
+}
+
+fn some() -> Vec<Row> {
+    vec![
+        expense(ANA, "2023-05", "100.00", &[("urlDocumento", INVOICE)]),
+        expense(ANA, "2023-05", "20.00", &[("datEmissao", "2023-05-20T00:00:00")]),
+        expense(ANA, "2023-05", "30.00", &[("datEmissao", "")]),
+        expense(
+            ANA,
+            "2023-06",
+            "-5.00",
+            &[("numSubCota", "999"), ("indTipoDocumento", "3")],
+        ),
+        expense(
+            ANA,
+            "2023-06",
+            "8.00",
+            &[("numSubCota", "996"), ("txtCNPJCPF", SUPPLIER_CPF)],
+        ),
+        expense(ANA, "2024-05", "10.00", &[]),
+        expense(ANA, "2024-11", "7.00", &[("urlDocumento", "https://example.com/1.pdf")]),
+    ]
+}
+
+#[laravel::test]
+async fn expenses_come_from_the_newest_month(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_ana(&app, &some()).await;
+
+    app.get(PAGE)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("DeputyExpenses")
+        .url(PAGE)
+        .equals("profileUrl", PROFILE)
+        .equals("count", 5)
+        .satisfies("expenses", |expenses: Vec<Value>| {
+            let amounts: Vec<_> = expenses
+                .iter()
+                .map(|expense| expense["usedCents"].as_i64().unwrap())
+                .collect();
+
+            // In a month, by the date of the invoice, and the ones without it at the end.
+            amounts[2..] == [2000, 10_000, 3000] && amounts[..2].iter().sum::<i64>() == 300
+        })
+        .equals("expenses.3.invoiceUrl", INVOICE)
+        .equals("expenses.3.issuedOn", "2023-05-10")
+        .equals("expenses.4.issuedOn", json!(null))
+        .equals("expenses.4.invoiceUrl", json!(null));
+
+    // Only the Chamber's site is linked to.
+    app.get(format!("{PAGE}?periodo=2024"))
+        .await
+        .assert_inertia()
+        .equals("expenses.0.isPartial", true)
+        .equals("expenses.0.invoiceUrl", json!(null));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_total_is_the_one_of_the_profile(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_ana(&app, &some()).await;
+
+    for (query, settled, partial) in [
+        ("", 15_300, 0),
+        ("?periodo=2024", 1000, 700),
+        ("?periodo=57", 16_300, 700),
+    ] {
+        app.get(format!("{PAGE}{query}"))
+            .await
+            .assert_inertia()
+            .equals("settledCents", settled)
+            .equals("partialCents", partial)
+            .equals("hasPartial", partial > 0);
+        app.get(format!("{PROFILE}{query}"))
+            .await
+            .assert_inertia()
+            .equals("usage.usedCents", settled)
+            .equals("expensesUrl", format!("{PAGE}{query}"));
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn filters_change_the_total(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_ana(&app, &some()).await;
+
+    for (query, count, settled) in [
+        ("?mes=2023-05", 3, 15_000),
+        ("?mes=2023-05&despesa=veiculos", 0, 0),
+        ("?despesa=passagens", 1, -500),
+        ("?despesa=missao-oficial", 1, 800),
+        ("?mes=2023-06&despesa=missao-oficial", 1, 800),
+    ] {
+        app.get(format!("{PAGE}{query}"))
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .url(&format!("{PAGE}{query}"))
+            .equals("count", count)
+            .equals("settledCents", settled)
+            .equals("clearUrl", PAGE);
+    }
+    // The kinds of expense add up to the whole.
+    let mut total = 0;
+    for kind in [
+        "passagens",
+        "missao-oficial",
+        "divulgacao",
+        "escritorio",
+        "veiculos",
+        "combustiveis",
+        "outras",
+    ] {
+        app.get(format!("{PAGE}?periodo=57&despesa={kind}"))
+            .await
+            .assert_inertia()
+            .satisfies("settledCents", |cents: i64| {
+                total += cents;
+                true
+            });
+    }
+    assert_eq!(total, 16_300);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn invalid_filters_are_dropped(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_ana(&app, &some()).await;
+
+    for query in [
+        "?mes=2024-05",
+        "?mes=2023-01",
+        "?mes=2023-13",
+        "?mes=2023-5",
+        "?mes=2023-+5",
+        "?despesa=fuel",
+        "?pagina=2",
+        "?pagina=0",
+        "?periodo=2023",
+        "?a=b",
+    ] {
+        app.get(format!("{PAGE}{query}"))
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .url(PAGE)
+            .equals("count", 5);
+    }
+    app.get("/deputados/900001-x/despesas?mes=2023-05&a=b")
+        .await
+        .assert_status(301)
+        .assert_redirect_to(format!("{PAGE}?mes=2023-05"));
+    app.get("/deputados/1-ninguem/despesas").await.assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_page_has_fifty_expenses(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    // Identical rows are different expenses.
+    let expenses: Vec<_> = (0..101).map(|_| expense(ANA, "2023-05", "1.00", &[])).collect();
+    publish_ana(&app, &expenses).await;
+
+    app.get(PAGE)
+        .await
+        .assert_inertia()
+        .has_count("expenses", 50)
+        .equals("count", 101)
+        .equals("settledCents", 10_100)
+        .equals("pages", 3)
+        .equals("nextUrl", format!("{PAGE}?pagina=2"));
+    app.get(format!("{PAGE}?pagina=3"))
+        .await
+        .assert_inertia()
+        .has_count("expenses", 1)
+        .equals("nextUrl", json!(null));
+
+    Ok(())
+}

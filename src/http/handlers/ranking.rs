@@ -4,7 +4,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::http::middleware::CANONICAL_URL;
-use crate::services::site::choices::{Choice, PeriodChoices};
+use crate::services::site::choices::{Choice, PeriodChoices, with_all};
 use crate::services::site::filters::{DIRECTIONS, EXPENSE_FILTERS, MEASURES, RankingFilters, RankingQuery};
 use crate::services::site::states::STATES;
 use crate::services::site::{people, ranking, version};
@@ -92,10 +92,4 @@ pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
             deputies => &ranking.lines,
         },
     ))
-}
-
-fn with_all(label: &str, url: String, selected: bool, choices: impl IntoIterator<Item = Choice>) -> Vec<Choice> {
-    std::iter::once(Choice::new(label, url, selected))
-        .chain(choices)
-        .collect()
 }

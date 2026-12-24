@@ -1,0 +1,142 @@
+import { Link } from '@inertiajs/react';
+
+import ChoiceSelect from '../components/ChoiceSelect';
+import ExpenseRow, { type Expense } from '../components/ExpenseRow';
+import Layout from '../components/Layout';
+import Pagination from '../components/Pagination';
+import PeriodPicker from '../components/PeriodPicker';
+import { capitalize, integer, money, monthLabel, monthName } from '../lib/format';
+import type { Choice, PeriodChoices } from '../lib/types';
+
+interface Props {
+    name: string;
+    profileUrl: string;
+    period: PeriodChoices;
+    months: Choice[];
+    categories: Choice[];
+    clearUrl: string | null;
+    hasSettled: boolean;
+    hasPartial: boolean;
+    settledCents: number;
+    partialCents: number;
+    count: number;
+    page: number;
+    pages: number;
+    previousUrl: string | null;
+    nextUrl: string | null;
+    expenses: Expense[];
+}
+
+/** Joins the expenses of the same month, which already come together. */
+function byMonth(expenses: Expense[]): Expense[][] {
+    const groups: Expense[][] = [];
+    for (const expense of expenses) {
+        const group = groups.at(-1);
+        if (group && group[0].year === expense.year && group[0].month === expense.month) {
+            group.push(expense);
+        } else {
+            groups.push([expense]);
+        }
+    }
+
+    return groups;
+}
+
+export default function DeputyExpenses(props: Props) {
+    const { name, period, hasSettled, hasPartial, count, clearUrl } = props;
+    const [allMonths, ...months] = props.months;
+    const row = 'flex items-baseline justify-between gap-4 [&+&]:border-t [&+&]:border-line [&+&]:pt-3';
+
+    return (
+        <Layout>
+            <div className="wrap grid gap-6 py-6 wide:grid-cols-[320px_minmax(0,1fr)] wide:items-start wide:gap-14 wide:pt-8 wide:pb-14">
+                <div className="flex min-w-0 flex-col gap-4 wide:gap-8">
+                    <div className="flex flex-col gap-4">
+                        <div>
+                            <Link href={props.profileUrl} className="inline-flex min-h-11 items-center font-semibold">
+                                Voltar ao perfil
+                            </Link>
+                            <h1 className="text-[27px] leading-tight font-extrabold tracking-tight break-words wide:text-4xl">
+                                Despesas de {name}
+                            </h1>
+                        </div>
+                        <PeriodPicker period={period} />
+                    </div>
+                    <section
+                        aria-label="Filtros"
+                        className="flex flex-col gap-3.5 bg-tint px-5 py-5 max-wide:-mx-5 wide:rounded-lg wide:p-7"
+                    >
+                        <ChoiceSelect
+                            label="Mês"
+                            choices={[
+                                allMonths,
+                                ...months.map((month) => ({ ...month, label: monthLabel(month.label) })),
+                            ]}
+                        />
+                        <ChoiceSelect label="Tipo de despesa" choices={props.categories} />
+                        {clearUrl && (
+                            <Link
+                                href={clearUrl}
+                                preserveScroll
+                                preserveState
+                                className="flex min-h-11 items-center self-start font-bold"
+                            >
+                                Limpar filtros
+                            </Link>
+                        )}
+                    </section>
+                </div>
+                <section className="min-w-0">
+                    <div aria-live="polite">
+                        <h2 id="despesas" tabIndex={-1} className="section-title mb-4">
+                            {integer(count)} {count === 1 ? 'despesa' : 'despesas'} {period.isYear ? 'em' : 'de'}{' '}
+                            {period.label}
+                        </h2>
+                        <div className="flex flex-col gap-3">
+                            {hasSettled && (
+                                <p className={row}>
+                                    <span>Total dos meses consolidados</span>
+                                    <strong className="text-xl whitespace-nowrap">{money(props.settledCents)}</strong>
+                                </p>
+                            )}
+                            {hasPartial && (
+                                <p className={row}>
+                                    <span>Total dos meses parciais</span>
+                                    <strong className="text-xl whitespace-nowrap">{money(props.partialCents)}</strong>
+                                </p>
+                            )}
+                        </div>
+                        {hasPartial && (
+                            <p className="mt-3 text-sm text-tx2">
+                                Meses parciais ainda podem receber notas e não entram no percentual do perfil.
+                            </p>
+                        )}
+                    </div>
+                    {count === 0 && (
+                        <p className="mt-5 rounded-md bg-soft p-5">
+                            {clearUrl ? 'Nenhuma despesa combina com esses filtros.' : 'Nenhuma despesa neste período.'}
+                        </p>
+                    )}
+                    {byMonth(props.expenses).map((expenses) => {
+                        const { year, month, isPartial } = expenses[0];
+
+                        return (
+                            <section key={`${year}-${month}`} className="mt-8">
+                                <h3 className="border-b-[1.5px] border-tx pb-2 font-bold">
+                                    {capitalize(monthName(month))} de {year}
+                                    {isPartial && <span className="font-medium text-tx2">, mês parcial</span>}
+                                </h3>
+                                <ul>
+                                    {expenses.map((expense, index) => (
+                                        <ExpenseRow key={index} expense={expense} />
+                                    ))}
+                                </ul>
+                            </section>
+                        );
+                    })}
+                    <Pagination {...props} headingId="despesas" />
+                </section>
+            </div>
+        </Layout>
+    );
+}

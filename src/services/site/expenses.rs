@@ -103,6 +103,46 @@ pub async fn list(
         .collect())
 }
 
+/// The sums of the expenses of a scope, and how many there are.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Totals {
+    pub count: usize,
+    pub settled_cents: i64,
+    pub partial_cents: i64,
+}
+
+pub async fn totals(scope: ExpenseScope, timeline: &Timeline) -> laravel::Result<Totals> {
+    let ExpenseScope {
+        snapshot_id, deputy_id, ..
+    } = scope;
+    let ((first_year, first_month), (last_year, last_month)) = (scope.first, scope.last);
+    let (first_month, last_month) = (i32::from(first_month), i32::from(last_month));
+    let (codes, are_excluded) = codes(scope.category);
+    let rows: Vec<(i16, i16, i64, i64)> = db::query!(
+        "SELECT year, month, count(*), sum(used_cents)::bigint
+         FROM expenses
+         WHERE import_id IN (SELECT import_id FROM snapshot_imports WHERE snapshot_id = {snapshot_id})
+           AND deputy_id = {deputy_id}
+           AND (year, month) BETWEEN ({first_year}, {first_month}) AND ({last_year}, {last_month})
+           AND (category_code IN ({...codes})) <> {are_excluded}
+         GROUP BY year, month"
+    )
+    .select_as()
+    .await?;
+
+    let mut totals = Totals::default();
+    for (year, month, count, used_cents) in rows {
+        totals.count += count as usize;
+        if timeline.is_settled((i32::from(year), month as u8)) {
+            totals.settled_cents += used_cents;
+        } else {
+            totals.partial_cents += used_cents;
+        }
+    }
+
+    Ok(totals)
+}
+
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Supplier {

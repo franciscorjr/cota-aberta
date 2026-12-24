@@ -20,6 +20,13 @@ impl Choice {
     }
 }
 
+/// The options of a filter after the one that removes it.
+pub fn with_all(label: &str, url: String, selected: bool, choices: impl IntoIterator<Item = Choice>) -> Vec<Choice> {
+    std::iter::once(Choice::new(label, url, selected))
+        .chain(choices)
+        .collect()
+}
+
 /// The periods of a page. The legislatures are only listed when there is more than one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

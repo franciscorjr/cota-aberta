@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use super::choices::{Choice, PeriodChoices};
 use super::expenses::{self, Expense, ExpenseScope, Supplier};
-use super::filters::{RankingFilters, url_with};
+use super::filters::{CATEGORY_CODES, ExpenseFilters, RankingFilters, month_code, url_with};
 use super::version::Version;
 use super::{people, states};
 use crate::services::registry::content::date;
@@ -74,6 +74,7 @@ pub struct Profile {
     pub categories: Vec<CategoryUse>,
     pub suppliers: Vec<Supplier>,
     pub expenses: Vec<Expense>,
+    pub expenses_url: String,
     /// The parties in the legislature, when there was more than one.
     pub parties: Vec<Days>,
     /// Where someone who wasn't in office in the period was.
@@ -225,6 +226,24 @@ impl Record {
         timeline
             .default_period_of(&self.months_in_office().collect::<Vec<_>>())
             .unwrap_or(timeline.default_period())
+    }
+
+    /// The address of the deputy's expenses with these filters.
+    pub fn expenses_url(&self, timeline: &Timeline, filters: &ExpenseFilters) -> String {
+        let is_default = filters.period == self.default_period(timeline);
+        let category = CATEGORY_CODES
+            .iter()
+            .find(|(_, category)| Some(*category) == filters.category);
+
+        url_with(
+            &format!("{}/despesas", self.path()),
+            [
+                ("periodo", (!is_default).then(|| filters.period.to_string())),
+                ("mes", filters.month.map(month_code)),
+                ("despesa", category.map(|(code, _)| (*code).into())),
+                ("pagina", (filters.page > 1).then(|| filters.page.to_string())),
+            ],
+        )
     }
 
     pub fn url(&self, timeline: &Timeline, period: Period) -> String {
@@ -420,6 +439,7 @@ pub async fn build(version: &Version, record: &Record, period: Period) -> larave
             None => Vec::new(),
         },
         expenses: expenses::list(scope(started), &timeline, RECENT_EXPENSES, 0).await?,
+        expenses_url: record.expenses_url(&timeline, &ExpenseFilters::new(period)),
         parties,
         periods_in_office: if status == Status::Absent {
             periods_in_office(record, &timeline)

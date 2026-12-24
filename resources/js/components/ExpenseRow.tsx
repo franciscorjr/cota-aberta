@@ -21,7 +21,7 @@ export function documentText(document: string | null): string {
     return `${document.includes('*') ? 'CPF' : 'CNPJ'} ${document}`;
 }
 
-export default function ExpenseRow({ expense }: { expense: Expense }) {
+export default function ExpenseRow({ expense, showPartial = false }: { expense: Expense; showPartial?: boolean }) {
     const { kind, supplier, usedCents, invoiceUrl, issuedOn } = expense;
 
     return (
@@ -31,7 +31,7 @@ export default function ExpenseRow({ expense }: { expense: Expense }) {
                 <div className="text-sm break-words text-tx2">{supplier || 'Fornecedor não informado'}</div>
                 <div className="text-sm text-tx3">{documentText(expense.document)}</div>
                 <div className="text-sm text-tx3">{issuedOn ? date(issuedOn) : 'Sem data'}</div>
-                {expense.isPartial && <div className="text-sm text-tx2">Mês parcial</div>}
+                {showPartial && expense.isPartial && <div className="text-sm text-tx2">Mês parcial</div>}
                 {usedCents < 0 && <div className="text-sm text-tx2">Crédito ou estorno, reduz o total</div>}
                 {invoiceUrl ? (
                     <a

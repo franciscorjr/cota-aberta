@@ -1,6 +1,6 @@
 use cota_core::category::Category;
 use cota_core::ranking::{Direction, Measure};
-use cota_core::timeline::{Period, Timeline};
+use cota_core::timeline::{Month, Period, Timeline};
 
 use super::states;
 use crate::support::encode;
@@ -158,6 +158,52 @@ impl RankingFilters {
     pub fn count(&self) -> usize {
         usize::from(self.state.is_some()) + usize::from(self.party.is_some()) + usize::from(self.expense.is_some())
     }
+}
+
+/// The kinds of expense of a deputy's expenses, which are told apart as in the deputy's page.
+pub const CATEGORY_CODES: [(&str, Category); 7] = [
+    ("passagens", Category::AirTravel),
+    ("missao-oficial", Category::OfficialMissionTravel),
+    ("divulgacao", Category::Publicity),
+    ("escritorio", Category::SupportOffice),
+    ("veiculos", Category::VehicleRental),
+    ("combustiveis", Category::Fuel),
+    ("outras", Category::Other),
+];
+
+/// Valid filters of a deputy's expenses. Only the page still depends on the data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExpenseFilters {
+    pub period: Period,
+    pub month: Option<Month>,
+    pub category: Option<Category>,
+    pub page: usize,
+}
+
+impl ExpenseFilters {
+    pub fn new(period: Period) -> Self {
+        Self {
+            period,
+            month: None,
+            category: None,
+            page: 1,
+        }
+    }
+}
+
+/// Reads a month such as `2025-03`.
+pub fn read_month(value: Option<&str>) -> Option<Month> {
+    let (year, month) = value?.split_once('-')?;
+    let is_number = |text: &str, length| text.len() == length && text.bytes().all(|byte| byte.is_ascii_digit());
+    if !is_number(year, 4) || !is_number(month, 2) {
+        return None;
+    }
+
+    Some((year.parse().ok()?, month.parse().ok()?))
+}
+
+pub fn month_code((year, month): Month) -> String {
+    format!("{year}-{month:02}")
 }
 
 /// Reads a period the site has.

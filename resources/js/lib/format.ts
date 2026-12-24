@@ -63,6 +63,13 @@ export function settledText({ isClosed, settledUntil }: PeriodChoices): string {
     return `Conta só meses consolidados, até ${monthName(settledUntil[1])} de ${settledUntil[0]}.`;
 }
 
+/** Formats a month such as `2025-03` as `Março de 2025`. */
+export function monthLabel(code: string): string {
+    const [year, month] = code.split('-').map(Number);
+
+    return `${capitalize(monthName(month))} de ${year}`;
+}
+
 export function capitalize(text: string): string {
     return text.charAt(0).toUpperCase() + text.slice(1);
 }
