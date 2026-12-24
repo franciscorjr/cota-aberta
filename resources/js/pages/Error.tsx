@@ -1,3 +1,7 @@
+import { Link } from '@inertiajs/react';
+
+import Layout from '../components/Layout';
+
 interface Props {
     error: {
         status: number;
@@ -5,17 +9,23 @@ interface Props {
     };
 }
 
+const MESSAGES: Record<number, string> = {
+    404: 'Página não encontrada',
+    503: 'Os dados ainda não foram carregados',
+};
+
 export default function Error({ error }: Props) {
     return (
-        <>
-            <div className="flex min-h-screen items-center justify-center bg-white px-6 text-[#1b1b18]">
-                <main className="flex items-center gap-4 text-[#706f6c]">
-                    <span className="border-r border-[#1b1b18]/10 pr-4 text-lg font-medium text-[#1b1b18]">
-                        {error.status}
-                    </span>
-                    <p className="text-sm">{error.message}</p>
-                </main>
+        <Layout>
+            <div className="wrap py-12 wide:py-20">
+                <p className="font-semibold text-tx3">Erro {error.status}</p>
+                <h1 className="mt-1 text-[27px] leading-tight font-extrabold tracking-tight wide:text-4xl">
+                    {MESSAGES[error.status] ?? 'Não foi possível abrir a página'}
+                </h1>
+                <p className="mt-5">
+                    <Link href="/">Voltar ao início</Link>
+                </p>
             </div>
-        </>
+        </Layout>
     );
 }

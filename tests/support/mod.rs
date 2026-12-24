@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -9,6 +11,28 @@ use laravel::axum::{self, Json, Router};
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::json;
 use serde_json::Value;
+
+/// Puts a version without any deputy on the air.
+pub async fn publish_empty() {
+    laravel::db::query!(
+        "WITH run AS (
+             INSERT INTO ingestion_runs (status, started_at, finished_at)
+             VALUES ('published', '2026-12-24T09:00:00Z', '2026-12-24T09:01:00Z') RETURNING id
+         ), registry AS (
+             INSERT INTO registry_imports (sha256, deputy_count, event_count, archive_path, status, collected_at)
+             VALUES ('', 0, 0, '', 'ready', '2026-12-24T09:00:00Z') RETURNING id
+         )
+         INSERT INTO snapshots (run_id, published_at, registry_import_id, settled_until)
+         SELECT run.id, '2026-12-24T09:01:00Z', registry.id, '2026-08-01' FROM run, registry"
+    )
+    .insert()
+    .await
+    .unwrap();
+    laravel::db::query!("UPDATE current_snapshot SET snapshot_id = (SELECT max(id) FROM snapshots)")
+        .update()
+        .await
+        .unwrap();
+}
 
 /// Stands in for the Inertia SSR server, on its own port and application directory.
 pub struct FakeSsr {

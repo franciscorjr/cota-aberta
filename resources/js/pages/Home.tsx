@@ -1,14 +1,28 @@
 import { Link } from '@inertiajs/react';
 
-export default function Home() {
+import Layout from '../components/Layout';
+
+interface Props {
+    name: string;
+}
+
+export default function Home({ name }: Props) {
     return (
-        <main className="mx-auto max-w-2xl px-6 py-12">
-            <h1 className="text-3xl font-bold">Cota Aberta</h1>
-            <p className="mt-4">
-                <Link href="/ranking?periodo=2025&sentido=maior" className="underline">
-                    Ver o ranking
-                </Link>
-            </p>
-        </main>
+        <Layout>
+            <div className="wrap py-10 wide:py-16">
+                <h1 className="text-[32px] leading-tight font-extrabold tracking-tight wide:text-[44px]">{name}</h1>
+                <p className="mt-3 max-w-[34em] text-lg text-tx2">
+                    Veja quanto cada deputado federal usou da cota parlamentar, com dados oficiais da Câmara.
+                </p>
+                <div className="mt-7 grid max-w-[460px] grid-cols-2 gap-2.5">
+                    <Link href="/ranking" className="button-link">
+                        Maior uso
+                    </Link>
+                    <Link href="/ranking?sentido=menor" className="button-link">
+                        Menor uso
+                    </Link>
+                </div>
+            </div>
+        </Layout>
     );
 }

@@ -7,8 +7,150 @@
 @source not '../../storage';
 @source not '../../target';
 
-@theme {
+:root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --card: #ffffff;
+    --tx: #1c1d21;
+    --tx2: #4a4c54;
+    --tx3: #55575f;
+    --line: #dcdde1;
+    --soft: #ececef;
+    --tint: #f2eef2;
+    --tline: #cdbfcd;
+    --track: #d5cad5;
+    --ac: #5a3558;
+    --ac2: #a894a7;
+    --inv: #1c1d21;
+    --oninv: #ffffff;
+    --fmut: #c9cad0;
+    --field: #7a6a79;
+    --btn: #5a3558;
+    --onbtn: #ffffff;
+    --seg: #1c1d21;
+    --onseg: #ffffff;
+}
+
+:root[data-theme='dark'] {
+    color-scheme: dark;
+    --bg: #17171a;
+    --card: #1f1c21;
+    --tx: #f1f0f2;
+    --tx2: #c6c4ca;
+    --tx3: #aba9b1;
+    --line: #3a3a40;
+    --soft: #2a2a2f;
+    --tint: #262028;
+    --tline: #54475a;
+    --track: #4a3f4c;
+    --ac: #d9aeda;
+    --ac2: #80687f;
+    --inv: #0d0d0f;
+    --oninv: #f1f0f2;
+    --fmut: #b5b3ba;
+    --field: #9a8a9b;
+    --btn: #d9aeda;
+    --onbtn: #241426;
+    --seg: #f1f0f2;
+    --onseg: #17171a;
+}
+
+@theme inline {
     --font-sans:
         'Public Sans Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+    --breakpoint-wide: 900px;
+
+    --color-bg: var(--bg);
+    --color-card: var(--card);
+    --color-tx: var(--tx);
+    --color-tx2: var(--tx2);
+    --color-tx3: var(--tx3);
+    --color-line: var(--line);
+    --color-soft: var(--soft);
+    --color-tint: var(--tint);
+    --color-tline: var(--tline);
+    --color-track: var(--track);
+    --color-ac: var(--ac);
+    --color-ac2: var(--ac2);
+    --color-inv: var(--inv);
+    --color-oninv: var(--oninv);
+    --color-fmut: var(--fmut);
+    --color-field: var(--field);
+    --color-btn: var(--btn);
+    --color-onbtn: var(--onbtn);
+    --color-seg: var(--seg);
+    --color-onseg: var(--onseg);
+}
+
+@layer base {
+    body {
+        background: var(--bg);
+        color: var(--tx);
+        line-height: 1.45;
+        font-variant-numeric: tabular-nums;
+    }
+
+    main a {
+        color: var(--ac);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    button,
+    summary,
+    select {
+        cursor: pointer;
+    }
+
+    :focus-visible {
+        outline: 3px solid var(--ac);
+        outline-offset: 2px;
+    }
+
+    .on-inverse :focus-visible {
+        outline-color: var(--oninv);
+    }
+}
+
+/* The content is 640px wide, and 1120px once there is room for two columns. */
+@utility wrap {
+    width: 100%;
+    max-width: calc(640px + 2.5rem);
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+
+    @media (width >= 900px) {
+        max-width: calc(1120px + 5rem);
+        padding-inline: 2.5rem;
+    }
+}
+
+/* A link that looks like a button. */
+@utility button-link {
+    display: flex;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid var(--tx);
+    border-radius: 6px;
+    padding-inline: 1rem;
+    background: var(--bg);
+    color: var(--tx);
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+}
+
+/* The button always holds both icons, so the HTML is the same in the two themes. */
+.theme-sun {
+    display: none;
+}
+
+:root[data-theme='dark'] .theme-sun {
+    display: block;
+}
+
+:root[data-theme='dark'] .theme-moon {
+    display: none;
 }

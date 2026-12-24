@@ -1,8 +1,30 @@
+mod support;
+
 use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn the_home_page_renders(app: Application) {
-    app.get("/").await.assert_ok().assert_inertia().component("Home");
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Home")
+        .equals("verifiedOn", json!(null));
+
+    support::publish_empty().await;
+    app.get("/").await.assert_inertia().equals("verifiedOn", "2026-12-24");
+}
+
+#[laravel::test]
+async fn the_theme_is_chosen_before_the_first_paint(app: Application) {
+    let page = app.get("/").await;
+    let html = page.text();
+    let script = html.find("localStorage.getItem(\"cota-tema\")").unwrap();
+
+    // The server never knows the theme, and no style or script may come before it is chosen.
+    assert!(!html.contains("data-theme"));
+    assert_eq!(html[..script].matches("<script").count(), 1);
+    assert!(!html[..script].contains("stylesheet"));
 }
 
 #[laravel::test]

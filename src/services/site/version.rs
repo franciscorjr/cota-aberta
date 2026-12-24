@@ -1,4 +1,3 @@
-use cota_core::period::Date;
 use cota_core::timeline::{Month, Timeline};
 use laravel::db;
 use laravel::time::Timestamp;
@@ -19,8 +18,8 @@ pub struct Version {
     /// The day of that run, in Brasília.
     pub verified_on: civil::Date,
     /// The day the version's rules apply to.
-    calculated_on: civil::Date,
-    settled_until: Option<civil::Date>,
+    pub calculated_on: civil::Date,
+    pub settled_until: Option<civil::Date>,
 }
 
 #[derive(db::FromRow)]
@@ -61,11 +60,11 @@ pub async fn current() -> laravel::Result<Option<Version>> {
 
 impl Version {
     pub fn timeline(&self) -> Timeline {
-        Timeline::new(FIRST_LEGISLATURE, self.calculated_on(), self.settled_until.map(month))
-    }
-
-    pub fn calculated_on(&self) -> Date {
-        date(self.calculated_on)
+        Timeline::new(
+            FIRST_LEGISLATURE,
+            date(self.calculated_on),
+            self.settled_until.map(month),
+        )
     }
 }
 

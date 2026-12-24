@@ -5,17 +5,40 @@ use std::path::PathBuf;
 
 use app::http::middleware::cache_key;
 use app::services::build::Build;
+use app::services::site::version::{self, Version};
 use laravel::cache;
 use laravel::testing::prelude::*;
+use laravel::time::civil::date;
 
-use support::FakeSsr;
+use support::{FakeSsr, publish_empty};
+
+/// An application with a version on the air, whose pages this server renders.
+async fn published(ssr: &FakeSsr) -> Application {
+    let app = ssr.app().create();
+    app.scope(async || publish_empty().await).await;
+
+    app
+}
+
+fn version(snapshot_id: i64, run_id: i64) -> Version {
+    let day = date(2026, 12, 24);
+
+    Version {
+        snapshot_id,
+        registry_import_id: 1,
+        run_id,
+        verified_on: day,
+        calculated_on: day,
+        settled_until: Some(date(2026, 8, 1)),
+    }
+}
 
 const RANKING: &str = "/ranking?periodo=2025&sentido=maior";
 
 #[tokio::test]
 async fn the_second_visit_is_served_from_the_cache() {
     let ssr = FakeSsr::start().await;
-    let app = ssr.app().create();
+    let app = published(&ssr).await;
 
     let first = app.get(RANKING).await;
     first
@@ -41,6 +64,7 @@ async fn the_second_visit_is_served_from_the_cache() {
 
 #[laravel::test]
 async fn pages_without_ssr_are_not_stored(app: Application) {
+    publish_empty().await;
     for _ in 0..2 {
         app.get(RANKING).await.assert_ok().assert_header("X-Page-Cache", "MISS");
     }
@@ -49,7 +73,7 @@ async fn pages_without_ssr_are_not_stored(app: Application) {
 #[tokio::test]
 async fn inertia_visits_never_touch_the_cache() {
     let ssr = FakeSsr::start().await;
-    let app = ssr.app().create();
+    let app = published(&ssr).await;
     app.get(RANKING).await.assert_header("X-Page-Cache", "MISS");
 
     let visit = app.get(RANKING).header("X-Inertia", "true").await;
@@ -68,7 +92,7 @@ async fn inertia_visits_never_touch_the_cache() {
 #[tokio::test]
 async fn equivalent_urls_share_one_entry() {
     let ssr = FakeSsr::start().await;
-    let app = ssr.app().create();
+    let app = published(&ssr).await;
     app.get(RANKING).await.assert_header("X-Page-Cache", "MISS");
 
     for path in [
@@ -85,7 +109,7 @@ async fn equivalent_urls_share_one_entry() {
 #[tokio::test]
 async fn one_visitors_parameters_never_reach_another() {
     let ssr = FakeSsr::start().await;
-    let app = ssr.app().create();
+    let app = published(&ssr).await;
 
     app.get("/ranking?utm_source=x")
         .await
@@ -100,7 +124,7 @@ async fn one_visitors_parameters_never_reach_another() {
 #[tokio::test]
 async fn different_filters_never_share_content() {
     let ssr = FakeSsr::start().await;
-    let app = ssr.app().create();
+    let app = published(&ssr).await;
     let y2025 = app.get("/ranking?periodo=2025").await;
     let y2026 = app.get("/ranking?periodo=2026").await;
     y2026.assert_header("X-Page-Cache", "MISS");
@@ -113,7 +137,7 @@ async fn different_filters_never_share_content() {
 #[tokio::test]
 async fn simultaneous_visits_generate_the_page_once() {
     let ssr = FakeSsr::start().await;
-    let app = ssr.app().create();
+    let app = published(&ssr).await;
     let (first, second, third) = tokio::join!(app.get(RANKING), app.get(RANKING), app.get(RANKING));
 
     for response in [&first, &second, &third] {
@@ -125,9 +149,10 @@ async fn simultaneous_visits_generate_the_page_once() {
 #[tokio::test]
 async fn a_slow_lock_bypasses_the_cache() {
     let ssr = FakeSsr::start().await;
-    let app = ssr.app().create();
+    let app = published(&ssr).await;
     let build = app.resolve::<Build>().await;
-    let name = format!("lock:{}", cache_key(&build, RANKING));
+    let version = app.scope(async || version::current().await).await.unwrap().unwrap();
+    let name = format!("lock:{}", cache_key(&build, &version, RANKING));
     let acquired = app
         .scope(async || cache::lock(&name, 1.minute())?.acquire().await)
         .await;
@@ -148,6 +173,7 @@ async fn a_failing_cache_still_serves_the_page() {
         .with_env("CACHE_STORE", "database")
         .with_env("DB_CACHE_TABLE", "missing")
         .create();
+    app.scope(async || publish_empty().await).await;
 
     app.get(RANKING)
         .await
@@ -159,7 +185,7 @@ async fn a_failing_cache_still_serves_the_page() {
 #[tokio::test]
 async fn errors_are_not_stored() {
     let ssr = FakeSsr::start().await;
-    let app = ssr.app().create();
+    let app = published(&ssr).await;
     let view = ssr.base_path.join("resources/views/app.html");
     let html = fs::read_to_string(&view).unwrap();
 
@@ -189,7 +215,7 @@ fn changing_any_deployed_file_changes_the_key() {
     for path in &paths {
         fs::write(path, "before").unwrap();
     }
-    let key = || cache_key(&Build::new(&[], &paths).unwrap(), RANKING);
+    let key = || cache_key(&Build::new(&[], &paths).unwrap(), &version(1, 1), RANKING);
     let original = key();
     assert_eq!(key(), original);
 
@@ -205,6 +231,16 @@ fn changing_any_deployed_file_changes_the_key() {
     }
 }
 
+#[test]
+fn a_new_version_and_a_new_run_change_the_key() {
+    let build = Build::new(&[], &[]).unwrap();
+    let key = |snapshot_id, run_id| cache_key(&build, &version(snapshot_id, run_id), "/");
+
+    assert_eq!(key(7, 9), format!("html:{}:v7:c9:/", build.id));
+    assert_ne!(key(7, 9), key(8, 9));
+    assert_ne!(key(7, 9), key(7, 10));
+}
+
 #[tokio::test]
 async fn changing_the_name_or_the_locale_changes_the_key() {
     async fn key(name: &str, locale: &str) -> String {
@@ -215,7 +251,7 @@ async fn changing_the_name_or_the_locale_changes_the_key() {
 
         let build = app.resolve::<Build>().await;
 
-        cache_key(&build, RANKING)
+        cache_key(&build, &version(1, 1), RANKING)
     }
     let original = key("Cota Aberta", "pt_BR").await;
 

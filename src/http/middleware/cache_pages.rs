@@ -8,6 +8,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::ranking::RankingFilters;
 use crate::services::build::Build;
+use crate::services::site::version::{self, Version};
 
 pub const CANONICAL_URL: &str = "canonical_url";
 pub const SSR_MARKER: &str = r#"data-ssr="true""#;
@@ -20,7 +21,11 @@ pub async fn page_cache(build: Inject<Build>, request: Request, next: Next) -> l
         return Ok(next.run(request).await);
     };
 
-    let key = cache_key(&build, &url);
+    let Some(version) = version::current().await? else {
+        return with_page_headers(next.run(request).await, "BYPASS");
+    };
+
+    let key = cache_key(&build, &version, &url);
     context::add_hidden(CANONICAL_URL, &url);
 
     match cache::get::<String>(&key).await {
@@ -70,8 +75,10 @@ async fn cache_page(
         .await
 }
 
-pub fn cache_key(build: &Build, url: &str) -> String {
-    format!("html:{}:v0:{url}", build.id)
+/// A new version changes the key, and so does each run that checks it, which changes the date the
+/// pages show.
+pub fn cache_key(build: &Build, version: &Version, url: &str) -> String {
+    format!("html:{}:v{}:c{}:{url}", build.id, version.snapshot_id, version.run_id)
 }
 
 /// The normalized URL of a page that may be cached, or `None` for every other request.

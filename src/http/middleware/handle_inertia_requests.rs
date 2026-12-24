@@ -4,6 +4,7 @@ use laravel::prelude::*;
 use laravel::view::Html;
 
 use super::cache_pages::{CANONICAL_URL, SSR_MARKER};
+use crate::services::site::version;
 
 pub struct HandleInertiaRequests;
 
@@ -15,8 +16,11 @@ impl inertia::Middleware for HandleInertiaRequests {
     }
 
     async fn share(&self, _request: &Request) -> laravel::Result<Props> {
+        let version = version::current().await?;
+
         Ok(props! {
             name => laravel::config().app.name.clone(),
+            verifiedOn => version.map(|version| version.verified_on),
         })
     }
 
