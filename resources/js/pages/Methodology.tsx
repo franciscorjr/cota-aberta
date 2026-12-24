@@ -82,11 +82,11 @@ function ExampleCard({ example }: { example: Example }) {
             <dl className="flex flex-col gap-2.5">
                 <div className={row}>
                     <dt>Total usado</dt>
-                    <dd className="font-bold whitespace-nowrap">{money(example.usedCents)}</dd>
+                    <dd className="ml-auto font-bold whitespace-nowrap">{money(example.usedCents)}</dd>
                 </div>
                 <div className={row}>
                     <dt>Dividido pela cota-base</dt>
-                    <dd className="font-bold whitespace-nowrap">{money(example.baseQuotaCents)}</dd>
+                    <dd className="ml-auto font-bold whitespace-nowrap">{money(example.baseQuotaCents)}</dd>
                 </div>
                 <div className={`${row} border-t border-tline pt-2.5`}>
                     <dt className="font-bold">Percentual</dt>

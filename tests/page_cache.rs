@@ -144,6 +144,10 @@ async fn combinations_of_filters_and_names_are_not_stored() {
         ("/ranking?nome=ana&uf=SP", None),
         ("/?busca=ana", None),
         ("/?busca=a", Some("HIT")),
+        ("/?utm_source=x", Some("HIT")),
+        ("/metodologia?utm_source=x", Some("HIT")),
+        ("/comparar", None),
+        ("/comparar?ids=900001,900002", None),
     ] {
         app.get(path).await.assert_ok();
         let second = app.get(path).await;
@@ -157,11 +161,12 @@ async fn only_the_right_address_of_a_deputy_is_stored() {
     let app = ssr.app().create();
     app.scope(async || {
         let _disk = storage::fake("local").unwrap();
-        publish(&app, &Registry::default(), &[]).await;
+        publish(&app, &Registry::default(), &[expense(ANA, "2023-05", "1000.00", &[])]).await;
+        app.get("/fornecedores/12345678000195").await.assert_ok();
         let address = format!("/deputados/{ANA}-deputada-inventada");
         let version = version::current().await.unwrap().unwrap();
-        for period in ["57", "2023", "2024"] {
-            let key = format!("v{}:uses:{period}", version.snapshot_id);
+        for name in ["uses:57", "uses:2023", "uses:2024", "everyone", "overview"] {
+            let key = format!("v{}:{name}", version.snapshot_id);
             assert!(
                 cache::has(&key).await.unwrap(),
                 "{key} must be ready before the first visit"
@@ -173,6 +178,7 @@ async fn only_the_right_address_of_a_deputy_is_stored() {
             "/deputados/1-x".to_owned(),
             format!("{address}?periodo=2023"),
             format!("{address}/despesas"),
+            "/fornecedores/12345678000195".to_owned(),
         ] {
             app.get(&path).await;
             let second = app.get(&path).await;

@@ -97,6 +97,7 @@ async fn cacheable_url(request: &Request, timeline: &Timeline) -> laravel::Resul
 
             text.as_deref().and_then(read_name).is_none().then(|| "/".to_owned())
         }
+        path @ "/metodologia" => Some(path.to_owned()),
         "/ranking" => {
             let filters = RankingFilters::read(request.query::<RankingQuery>().await?, timeline);
 
