@@ -66,7 +66,13 @@ export default function Share({ name, profileUrl, period, card, reason, link }: 
                                 </a>
                             </>
                         )}
-                        <CopyLink key={link} url={link} label="Copiar link" fieldLabel="Endereço do perfil" />
+                        <CopyLink
+                            key={link}
+                            url={link}
+                            label="Copiar link"
+                            fieldLabel="Endereço do perfil"
+                            isMain={!card}
+                        />
                     </div>
                 </div>
             </div>

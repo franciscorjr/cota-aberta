@@ -22,8 +22,16 @@ function AddressField({ label, url, focus }: FieldProps) {
     );
 }
 
+interface Props {
+    url: string;
+    label: string;
+    fieldLabel: string;
+    /** Whether this is the main button of the page. */
+    isMain?: boolean;
+}
+
 /** Copies an address. When the browser doesn't allow it, the address can be selected. */
-export default function CopyLink({ url, label, fieldLabel }: { url: string; label: string; fieldLabel: string }) {
+export default function CopyLink({ url, label, fieldLabel, isMain = true }: Props) {
     const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
     const wasFocused = useRef(false);
     const copy = async () => {
@@ -47,7 +55,7 @@ export default function CopyLink({ url, label, fieldLabel }: { url: string; labe
             <button
                 type="button"
                 onClick={copy}
-                className="min-h-12 rounded-md bg-btn px-4 font-bold text-onbtn noscript:hidden"
+                className={`noscript:hidden ${isMain ? 'min-h-12 rounded-md bg-btn px-4 font-bold text-onbtn' : 'button-link'}`}
             >
                 {label}
             </button>
