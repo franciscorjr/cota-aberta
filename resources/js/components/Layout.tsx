@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import { date } from '../lib/format';
+import Menu from './Menu';
 import ThemeButton from './ThemeButton';
 
 export interface SharedProps {
@@ -11,11 +12,6 @@ export interface SharedProps {
     verifiedOn?: string | null;
 }
 
-const LINKS = [
-    { href: '/', label: 'Início' },
-    { href: '/ranking', label: 'Ranking' },
-];
-
 export default function Layout({ children }: { children: ReactNode }) {
     const { props, url } = usePage<SharedProps>();
     const name = props.siteName ?? 'Cota Aberta';
@@ -23,7 +19,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
     return (
         <div className="flex min-h-screen flex-col">
-            <header className="border-b border-line">
+            <header className="relative border-b border-line">
                 <div className="wrap flex items-center justify-between gap-2 py-2 max-wide:pr-2.5">
                     <Link
                         href="/"
@@ -31,18 +27,7 @@ export default function Layout({ children }: { children: ReactNode }) {
                     >
                         {name}
                     </Link>
-                    <nav aria-label="Principal" className="ml-auto flex gap-3 wide:gap-7">
-                        {LINKS.map(({ href, label }) => (
-                            <Link
-                                key={href}
-                                href={href}
-                                aria-current={path === href ? 'page' : undefined}
-                                className="flex min-h-11 items-center font-semibold aria-[current]:underline aria-[current]:decoration-2 aria-[current]:underline-offset-4 max-[359px]:text-sm"
-                            >
-                                {label}
-                            </Link>
-                        ))}
-                    </nav>
+                    <Menu path={path} />
                     <ThemeButton />
                 </div>
             </header>

@@ -362,20 +362,23 @@ fn a_new_version_and_a_new_run_change_the_key() {
 }
 
 #[tokio::test]
-async fn changing_the_name_or_the_locale_changes_the_key() {
-    async fn key(name: &str, locale: &str) -> String {
-        let app = app::testing::configure()
-            .with_env("APP_NAME", name)
-            .with_env("APP_LOCALE", locale)
-            .create();
-
+async fn settings_in_the_pages_change_the_key() {
+    async fn key(changes: &[(&str, &str)]) -> String {
+        let app = app::testing::configure().with_envs(changes.iter().copied()).create();
         let build = app.resolve::<Build>().await;
 
         cache_key(&build, &version(1, 1), RANKING)
     }
-    let original = key("Cota Aberta", "pt_BR").await;
+    let original = key(&[("APP_NAME", "Cota Aberta"), ("APP_LOCALE", "pt_BR")]).await;
 
-    assert_eq!(key("Cota Aberta", "pt_BR").await, original);
-    assert_ne!(key("Outro nome", "pt_BR").await, original);
-    assert_ne!(key("Cota Aberta", "en").await, original);
+    // An empty setting is the same as none...
+    assert_eq!(key(&[("SITE_OWNER", ""), ("CONTACT_EMAIL", " ")]).await, original);
+    for change in [
+        ("APP_NAME", "Outro nome"),
+        ("APP_LOCALE", "en"),
+        ("SITE_OWNER", "Responsável Inventado"),
+        ("CONTACT_EMAIL", "contato@example.com"),
+    ] {
+        assert_ne!(key(&[change]).await, original, "{change:?}");
+    }
 }
