@@ -2,6 +2,7 @@
 mod chamber;
 #[path = "support/site.rs"]
 mod site;
+mod support;
 
 use app::services::build::Build;
 use app::services::card::image::{Images, MAX_DRAWINGS};
@@ -10,13 +11,14 @@ use app::services::site::profile::{NoCard, Record};
 use app::services::site::sharing::Site;
 use app::services::site::version;
 use chamber::{Registry, Row};
-use cota_core::card::Card;
+use cota_core::card::{Card, Format};
 use cota_core::timeline::Period;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use resvg::tiny_skia::Pixmap;
 use serde_json::Value;
 use site::{ANA, BRUNO, CARLA, FEBRUARY, deputy, expense, ingest, publish, registry};
+use support::FakeSsr;
 
 const DIOGO: i32 = CARLA + 1;
 /// Someone of the default registry, always in office and without any expense.
@@ -283,6 +285,152 @@ async fn whoever_waits_too_long_may_try_again(app: Application) -> laravel::Resu
         .assert_header("Cache-Control", "no-store");
     drop(places);
     app.get(format!("/cartoes/{mark}/site.png")).await.assert_ok();
+
+    Ok(())
+}
+
+const ANA_PAGE: &str = "/deputados/900001-ana-dinventada";
+
+/// The contents of the metadata with a name, only in the `<head>` that arrives with the page.
+fn metadata(html: &str, name: &str) -> Vec<String> {
+    let head = html.split_once("</head>").unwrap().0;
+
+    head.split("<meta ")
+        .skip(1)
+        .filter_map(|tag| tag.split_once('>'))
+        .filter(|(tag, _)| tag.contains(&format!("=\"{name}\"")))
+        .map(|(tag, _)| unescape(tag.split_once("content=\"").unwrap().1.split_once('"').unwrap().0))
+        .collect()
+}
+
+fn canonical(html: &str) -> String {
+    let head = html.split_once("</head>").unwrap().0;
+    let links: Vec<_> = head
+        .split("<link ")
+        .filter(|tag| tag.contains("rel=\"canonical\""))
+        .collect();
+    assert_eq!(links.len(), 1);
+
+    unescape(links[0].split_once("href=\"").unwrap().1.split_once('"').unwrap().0)
+}
+
+fn unescape(text: &str) -> String {
+    text.replace("&quot;", "\"")
+        .replace("&#039;", "'")
+        .replace("&amp;", "&")
+}
+
+#[tokio::test]
+async fn a_link_has_its_preview_before_any_script_runs() {
+    let ssr = FakeSsr::start().await;
+    let app = ssr.app().with_env("APP_URL", "https://cota.example").create();
+    app.scope(async || {
+        let _disk = storage::fake("local").unwrap();
+        publish(&app, &people(), &expenses()).await;
+        let mark = mark(&app).await;
+
+        for (period, when) in [("2024", "em 2024"), ("57", "de 2023 a 2024")] {
+            let card = card(ANA, period).await.unwrap();
+            let path = format!("{ANA_PAGE}?periodo={period}");
+            let title = format!("Ána d'Inventada: uso da cota parlamentar {when}");
+            for outcome in ["MISS", "HIT"] {
+                let page = app
+                    .get(format!("{path}&fbclid=abc"))
+                    .header("Host", "outro.example")
+                    .await;
+                page.assert_ok()
+                    .assert_header("X-Page-Cache", outcome)
+                    .assert_dont_see("outro.example")
+                    .assert_dont_see("fbclid");
+                let html = &page.text();
+
+                for (name, content) in [
+                    ("description", card.description()),
+                    ("og:title", title.clone()),
+                    ("og:description", card.description()),
+                    ("og:url", format!("https://cota.example{path}")),
+                    ("og:site_name", "Cota Aberta".into()),
+                    ("og:locale", "pt_BR".into()),
+                    ("og:type", "website".into()),
+                    (
+                        "og:image",
+                        format!("https://cota.example/cartoes/{mark}/{ANA}/{period}/previa.png"),
+                    ),
+                    ("og:image:type", "image/png".into()),
+                    ("og:image:width", "1200".into()),
+                    ("og:image:height", "630".into()),
+                    ("og:image:alt", card.alternative_text(Format::Preview)),
+                    ("twitter:card", "summary_large_image".into()),
+                ] {
+                    assert_eq!(metadata(html, name), [content], "{name} of {path}, {outcome}");
+                }
+                assert_eq!(canonical(html), format!("https://cota.example{path}"));
+            }
+
+            let image = metadata(&app.get(&path).await.text(), "og:image").remove(0);
+            app.get(image.strip_prefix("https://cota.example").unwrap())
+                .await
+                .assert_ok()
+                .assert_header("Content-Type", "image/png");
+        }
+    })
+    .await;
+}
+
+#[laravel::test(app = with_address)]
+async fn the_address_to_share_has_the_default_period_too(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish(&app, &people(), &expenses()).await;
+
+    for path in [ANA_PAGE.to_owned(), format!("{ANA_PAGE}?periodo=2023")] {
+        let page = app.get(path).await;
+        assert_eq!(
+            metadata(&page.text(), "og:url"),
+            [format!("https://cota.example{ANA_PAGE}?periodo=2023")]
+        );
+        assert_eq!(canonical(&page.text()), format!("https://cota.example{ANA_PAGE}"));
+    }
+
+    Ok(())
+}
+
+#[laravel::test(app = with_address)]
+async fn pages_without_a_card_have_the_image_of_the_site(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish(&app, &people(), &expenses()).await;
+    let image = format!("https://cota.example/cartoes/{}/site.png", mark(&app).await);
+
+    for (path, title) in [
+        ("/".to_owned(), "Cota Aberta"),
+        ("/metodologia".into(), "Como fazemos as contas"),
+        ("/ranking?periodo=2024".into(), "Ranking da cota parlamentar"),
+        (format!("/comparar?deputados={ANA}"), "Comparar deputados"),
+        (format!("{ANA_PAGE}/despesas"), "Despesas de Ána d'Inventada"),
+        ("/fornecedores/12345678000195".into(), "FORNECEDOR INVENTADO LTDA"),
+        (
+            format!("/deputados/{CARLA}-carla-inventada?periodo=2024"),
+            "Carla Inventada: uso da cota parlamentar em 2024",
+        ),
+        (
+            format!("/deputados/{DIOGO}-diogo-inventado?periodo=2024"),
+            "Diogo Inventado: uso da cota parlamentar em 2024",
+        ),
+    ] {
+        let page = app.get(&path).await;
+        page.assert_ok();
+        let html = &page.text();
+        assert_eq!(metadata(html, "og:title"), [title], "{path}");
+        assert_eq!(metadata(html, "og:image"), [image.as_str()], "{path}");
+        assert_eq!(
+            metadata(html, "og:image:alt"),
+            [
+                "Cota Aberta. Veja como cada deputado federal usa a cota parlamentar. Dados oficiais da Câmara, com a mesma regra para todos. cota.example"
+            ]
+        );
+        assert_eq!(metadata(html, "og:description"), metadata(html, "description"));
+        assert_eq!(metadata(html, "og:url").len(), 1);
+        assert!(canonical(html).starts_with("https://cota.example/"), "{path}");
+    }
 
     Ok(())
 }

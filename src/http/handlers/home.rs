@@ -1,5 +1,5 @@
 use laravel::context;
-use laravel::head::{self, Head};
+use laravel::head;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::Serialize;
@@ -8,6 +8,7 @@ use serde_json::json;
 use crate::http::middleware::CANONICAL_URL;
 use crate::services::site::filters::{read_name, url_with};
 use crate::services::site::people::Listed;
+use crate::services::site::sharing::{Site, page_head};
 use crate::services::site::{overview, people, quotas, search, states, version};
 
 /// The text to search for, as the visitor sent it.
@@ -61,11 +62,17 @@ pub async fn show(Query(query): Query<SearchQuery>) -> laravel::Result<Page> {
     };
     let overview = overview::current(&version).await?;
 
-    context::add_hidden(CANONICAL_URL, url_with("/", [("busca", text.clone())]));
+    let url = url_with("/", [("busca", text.clone())]);
+    context::add_hidden(CANONICAL_URL, &url);
     head::merge(
-        Head::new()
-            .title("Início")
-            .description("Veja como cada deputado federal usa a cota parlamentar, com dados oficiais da Câmara."),
+        page_head(
+            "Início",
+            "Veja como cada deputado federal usa a cota parlamentar, com dados oficiais da Câmara.",
+            &url,
+        )
+        .await?
+        // Alone in a conversation, "Início" says nothing...
+        .og_title(Site::current().name),
     );
 
     Ok(inertia::render(

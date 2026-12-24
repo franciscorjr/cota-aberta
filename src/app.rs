@@ -1,5 +1,6 @@
 use laravel::cookie::EncryptCookies;
 use laravel::foundation::ApplicationBuilder;
+use laravel::head::{Head, OgType, TwitterCard};
 use laravel::http::middleware::{HandleCors, PreventRequestForgery};
 use laravel::session::StartSession;
 use laravel::{Application, inertia};
@@ -20,6 +21,15 @@ pub fn configure() -> ApplicationBuilder {
                 .web(routes::web::routes)
                 .routes(routes::cards::routes)
                 .health("/up");
+        })
+        .with_head(|head, config| {
+            head.defaults(
+                Head::new()
+                    .og_type(OgType::Website)
+                    .og_site_name(&config.app.name)
+                    .og_locale("pt_BR")
+                    .twitter_card(TwitterCard::SummaryLargeImage),
+            );
         })
         .with_middleware(|middleware, _| {
             middleware.remove::<HandleCors>().web(|web| {

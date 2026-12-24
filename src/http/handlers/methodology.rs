@@ -2,22 +2,28 @@ use cota_core::period::SETTLED_AFTER_DAYS;
 use cota_core::ranking::MIN_EXERCISE_DAYS;
 use laravel::config::Section;
 use laravel::context;
-use laravel::head::{self, Head};
+use laravel::head;
 use laravel::inertia::{self, Page, props};
 use serde_json::json;
 
 use crate::config::site::Site;
 use crate::http::middleware::CANONICAL_URL;
 use crate::services::site::methodology;
+use crate::services::site::sharing::page_head;
+
+const URL: &str = "/metodologia";
 
 pub async fn show(site: Section<Site>) -> laravel::Result<Page> {
     let (example, quotas) = methodology::build().await?;
 
-    context::add_hidden(CANONICAL_URL, "/metodologia");
+    context::add_hidden(CANONICAL_URL, URL);
     head::merge(
-        Head::new()
-            .title("Como fazemos as contas")
-            .description("As fontes, as contas e as regras do Cota Aberta, iguais para todos os deputados."),
+        page_head(
+            "Como fazemos as contas",
+            "As fontes, as contas e as regras do Cota Aberta, iguais para todos os deputados.",
+            URL,
+        )
+        .await?,
     );
 
     Ok(inertia::render(

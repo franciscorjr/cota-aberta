@@ -1,5 +1,5 @@
 use laravel::context;
-use laravel::head::{self, Head};
+use laravel::head;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use serde_json::json;
@@ -10,6 +10,7 @@ use crate::services::site::choices::{Choice, with_all};
 use crate::services::site::expenses::{self, ExpenseScope};
 use crate::services::site::filters::{CATEGORY_CODES, ExpenseFilters, month_code, read_month, read_page};
 use crate::services::site::profile::category_label;
+use crate::services::site::sharing::page_head;
 use crate::services::site::supplier;
 
 const PER_PAGE: usize = 50;
@@ -66,14 +67,18 @@ pub async fn index(Params(deputy): Params<String>, Query(query): Query<ExpensesQ
     }
     let expenses = expenses::list(scope, &timeline, PER_PAGE, (filters.page - 1) * PER_PAGE).await?;
 
-    context::add_hidden(CANONICAL_URL, record.expenses_url(&timeline, &filters));
+    let address = record.expenses_url(&timeline, &filters);
+    context::add_hidden(CANONICAL_URL, &address);
     head::merge(
-        Head::new()
-            .title(format!("Despesas de {}", record.name))
-            .description(format!(
+        page_head(
+            &format!("Despesas de {}", record.name),
+            &format!(
                 "As despesas de {} com a cota parlamentar, publicadas pela Câmara.",
                 record.name
-            )),
+            ),
+            &address,
+        )
+        .await?,
     );
 
     // A new choice always starts at the first page...

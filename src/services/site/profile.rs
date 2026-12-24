@@ -270,6 +270,12 @@ impl Record {
         url_with(&self.path(), [("periodo", (!is_default).then(|| period.to_string()))])
     }
 
+    /// The address to share, which has the period even when it is the default. The default changes,
+    /// and the address must go on showing what was shared.
+    pub fn shared_url(&self, period: Period) -> String {
+        url_with(&self.path(), [("periodo", Some(period.to_string()))])
+    }
+
     /// The periods to choose from: every one of a legislature the deputy was in, and the current.
     pub fn choices(&self, timeline: &Timeline, period: Period, url: impl Fn(Period) -> String) -> PeriodChoices {
         let mut legislatures: Vec<_> = self

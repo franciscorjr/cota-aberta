@@ -1,12 +1,13 @@
 use cota_core::ranking::MIN_EXERCISE_DAYS;
 use laravel::context;
-use laravel::head::{self, Head};
+use laravel::head;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::http::middleware::CANONICAL_URL;
 use crate::services::site::choices::{Choice, PeriodChoices, with_all};
 use crate::services::site::filters::{DIRECTIONS, EXPENSE_FILTERS, MEASURES, RankingFilters, RankingQuery};
+use crate::services::site::sharing::page_head;
 use crate::services::site::states::STATES;
 use crate::services::site::{people, ranking, version};
 
@@ -21,11 +22,15 @@ pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
     let ranking = ranking::build(&people, filters);
     let filters = &ranking.filters;
 
-    context::add_hidden(CANONICAL_URL, filters.url(&timeline));
+    let url = filters.url(&timeline);
+    context::add_hidden(CANONICAL_URL, &url);
     head::merge(
-        Head::new().title("Ranking da cota parlamentar").description(
+        page_head(
+            "Ranking da cota parlamentar",
             "Compare quanto cada deputado federal usou da cota parlamentar, com dados oficiais da Câmara.",
-        ),
+            &url,
+        )
+        .await?,
     );
 
     // A new choice always starts at the first page...

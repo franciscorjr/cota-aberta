@@ -1,10 +1,11 @@
 use laravel::context;
-use laravel::head::{self, Head};
+use laravel::head;
 use laravel::inertia;
 use laravel::prelude::*;
 
 use crate::http::middleware::CANONICAL_URL;
 use crate::services::site::filters::{read_page, read_period};
+use crate::services::site::sharing::page_head;
 use crate::services::site::{supplier, version};
 
 /// The parameters of a supplier's page, as the visitor sent them.
@@ -40,10 +41,16 @@ pub async fn show(Params(address): Params<String>, Query(query): Query<SupplierQ
     let urls = [url(1), url(page)];
     let content = supplier::build(&version, supplier, (period, default), page).await?;
 
-    context::add_hidden(CANONICAL_URL, &urls[usize::from(content.page == page)]);
-    head::merge(Head::new().title(title).description(
-        "Quanto a empresa recebeu da cota parlamentar, e de quais deputados, com dados oficiais da Câmara.",
-    ));
+    let url = &urls[usize::from(content.page == page)];
+    context::add_hidden(CANONICAL_URL, url);
+    head::merge(
+        page_head(
+            &title,
+            "Quanto a empresa recebeu da cota parlamentar, e de quais deputados, com dados oficiais da Câmara.",
+            url,
+        )
+        .await?,
+    );
 
     Ok(inertia::render("Supplier", content)
         .into_response()

@@ -1,8 +1,7 @@
 use laravel::context;
-use laravel::head::{self, Head};
+use laravel::head;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
-use laravel::url;
 
 use super::home::Results;
 use crate::http::middleware::CANONICAL_URL;
@@ -10,6 +9,7 @@ use crate::services::site::choices::PeriodChoices;
 use crate::services::site::comparison::{self, Choices, ComparisonQuery, MAX_COMPARED, MIN_COMPARED};
 use crate::services::site::filters::EXPENSE_FILTERS;
 use crate::services::site::people::Listed;
+use crate::services::site::sharing::{Site, page_head};
 use crate::services::site::{people, version};
 
 pub async fn show(Query(query): Query<ComparisonQuery>) -> laravel::Result<Response> {
@@ -31,9 +31,14 @@ pub async fn show(Query(query): Query<ComparisonQuery>) -> laravel::Result<Respo
     });
 
     context::add_hidden(CANONICAL_URL, &address);
-    head::merge(Head::new().title("Comparar deputados").description(
-        "Compare o uso da cota parlamentar de dois ou três deputados federais, com dados oficiais da Câmara.",
-    ));
+    head::merge(
+        page_head(
+            "Comparar deputados",
+            "Compare o uso da cota parlamentar de dois ou três deputados federais, com dados oficiais da Câmara.",
+            &address,
+        )
+        .await?,
+    );
 
     Ok(inertia::render(
         "Comparison",
@@ -49,7 +54,7 @@ pub async fn show(Query(query): Query<ComparisonQuery>) -> laravel::Result<Respo
             otherFields => choices.fields_without_search(&timeline),
             results => results,
             // Without JavaScript, the browser can't tell the page's address...
-            shareUrl => url::to(&address),
+            shareUrl => Site::current().absolute(&address),
         },
     )
     .into_response()

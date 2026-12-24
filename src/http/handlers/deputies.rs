@@ -1,12 +1,13 @@
 use cota_core::timeline::{Period, Timeline};
 use laravel::context;
-use laravel::head::{self, Head};
+use laravel::head;
 use laravel::inertia;
 use laravel::prelude::*;
 
 use crate::http::middleware::CANONICAL_URL;
 use crate::services::site::filters::read_period;
 use crate::services::site::profile::{self, Record};
+use crate::services::site::sharing::{Site, card_head, page_head};
 use crate::services::site::version::{self, Version};
 
 /// The parameters of a deputy's page, as the visitor sent them.
@@ -25,17 +26,30 @@ pub async fn show(Params(deputy): Params<String>, Query(query): Query<ProfileQue
         return Ok(Redirect::to(url).permanent().into_response());
     }
 
-    context::add_hidden(CANONICAL_URL, url);
-    head::merge(
-        Head::new()
-            .title(format!("{}: uso da cota parlamentar", record.name))
-            .description(format!(
+    let site = Site::current();
+    let profile = profile::build(&version, &record, period).await?;
+    let title = format!(
+        "{}: uso da cota parlamentar {} {}",
+        record.name,
+        if period.is_year() { "em" } else { "de" },
+        profile.period.label
+    );
+    let head = match record.card(&version, &site, period) {
+        Ok(card) => card_head(&title, &card, &url, &version, record.id).await?,
+        Err(_) => {
+            let description = format!(
                 "Quanto {} usou da cota parlamentar, em quê e com quem, com dados oficiais da Câmara.",
                 record.name
-            )),
-    );
+            );
 
-    Ok(inertia::render("Profile", profile::build(&version, &record, period).await?).into_response())
+            page_head(&title, &description, &url).await?
+        }
+    };
+    context::add_hidden(CANONICAL_URL, url);
+    // Some networks open this address instead of the one that was sent, and the default period changes...
+    head::merge(head.meta("og:url", site.absolute(&record.shared_url(period))));
+
+    Ok(inertia::render("Profile", profile).into_response())
 }
 
 /// Finds a deputy by the start of the address, such as `123-ana-inventada`.

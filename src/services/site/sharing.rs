@@ -1,12 +1,14 @@
 //! The addresses of what is shared outside the site.
 
-use cota_core::card::Format;
+use cota_core::card::{Card, Format};
 use cota_core::timeline::Period;
 use laravel::config::app::App;
+use laravel::head::{Head, ImageType, OgImage};
 use sha2::{Digest, Sha256};
 
-use super::version::Version;
+use super::version::{self, Version};
 use crate::services::build::Build;
+use crate::services::card::svg::{SITE_SIZE, site_alternative_text};
 use crate::support::hex;
 
 const MARK_LENGTH: usize = 12;
@@ -54,4 +56,57 @@ pub fn card_path(mark: &str, deputy_id: i32, period: Period, format: Format) -> 
 
 pub fn site_path(mark: &str) -> String {
     format!("/cartoes/{mark}/site.png")
+}
+
+/// What the social networks and the search engines read in a page without a card.
+pub async fn page_head(title: &str, description: &str, path: &str) -> laravel::Result<Head> {
+    let site = Site::current();
+    let head = head(&site, title, description, path);
+    let Some(version) = version::current().await? else {
+        return Ok(head);
+    };
+    let mark = site.mark(&*laravel::resolve::<Build>().await?, &version);
+
+    Ok(head.og_image(image(
+        site.absolute(&site_path(&mark)),
+        site_alternative_text(&site.name, site.host()),
+        SITE_SIZE,
+    )))
+}
+
+/// The same, in the page of a deputy with a card.
+pub async fn card_head(
+    title: &str,
+    card: &Card,
+    path: &str,
+    version: &Version,
+    deputy_id: i32,
+) -> laravel::Result<Head> {
+    let site = Site::current();
+    let mark = site.mark(&*laravel::resolve::<Build>().await?, version);
+
+    Ok(head(&site, title, &card.description(), path).og_image(image(
+        site.absolute(&card_path(&mark, deputy_id, card.period, Format::Preview)),
+        card.alternative_text(Format::Preview),
+        Format::Preview.size(),
+    )))
+}
+
+fn head(site: &Site, title: &str, description: &str, path: &str) -> Head {
+    let url = site.absolute(path);
+
+    Head::new()
+        .title(title)
+        // The networks already show the name of the site...
+        .og_title(title)
+        .description(description)
+        .canonical_url(&url)
+        .meta("og:url", url)
+}
+
+fn image(url: String, alternative_text: String, (width, height): (u32, u32)) -> OgImage {
+    OgImage::new(url)
+        .mime(ImageType::Png)
+        .size(width, height)
+        .alt(alternative_text)
 }
