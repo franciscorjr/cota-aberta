@@ -435,6 +435,11 @@ Regras:
 - `X-Forwarded-Host` falso nunca aparece na página, no redirecionamento nem no cache.
 - `tests/hostile_input.rs` envia injeção de SQL, HTML e scripts, `</script>`, byte nulo, textos de 6.000 caracteres, números enormes e negativos, `../` e `//` a todos os parâmetros e rotas. Nenhum caso pode dar erro 500, mostrar detalhe interno, sair do site ou entrar no cache. Parâmetro ou rota nova entra nas listas desse arquivo.
 
+### Vulnerabilidades conhecidas
+
+- `cargo audit` e `npm audit` rodam em um job próprio, a cada push e toda segunda-feira. Qualquer vulnerabilidade conhecida faz o job falhar.
+- O Dependabot propõe, uma vez por semana, atualizações das actions, do Cargo e do npm. Versões novas esperam 5 dias. As correções de segurança não esperam, mas só chegam se estiverem ativadas nas configurações do repositório.
+
 ## 12. Infraestrutura
 
 | Recurso | Agora | No lançamento |

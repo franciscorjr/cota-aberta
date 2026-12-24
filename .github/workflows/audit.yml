@@ -1,0 +1,41 @@
+name: Audit
+
+on:
+    push:
+    schedule:
+        # Mondays, because a vulnerability may be found in a week without any push...
+        - cron: '17 9 * * 1'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    audit:
+        name: Known vulnerabilities
+        runs-on: ubuntu-latest
+        env:
+            CARGO_AUDIT_VERSION: 0.23.0
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+
+            - uses: actions/cache@v6
+              id: cargo-audit
+              with:
+                  path: ~/.cargo/bin/cargo-audit
+                  key: cargo-audit-${{ runner.os }}-${{ env.CARGO_AUDIT_VERSION }}
+
+            - name: Install cargo-audit
+              if: steps.cargo-audit.outputs.cache-hit != 'true'
+              run: cargo install cargo-audit --version "$CARGO_AUDIT_VERSION" --locked
+
+            - name: Audit the crates
+              run: cargo audit
+
+            - name: Audit the npm packages
+              if: ${{ !cancelled() }}
+              run: npm audit
