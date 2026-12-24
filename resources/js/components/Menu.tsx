@@ -5,6 +5,7 @@ const LINKS = [
     { href: '/', label: 'Início' },
     { href: '/ranking', label: 'Ranking' },
     { href: '/comparar', label: 'Comparar' },
+    { href: '/metodologia', label: 'Metodologia' },
 ];
 
 function Links({ path, className, onChoose }: { path: string; className: string; onChoose?: () => void }) {

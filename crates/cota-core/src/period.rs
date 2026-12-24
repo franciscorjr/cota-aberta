@@ -1,6 +1,7 @@
 use std::fmt;
 
-const SETTLED_AFTER_DAYS: i64 = 90;
+/// How long after the end of a month the invoices may still be sent.
+pub const SETTLED_AFTER_DAYS: i64 = 90;
 
 /// A calendar date.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

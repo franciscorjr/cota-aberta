@@ -7,11 +7,11 @@ use serde::Serialize;
 use super::states;
 
 #[derive(Debug, db::FromRow)]
-struct Row {
-    state: String,
-    monthly_cents: i64,
-    valid_from: Date,
-    valid_until: Option<Date>,
+pub(super) struct Row {
+    pub state: String,
+    pub monthly_cents: i64,
+    pub valid_from: Date,
+    pub valid_until: Option<Date>,
 }
 
 /// The lowest and the highest monthly amounts in force.
@@ -42,7 +42,7 @@ pub async fn range(day: Date) -> laravel::Result<Option<Range>> {
     }))
 }
 
-async fn rows() -> laravel::Result<Vec<Row>> {
+pub(super) async fn rows() -> laravel::Result<Vec<Row>> {
     db::query!("SELECT state, monthly_cents, valid_from, valid_until FROM base_quotas ORDER BY state, valid_from")
         .select_as()
         .await

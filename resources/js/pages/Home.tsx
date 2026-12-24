@@ -123,6 +123,9 @@ export default function Home({ search, results, overview, categories, quota }: P
                                 </div>
                             ))}
                         </dl>
+                        <Link href="/metodologia" className="button-link mt-5">
+                            Ler a metodologia
+                        </Link>
                     </section>
                 </div>
             </div>

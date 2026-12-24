@@ -116,10 +116,28 @@ export default function Ranking(props: Props) {
                             passar do teto, e o excedente é descontado da remuneração.
                         </Explanation>
                         <Explanation title="Quem fica fora?">
-                            Quem ficou menos de 90 dias no cargo no período, contando só meses consolidados. Essas
-                            pessoas têm perfil próprio, sem posição.
+                            Quem ficou menos de {props.minExerciseDays} dias no cargo no período, contando só meses
+                            consolidados. Essas pessoas têm perfil próprio, sem posição.
                         </Explanation>
                         <p className="mt-4 text-sm text-tx2">{NOT_A_JUDGEMENT}</p>
+                        <ul className="mt-2 flex flex-wrap gap-x-6">
+                            <li>
+                                <Link
+                                    href="/metodologia#ranking"
+                                    className="inline-flex min-h-11 items-center font-bold"
+                                >
+                                    Quem entra no ranking
+                                </Link>
+                            </li>
+                            <li>
+                                <Link
+                                    href="/metodologia#cota-base"
+                                    className="inline-flex min-h-11 items-center font-bold"
+                                >
+                                    Cota-base de cada estado
+                                </Link>
+                            </li>
+                        </ul>
                     </section>
                 </div>
             </div>

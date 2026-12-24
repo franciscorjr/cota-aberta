@@ -4,6 +4,7 @@ pub mod choices;
 pub mod comparison;
 pub mod expenses;
 pub mod filters;
+pub mod methodology;
 pub mod overview;
 pub mod people;
 pub mod profile;

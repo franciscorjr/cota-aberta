@@ -150,6 +150,9 @@ function Summary({ usage, period, status, usedCents, ofState, roles, periodsInOf
                 </p>
                 {usage?.isAboveQuota && <p className="mb-2">{OVER_QUOTA}</p>}
                 <p>{NOT_A_JUDGEMENT}</p>
+                <Link href="/metodologia#conta" className="inline-flex min-h-11 items-center font-bold">
+                    Ver como fazemos a conta
+                </Link>
             </details>
             {roles.length > 0 && (
                 <div className="flex flex-col gap-2 rounded-md border border-tline bg-card p-3.5 text-sm">
@@ -159,6 +162,9 @@ function Summary({ usage, period, status, usedCents, ofState, roles, periodsInOf
                         O percentual não inclui esse adicional. Os dados públicos não mostram quem o recebeu em todos os
                         casos.
                     </p>
+                    <Link href="/metodologia#casos" className="inline-flex min-h-11 items-center self-start font-bold">
+                        Entenda os casos especiais
+                    </Link>
                 </div>
             )}
         </section>

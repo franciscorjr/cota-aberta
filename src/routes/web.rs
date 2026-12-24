@@ -1,9 +1,10 @@
 use laravel::prelude::*;
 
-use crate::http::handlers::{comparison, deputies, deputy_expenses, home, ranking, suppliers};
+use crate::http::handlers::{comparison, deputies, deputy_expenses, home, methodology, ranking, suppliers};
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::show);
+    route.get("/metodologia", methodology::show);
     route.get("/ranking", ranking::index);
     route.get("/comparar", comparison::show);
     route.get("/deputados/{deputy}", deputies::show);

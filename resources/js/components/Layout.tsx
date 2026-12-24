@@ -47,6 +47,18 @@ export default function Layout({ children, note }: Props) {
                     </p>
                     <p>Mostramos só a cota parlamentar. Salário, verba de gabinete e emendas não entram na conta.</p>
                     {note && <p>{note}</p>}
+                    <ul className="flex flex-wrap gap-x-6 font-bold">
+                        <li>
+                            <Link href="/metodologia" className="inline-flex min-h-11 items-center">
+                                Ler a metodologia
+                            </Link>
+                        </li>
+                        <li>
+                            <Link href="/metodologia#correcao" className="inline-flex min-h-11 items-center">
+                                Pedir uma correção
+                            </Link>
+                        </li>
+                    </ul>
                     <p className="text-[13px] text-fmut">
                         Site gratuito, sem anúncios. Não é um canal oficial da Câmara.
                     </p>
