@@ -12,7 +12,13 @@ export interface SharedProps {
     verifiedOn?: string | null;
 }
 
-export default function Layout({ children }: { children: ReactNode }) {
+interface Props {
+    children: ReactNode;
+    /** What the footer says only in this page. */
+    note?: string;
+}
+
+export default function Layout({ children, note }: Props) {
     const { props, url } = usePage<SharedProps>();
     const name = props.siteName ?? 'Cota Aberta';
     const path = url.split('?')[0];
@@ -40,6 +46,7 @@ export default function Layout({ children }: { children: ReactNode }) {
                         {props.verifiedOn ? `, verificados em ${date(props.verifiedOn)}` : ''}.
                     </p>
                     <p>Mostramos só a cota parlamentar. Salário, verba de gabinete e emendas não entram na conta.</p>
+                    {note && <p>{note}</p>}
                     <p className="text-[13px] text-fmut">
                         Site gratuito, sem anúncios. Não é um canal oficial da Câmara.
                     </p>

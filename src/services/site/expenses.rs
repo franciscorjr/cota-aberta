@@ -96,11 +96,15 @@ pub async fn list(
                 month: month.1,
                 issued_on: row.issued_at.map(DateTime::date),
                 used_cents: row.used_cents,
-                invoice_url: row.source_url.filter(|url| url.starts_with(INVOICES)),
+                invoice_url: invoice_url(row.source_url),
                 is_partial: !timeline.is_settled(month),
             }
         })
         .collect())
+}
+
+pub fn invoice_url(url: Option<String>) -> Option<String> {
+    url.filter(|url| url.starts_with(INVOICES))
 }
 
 /// The sums of the expenses of a scope, and how many there are.
@@ -215,7 +219,7 @@ fn codes(category: Option<Category>) -> (Vec<i32>, bool) {
 }
 
 /// The Chamber's name of a kind of expense, without the capitals.
-fn kind(name: &str) -> String {
+pub fn kind(name: &str) -> String {
     let mut text = name.trim().trim_end_matches('.').to_lowercase().replace(" ,", ", ");
     for (lower, proper) in PROPER {
         text = text.replace(lower, proper);

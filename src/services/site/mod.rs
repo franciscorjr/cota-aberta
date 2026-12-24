@@ -12,4 +12,5 @@ pub mod ranking;
 pub mod search;
 pub mod states;
 mod stored;
+pub mod supplier;
 pub mod version;

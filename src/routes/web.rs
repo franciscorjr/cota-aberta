@@ -1,6 +1,6 @@
 use laravel::prelude::*;
 
-use crate::http::handlers::{comparison, deputies, deputy_expenses, home, ranking};
+use crate::http::handlers::{comparison, deputies, deputy_expenses, home, ranking, suppliers};
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::show);
@@ -8,6 +8,8 @@ pub fn routes(route: &mut Router) {
     route.get("/comparar", comparison::show);
     route.get("/deputados/{deputy}", deputies::show);
     route.get("/deputados/{deputy}/despesas", deputy_expenses::index);
+    route.get("/fornecedores/{cnpj}", suppliers::show);
+    route.get("/fornecedores/{start}/{end}", suppliers::show_with_slash);
 
     route.fallback(async || laravel::abort(404));
 }
