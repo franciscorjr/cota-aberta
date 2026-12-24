@@ -25,6 +25,9 @@ export default function Layout({ children, note }: Props) {
 
     return (
         <div className="flex min-h-screen flex-col">
+            <a href="#conteudo" className="skip-link">
+                Pular para o conteúdo
+            </a>
             <header className="relative border-b border-line">
                 <div className="wrap flex items-center justify-between gap-2 py-2 max-wide:pr-2.5">
                     <Link
@@ -37,7 +40,9 @@ export default function Layout({ children, note }: Props) {
                     <ThemeButton />
                 </div>
             </header>
-            <main className="flex-1">{children}</main>
+            <main id="conteudo" tabIndex={-1} className="flex-1 outline-none">
+                {children}
+            </main>
             <footer className="on-inverse bg-inv text-oninv">
                 <div className="wrap flex flex-col gap-3 pt-7 pb-8 text-[15px]">
                     <h2 className="text-lg font-extrabold">De onde vêm os dados</h2>

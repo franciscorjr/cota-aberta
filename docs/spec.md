@@ -395,6 +395,9 @@ O botão fica em todas as páginas e a escolha vai para o `localStorage`. Na pri
 
 - Contraste mínimo de 4,5:1 nos textos, nos dois temas.
 - Navegação completa por teclado, com foco visível.
+- O primeiro item do teclado é o link "Pular para o conteúdo", visível só com o foco.
+- Ao trocar de página, inclusive pelo botão de voltar, o foco vai para o `h1`. Filtro, período, busca e paginação não mudam o caminho do endereço, então não levam o foco ao `h1`. Links com âncora também não. O comparador e a paginação continuam levando o foco para o título da própria lista.
+- "Ver nota na Câmara" diz também o fornecedor, a data e o valor, só para leitores de tela.
 - Gráficos também têm os valores em texto.
 - Todo link para fora do site abre em nova guia, com `rel="noopener noreferrer"`, um ícone discreto e o texto "(abre em nova guia)" para leitores de tela. Só o componente `ExternalLink` cria esses links, e um teste falha se aparecer outro. Links internos, âncoras, `mailto` e o download da imagem abrem na mesma guia.
 

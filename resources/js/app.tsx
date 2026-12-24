@@ -1,6 +1,8 @@
 import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
 
+import { focusTitleOfNewPages } from './lib/focus';
+
 void createInertiaApp({
     serverHead: true,
     progress: {
@@ -8,6 +10,10 @@ void createInertiaApp({
         includeCSS: false,
     },
 });
+
+if (typeof document !== 'undefined') {
+    focusTitleOfNewPages();
+}
 
 if (import.meta.env.DEV && typeof document !== 'undefined') {
     document.addEventListener('laravel:restarted', (event) => {

@@ -77,7 +77,7 @@ fn every_link_to_another_site_is_an_external_link() {
         uses += tags(&source, "ExternalLink").len();
     }
 
-    assert!(uses >= 5);
+    assert!(uses >= 4);
 }
 
 #[test]

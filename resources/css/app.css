@@ -113,6 +113,30 @@
     }
 }
 
+/* Out of sight until the keyboard reaches it. */
+@utility skip-link {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 20;
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    border-radius: 6px;
+    padding-inline: 1rem;
+    background: var(--btn);
+    color: var(--onbtn);
+    font-weight: 700;
+
+    &:not(:focus) {
+        transform: translateY(-200%);
+    }
+
+    @media print {
+        display: none;
+    }
+}
+
 /* The content is 640px wide, and 1120px once there is room for two columns. */
 @utility wrap {
     width: 100%;

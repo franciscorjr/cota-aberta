@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 
-import ExternalLink from '../components/ExternalLink';
+import InvoiceLink from '../components/InvoiceLink';
 import Layout from '../components/Layout';
 import Pagination from '../components/Pagination';
 import PeriodPicker from '../components/PeriodPicker';
@@ -199,7 +199,7 @@ function Years({ years }: { years: Year[] }) {
     );
 }
 
-function Payments({ payments }: { payments: Payment[] }) {
+function Payments({ payments, supplier }: { payments: Payment[]; supplier: string }) {
     return (
         <section className="section-line max-wide:order-2">
             <h2 className="section-title mb-2">Pagamentos mais recentes</h2>
@@ -218,16 +218,12 @@ function Payments({ payments }: { payments: Payment[] }) {
                             {payment.usedCents < 0 && (
                                 <div className="text-sm text-tx2">Crédito ou estorno, reduz o total</div>
                             )}
-                            {payment.invoiceUrl ? (
-                                <ExternalLink
-                                    href={payment.invoiceUrl}
-                                    className="inline-flex min-h-11 items-center text-sm font-semibold"
-                                >
-                                    Ver nota na Câmara
-                                </ExternalLink>
-                            ) : (
-                                <div className="flex min-h-11 items-center text-sm text-tx3">Sem nota publicada</div>
-                            )}
+                            <InvoiceLink
+                                url={payment.invoiceUrl}
+                                supplier={supplier}
+                                issuedOn={payment.issuedOn}
+                                usedCents={payment.usedCents}
+                            />
                         </div>
                         <div className="font-bold whitespace-nowrap">{money(payment.usedCents)}</div>
                     </li>
@@ -289,7 +285,7 @@ export default function Supplier(props: Props) {
                         </div>
                         <div className="flex min-w-0 flex-col gap-9 max-wide:contents">
                             {payers.length > 0 && <Payers {...props} />}
-                            {payments.length > 0 && <Payments payments={payments} />}
+                            {payments.length > 0 && <Payments payments={payments} supplier={name} />}
                         </div>
                     </div>
                 )}
