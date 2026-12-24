@@ -137,22 +137,22 @@ Hoje, um perfil aberto com o período padrão escrito na URL não é guardado, p
 
 Use deputados inventados.
 
-- [ ] Textos de cada tipo de período, situação e aviso.
-- [ ] 100,0% exibido sem a explicação longa; 100,1% com ela.
-- [ ] Percentual 0,0% e maior que 100%. Total negativo sem cartão: imagem 404, sem botão no perfil e com a imagem do site.
-- [ ] Frases iguais em Rust e em TypeScript.
-- [ ] Nome com 35 caracteres, com `&`, `<`, aspas e acentos. Estado e partido mais longos.
-- [ ] Nenhum texto passa das margens, medido no resultado do `usvg`.
-- [ ] A imagem tem o tamanho certo e é um PNG válido.
-- [ ] Marca atual, antiga e inventada; período sem cartão; identificador e formato inválidos.
-- [ ] O 302 nunca leva à mesma URL pedida.
-- [ ] Nenhum cookie na resposta da imagem.
-- [ ] Metadados no HTML inicial, sem JavaScript, na primeira visita e do cache.
-- [ ] Perfil com e sem cartão nos metadados. Endereço completo em `og:image`.
-- [ ] Percentual e valores do cartão, do texto e da descrição iguais aos do perfil.
-- [ ] Link compartilhado com `periodo`, também no período padrão.
-- [ ] Segunda visita a um link compartilhado com `HIT`, inclusive com `fbclid`.
-- [ ] Versão nova muda a marca, e a antiga redireciona.
+- [x] Textos de cada tipo de período, situação e aviso.
+- [x] 100,0% exibido sem a explicação longa; 100,1% com ela.
+- [x] Percentual 0,0% e maior que 100%. Total negativo sem cartão: imagem 404, sem botão no perfil e com a imagem do site.
+- [x] Frases iguais em Rust e em TypeScript.
+- [x] Nome com 35 caracteres, com `&`, `<`, aspas e acentos. Estado e partido mais longos.
+- [x] Nenhum texto passa das margens, medido no resultado do `usvg`.
+- [x] A imagem tem o tamanho certo e é um PNG válido.
+- [x] Marca atual, antiga e inventada; período sem cartão; identificador e formato inválidos.
+- [x] O 302 nunca leva à mesma URL pedida.
+- [x] Nenhum cookie na resposta da imagem.
+- [x] Metadados no HTML inicial, sem JavaScript, na primeira visita e do cache.
+- [x] Perfil com e sem cartão nos metadados. Endereço completo em `og:image`.
+- [x] Percentual e valores do cartão, do texto e da descrição iguais aos do perfil.
+- [x] Link compartilhado com `periodo`, também no período padrão.
+- [x] Segunda visita a um link compartilhado com `HIT`, inclusive com `fbclid`.
+- [x] Versão nova muda a marca, e a antiga redireciona.
 
 ## Conferência no Mac
 
@@ -183,4 +183,34 @@ As imagens e capturas não vão para o repositório.
 
 ## Pendências para o lançamento
 
+- **Conferir `APP_URL` na nuvem.** Os cartões, os links e os metadados usam esse endereço, com `https://`.
 - **Só divulgar os cartões depois do domínio definitivo.** Cada imagem mostra o endereço do site, e hoje ele é provisório. Até lá, testar só em conversas privadas.
+
+## Resultados da conferência no Mac (24/12/2026)
+
+Com a versão local 12, em um Mac M2 e na compilação final.
+
+| Conferência | Resultado |
+|---|---|
+| Cartões | 2.935: 566 em 2023, 576 em 2024, 578 em 2025, 568 em 2026 e 647 na legislatura |
+| Imagens | 5.870 |
+| Textos fora da margem | Nenhum |
+| Letras que faltam na fonte | Nenhuma |
+| Cartões com número diferente do perfil | Nenhum |
+| Nomes que precisaram de letra menor que a do modelo | Nenhum. No `cartao`, 34 ocupam duas linhas; na `previa`, 4 |
+| Total negativo | 4 casos, todos em 2024, sem cartão |
+| Tempo só de gerar as imagens | 70 s, uma de cada vez: 14,6 ms por `cartao` e 9,3 ms por `previa`. A mais lenta levou 64 ms |
+| Tempo total, com a comparação com o perfil | 97 s |
+| Maior imagem | 118 KB |
+| 200 imagens pedidas ao servidor, uma por vez | 2,8 s. Média de 14 ms e máximo de 21 ms |
+| 200 pedidos, 50 ao mesmo tempo | Todos com 200. O mais lento levou 275 ms |
+| Memória do servidor | 24 MB ao iniciar e 82 MB depois de 200 imagens. Para de crescer perto de 116 MB, com 1.600 imagens, e cai para 62 MB depois de 30 s parado |
+| Executável | De 58,1 MB para 62,0 MB |
+| Tela de compartilhar | Sem rolagem horizontal em 320, 390 e 1.280 px, nos dois temas |
+| Teclado | Todos os botões recebem foco visível, na ordem da tela |
+| Sem JavaScript | WhatsApp e salvar aparecem como links comuns, e o endereço aparece em um campo |
+| `expenses:verify` e `quota:verify` | Sem divergência |
+
+O menu de envio foi testado com uma simulação do navegador: com imagem, sem suporte a arquivos, cancelado e com erro. O envio real falta conferir em um iPhone.
+
+Falta conferir depois do push: o tempo do job Rust. Antes da `resvg`, ele levava 6 min 1 s (commit `bd23824`) e 6 min 8 s (commit `f859864`).
