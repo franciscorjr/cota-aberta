@@ -1,0 +1,56 @@
+import { Link } from '@inertiajs/react';
+import { useState } from 'react';
+
+import type { Choice } from '../lib/types';
+import ChoiceSelect from './ChoiceSelect';
+import { Chevron } from './Explanation';
+
+export interface Filters {
+    measures: Choice[];
+    states: Choice[];
+    parties: Choice[];
+    expenses: Choice[];
+    filterCount: number;
+    clearUrl: string | null;
+}
+
+export default function RankingFilters({ filters }: { filters: Filters }) {
+    const [isOpen, setIsOpen] = useState(false);
+    const { filterCount, clearUrl } = filters;
+
+    return (
+        <section
+            aria-label="Filtros"
+            className="flex flex-col gap-3.5 bg-tint px-5 py-5 max-wide:-mx-5 wide:rounded-lg wide:p-7"
+        >
+            <ChoiceSelect label="Ordenar por" choices={filters.measures} />
+            <button
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls="filtros"
+                onClick={() => setIsOpen(!isOpen)}
+                className="flex min-h-11 items-center justify-between gap-3 text-left font-bold text-ac wide:hidden"
+            >
+                <span>Filtrar por estado, partido ou despesa{filterCount > 0 && ` (${filterCount})`}</span>
+                <Chevron className={isOpen ? 'rotate-180' : ''} />
+            </button>
+            <div id="filtros" className={`flex-col gap-3.5 wide:flex ${isOpen ? 'flex' : 'hidden'}`}>
+                <div className="grid grid-cols-2 gap-2.5">
+                    <ChoiceSelect label="Estado" choices={filters.states} />
+                    <ChoiceSelect label="Partido" choices={filters.parties} />
+                </div>
+                <ChoiceSelect label="Tipo de despesa" choices={filters.expenses} />
+            </div>
+            {clearUrl && (
+                <Link
+                    href={clearUrl}
+                    preserveScroll
+                    preserveState
+                    className="flex min-h-11 items-center self-start font-bold"
+                >
+                    Limpar filtros
+                </Link>
+            )}
+        </section>
+    );
+}

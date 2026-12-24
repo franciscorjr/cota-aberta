@@ -5,6 +5,7 @@ use serde::Serialize;
 
 use super::filters::RankingFilters;
 use super::people::{Person, plain};
+use super::states;
 
 pub const PER_PAGE: usize = 50;
 
@@ -16,7 +17,7 @@ pub struct Line {
     pub name: String,
     pub url: String,
     pub party: String,
-    pub state: String,
+    pub state: &'static str,
     pub share: i64,
     pub used_cents: i64,
     pub average_cents: i64,
@@ -79,7 +80,7 @@ pub fn build(people: &[Person], mut filters: RankingFilters) -> Ranking {
             name: person.name.clone(),
             url: person.url(filters.period),
             party: person.party.clone(),
-            state: person.state.clone(),
+            state: states::name(&person.state).unwrap_or_default(),
             // Whoever is ranked has days in office, so both exist...
             share: period_use.share_tenths().unwrap_or_default(),
             used_cents: period_use.used_cents,

@@ -1,6 +1,8 @@
 // Numbers and dates are formatted by hand, because Intl may give the server and the browser
 // different texts, and React would warn about it.
 
+import type { PeriodChoices } from './types';
+
 const NBSP = '\u00a0';
 const MINUS = '−';
 
@@ -47,6 +49,18 @@ export function date(day: string): string {
 
 export function monthName(month: number): string {
     return MONTHS[month - 1];
+}
+
+/** Says which months of a period its totals are made of. */
+export function settledText({ isClosed, settledUntil }: PeriodChoices): string {
+    if (isClosed) {
+        return 'Dados consolidados.';
+    }
+    if (!settledUntil) {
+        return 'Ainda não há mês consolidado neste período.';
+    }
+
+    return `Conta só meses consolidados, até ${monthName(settledUntil[1])} de ${settledUntil[0]}.`;
 }
 
 export function capitalize(text: string): string {

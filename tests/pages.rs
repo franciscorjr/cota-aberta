@@ -1,6 +1,13 @@
+#[path = "support/chamber.rs"]
+mod chamber;
+#[path = "support/site.rs"]
+mod site;
 mod support;
 
+use laravel::storage;
 use laravel::testing::prelude::*;
+use serde_json::Value;
+use site::{ANA, BRUNO, CARLA, FEBRUARY, deputy, expense, publish, registry};
 
 #[laravel::test]
 async fn the_home_page_renders(app: Application) {
@@ -27,37 +34,131 @@ async fn the_theme_is_chosen_before_the_first_paint(app: Application) {
     assert!(!html[..script].contains("stylesheet"));
 }
 
+/// Ana used exactly the base quota of São Paulo in 2023, Bruno 0.1% more and Carla nothing. The other
+/// deputies of the registry have small amounts.
+async fn publish_three(app: &Application) {
+    let registry = registry(&[
+        (
+            ANA,
+            deputy(ANA, "Ana Inventada", "SP", &[(FEBRUARY, "Exercício", "AAA")]),
+        ),
+        (
+            BRUNO,
+            deputy(BRUNO, "Bruno Inventado", "SP", &[(FEBRUARY, "Exercício", "BBB")]),
+        ),
+        (
+            CARLA,
+            deputy(CARLA, "Carla Inventada", "AC", &[(FEBRUARY, "Exercício", "BBB")]),
+        ),
+    ]);
+    publish(
+        app,
+        &registry,
+        &[
+            expense(ANA, "2023-05", "471210.63", &[]),
+            expense(BRUNO, "2023-05", "471681.84", &[]),
+        ],
+    )
+    .await;
+}
+
 #[laravel::test]
-async fn the_ranking_lists_the_highest_use_first(app: Application) {
-    app.get("/ranking?periodo=2025&sentido=maior")
-        .await
-        .assert_ok()
+async fn the_ranking_opens_in_the_last_settled_year(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_three(&app).await;
+
+    let page = app.get("/ranking").await;
+    page.assert_ok()
         .assert_inertia()
         .component("Ranking")
-        .has_count("deputies", 12)
-        .equals("deputies.0.name", "Exemplo Alfa")
-        .equals("deputies.11.name", "Exemplo Mi");
-}
+        .equals("period.label", "2023")
+        .equals("period.isClosed", true)
+        .has_count("period.legislatures", 0)
+        .has_count("period.periods", 3)
+        .equals("period.periods.0.url", "/ranking?periodo=57")
+        .equals("compared", 513)
+        .equals("pages", 11)
+        .equals("previousUrl", json!(null))
+        .equals("nextUrl", "/ranking?pagina=2")
+        .has_count("deputies", 50)
+        .has_count("states", 28)
+        .has_count("expenses", 7)
+        // 100.1% shows the notice about roles, and 100.0% doesn't.
+        .equals("deputies.0.name", "Bruno Inventado")
+        .equals("deputies.0.share", 1001)
+        .equals("deputies.0.state", "São Paulo")
+        .equals("deputies.0.url", format!("/deputados/{BRUNO}-bruno-inventado"))
+        .equals("deputies.1.name", "Ana Inventada")
+        .equals("deputies.1.share", 1000);
 
-#[laravel::test]
-async fn the_ranking_lists_the_lowest_use_first(app: Application) {
-    app.get("/ranking?periodo=2026&sentido=menor")
+    app.get("/ranking?periodo=2024&uf=AC&sentido=menor")
         .await
         .assert_inertia()
-        .equals("periodo", "2026")
-        .equals("sentido", "menor")
-        .equals("deputies.0.name", "Exemplo Lambda")
-        .equals("deputies.11.name", "Exemplo Beta");
+        .equals("period.isClosed", false)
+        .equals("period.settledUntil", json!([2024, 8]))
+        .equals("clearUrl", "/ranking?periodo=2024&sentido=menor")
+        .equals("deputies.0.name", "Carla Inventada")
+        .equals("deputies.0.position", 1)
+        .equals(
+            "deputies.0.url",
+            format!("/deputados/{CARLA}-carla-inventada?periodo=2024"),
+        );
+
+    Ok(())
 }
 
 #[laravel::test]
-async fn invalid_filters_use_the_defaults(app: Application) {
-    for path in ["/ranking", "/ranking?periodo=1999&sentido=lado"] {
-        app.get(path)
-            .await
-            .assert_ok()
-            .assert_inertia()
-            .equals("periodo", "2025")
-            .equals("sentido", "maior");
+async fn every_choice_of_the_ranking_opens_the_same_screen(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_three(&app).await;
+
+    let page = app.get("/ranking?periodo=57&ordem=media&uf=SP").await.assert_inertia();
+    page.url("/ranking?periodo=57&ordem=media&uf=SP");
+    for group in ["directions", "measures", "states", "parties", "expenses"] {
+        let mut choices = Vec::new();
+        page.satisfies(group, |values: Vec<Value>| {
+            choices = values;
+            true
+        });
+        for choice in &choices {
+            let url = choice["url"].as_str().unwrap();
+
+            app.get(url)
+                .await
+                .assert_ok()
+                .assert_inertia()
+                .url(url)
+                .satisfies(group, |values: Vec<Value>| {
+                    let mut selected = values.iter().filter(|value| value["selected"] == true);
+
+                    selected.next().map(|value| &value["label"]) == Some(&choice["label"]) && selected.next().is_none()
+                });
+        }
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_address_of_an_invalid_filter_is_corrected(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_three(&app).await;
+
+    for (path, corrected) in [
+        ("/ranking?periodo=1999&sentido=lado", "/ranking"),
+        ("/ranking?partido=ZZZ&uf=SP", "/ranking?uf=SP"),
+        ("/ranking?uf=AC&pagina=9", "/ranking?uf=AC"),
+    ] {
+        app.get(path).await.assert_ok().assert_inertia().url(corrected);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn without_a_version_there_is_no_ranking(app: Application) {
+    app.get("/ranking")
+        .await
+        .assert_status(503)
+        .assert_header_missing("X-Page-Cache");
 }

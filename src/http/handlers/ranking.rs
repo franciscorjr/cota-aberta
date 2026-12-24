@@ -1,100 +1,101 @@
+use laravel::context;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Enum)]
-pub enum Period {
-    #[default]
-    #[serde(rename = "2025")]
-    Y2025,
-    #[serde(rename = "2026")]
-    Y2026,
-}
+use crate::http::middleware::CANONICAL_URL;
+use crate::services::site::choices::{Choice, PeriodChoices};
+use crate::services::site::filters::{DIRECTIONS, EXPENSE_FILTERS, MEASURES, RankingFilters, RankingQuery};
+use crate::services::site::states::STATES;
+use crate::services::site::{people, ranking, version};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Enum)]
-#[serde(rename_all = "snake_case")]
-pub enum Direction {
-    #[default]
-    Maior,
-    Menor,
-}
+pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
+    let version = version::current().await?.ok_or_else(|| laravel::abort(503))?;
+    let timeline = version.timeline();
+    let filters = RankingFilters::read(query, &timeline);
+    let people = people::in_office(&version, filters.period).await?;
+    let ranking = ranking::build(&people, filters);
+    let filters = &ranking.filters;
 
-#[laravel::query]
-pub struct RankingFilters {
-    #[default]
-    pub periodo: Period,
-    #[default]
-    pub sentido: Direction,
-}
+    context::add_hidden(CANONICAL_URL, filters.url(&timeline));
+    head::merge(
+        Head::new().title("Ranking da cota parlamentar").description(
+            "Compare quanto cada deputado federal usou da cota parlamentar, com dados oficiais da Câmara.",
+        ),
+    );
 
-impl RankingFilters {
-    /// The ranking's URL with every filter, always in the same order.
-    pub fn url(&self) -> String {
-        let period = match self.periodo {
-            Period::Y2025 => "2025",
-            Period::Y2026 => "2026",
-        };
-        let direction = match self.sentido {
-            Direction::Maior => "maior",
-            Direction::Menor => "menor",
-        };
+    // A new choice always starts at the first page...
+    let first_page = RankingFilters {
+        page: 1,
+        ..filters.clone()
+    };
+    let url = |change: &dyn Fn(&mut RankingFilters)| {
+        let mut changed = first_page.clone();
+        change(&mut changed);
 
-        format!("/ranking?periodo={period}&sentido={direction}")
-    }
-}
+        changed.url(&timeline)
+    };
+    let page_url = |page: usize| {
+        (1..=ranking.pages)
+            .contains(&page)
+            .then(|| url(&|filters| filters.page = page))
+    };
 
-#[derive(Serialize)]
-struct Deputy {
-    name: &'static str,
-    used_cents: i64,
-}
-
-pub async fn index(Query(filters): Query<RankingFilters>) -> Page {
-    head::merge(Head::new().title("Ranking"));
-
-    inertia::render(
+    Ok(inertia::render(
         "Ranking",
         props! {
-            periodo => filters.periodo,
-            sentido => filters.sentido,
-            deputies => ranked(filters.periodo, filters.sentido),
+            period => PeriodChoices::new(&timeline, &timeline.legislatures(), filters.period, |period| {
+                url(&|filters| filters.period = period)
+            }),
+            directions => DIRECTIONS.map(|(_, label, direction)| {
+                Choice::new(label, url(&|filters| filters.direction = direction), filters.direction == direction)
+            }),
+            measures => MEASURES.map(|(_, label, measure)| {
+                Choice::new(label, url(&|filters| filters.measure = measure), filters.measure == measure)
+            }),
+            measure => MEASURES.iter().find(|(.., measure)| *measure == filters.measure).map(|(code, ..)| *code),
+            states => with_all("Todos", url(&|filters| filters.state = None), filters.state.is_none(), STATES.map(
+                |(code, name)| Choice::new(name, url(&|filters| filters.state = Some(code)), filters.state == Some(code)),
+            )),
+            parties => with_all(
+                "Todos",
+                url(&|filters| filters.party = None),
+                filters.party.is_none(),
+                ranking.parties.iter().map(|party| {
+                    let selected = filters.party.as_ref() == Some(party);
+
+                    Choice::new(party, url(&|filters| filters.party = Some(party.clone())), selected)
+                }),
+            ),
+            expenses => with_all(
+                "Todas as despesas",
+                url(&|filters| filters.expense = None),
+                filters.expense.is_none(),
+                EXPENSE_FILTERS.map(|expense| {
+                    let selected = filters.expense == Some(expense);
+
+                    Choice::new(expense.label, url(&|filters| filters.expense = Some(expense)), selected)
+                }),
+            ),
+            expense => filters.expense.map(|expense| expense.label),
+            filterCount => filters.count(),
+            clearUrl => (filters.count() > 0).then(|| url(&|filters| {
+                (filters.state, filters.party, filters.expense) = (None, None, None);
+            })),
+            isScoped => filters.state.is_some() || filters.party.is_some(),
+            compared => ranking.compared,
+            shown => ranking.shown,
+            page => filters.page,
+            pages => ranking.pages,
+            previousUrl => page_url(filters.page - 1),
+            nextUrl => page_url(filters.page + 1),
+            deputies => &ranking.lines,
         },
-    )
+    ))
 }
 
-fn ranked(period: Period, direction: Direction) -> Vec<Deputy> {
-    let mut deputies: Vec<_> = FICTITIOUS_DEPUTIES
-        .iter()
-        .map(|&(name, cents_2025, cents_2026)| Deputy {
-            name,
-            used_cents: match period {
-                Period::Y2025 => cents_2025,
-                Period::Y2026 => cents_2026,
-            },
-        })
-        .collect();
-
-    deputies.sort_by_key(|deputy| deputy.used_cents);
-    if direction == Direction::Maior {
-        deputies.reverse();
-    }
-
-    deputies
+fn with_all(label: &str, url: String, selected: bool, choices: impl IntoIterator<Item = Choice>) -> Vec<Choice> {
+    std::iter::once(Choice::new(label, url, selected))
+        .chain(choices)
+        .collect()
 }
-
-// Phase 0 shows made-up people and amounts, in cents for 2025 and 2026...
-const FICTITIOUS_DEPUTIES: [(&str, i64, i64); 12] = [
-    ("Exemplo Alfa", 48_210_035, 21_904_410),
-    ("Exemplo Beta", 45_377_290, 30_118_025),
-    ("Exemplo Gama", 41_052_780, 27_640_390),
-    ("Exemplo Delta", 39_800_115, 12_455_870),
-    ("Exemplo Épsilon", 36_494_560, 29_071_245),
-    ("Exemplo Zeta", 33_120_905, 18_336_700),
-    ("Exemplo Eta", 28_765_430, 25_902_115),
-    ("Exemplo Teta", 24_018_875, 9_187_640),
-    ("Exemplo Iota", 19_643_220, 16_520_985),
-    ("Exemplo Capa", 12_307_665, 14_098_330),
-    ("Exemplo Lambda", 7_951_010, 3_276_555),
-    ("Exemplo Mi", 0, 6_743_200),
-];

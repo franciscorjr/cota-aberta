@@ -1,3 +1,4 @@
+use cota_core::timeline::Timeline;
 use laravel::axum::body::{Body, to_bytes};
 use laravel::axum::http::{HeaderValue, Method, StatusCode, header};
 use laravel::cache::{self, LockTimeout};
@@ -6,8 +7,8 @@ use laravel::context;
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 
-use crate::http::handlers::ranking::RankingFilters;
 use crate::services::build::Build;
+use crate::services::site::filters::{RankingFilters, RankingQuery};
 use crate::services::site::version::{self, Version};
 
 pub const CANONICAL_URL: &str = "canonical_url";
@@ -17,12 +18,11 @@ pub const SSR_MARKER: &str = r#"data-ssr="true""#;
 /// because Inertia renders the page after the route's own middleware.
 #[middleware]
 pub async fn page_cache(build: Inject<Build>, request: Request, next: Next) -> laravel::Result<Response> {
-    let Some(url) = cacheable_url(&request).await? else {
+    let Some(version) = version::current().await? else {
         return Ok(next.run(request).await);
     };
-
-    let Some(version) = version::current().await? else {
-        return with_page_headers(next.run(request).await, "BYPASS");
+    let Some(url) = cacheable_url(&request, &version.timeline()).await? else {
+        return Ok(next.run(request).await);
     };
 
     let key = cache_key(&build, &version, &url);
@@ -41,7 +41,7 @@ pub async fn page_cache(build: Inject<Build>, request: Request, next: Next) -> l
     let mut response = None;
 
     // Both live outside the closure, so a failing lock loses neither the request nor the page...
-    if let Err(error) = cache_page(&key, &mut pending, &mut response).await
+    if let Err(error) = cache_page(&key, &url, &mut pending, &mut response).await
         && !error.is::<LockTimeout>()
     {
         laravel::report(error);
@@ -57,6 +57,7 @@ pub async fn page_cache(build: Inject<Build>, request: Request, next: Next) -> l
 /// Generates the page under a lock, so that simultaneous visits generate it only once.
 async fn cache_page(
     key: &str,
+    url: &str,
     pending: &mut Option<(Request, Next)>,
     response: &mut Option<laravel::Result<Response>>,
 ) -> laravel::Result<()> {
@@ -67,7 +68,7 @@ async fn cache_page(
             if let Some(html) = cache::get::<String>(key).await? {
                 *response = Some(Ok(cached(html)));
             } else if let Some((request, next)) = pending.take() {
-                *response = Some(generate(key, request, next).await);
+                *response = Some(generate(key, url, request, next).await);
             }
 
             Ok(())
@@ -82,19 +83,25 @@ pub fn cache_key(build: &Build, version: &Version, url: &str) -> String {
 }
 
 /// The normalized URL of a page that may be cached, or `None` for every other request.
-async fn cacheable_url(request: &Request) -> laravel::Result<Option<String>> {
+async fn cacheable_url(request: &Request, timeline: &Timeline) -> laravel::Result<Option<String>> {
     if request.method() != Method::GET || request.headers().contains_key("X-Inertia") {
         return Ok(None);
     }
 
     Ok(match request.path() {
         "/" => Some("/".to_owned()),
-        "/ranking" => Some(request.query::<RankingFilters>().await?.url()),
+        "/ranking" => {
+            let filters = RankingFilters::read(request.query::<RankingQuery>().await?, timeline);
+
+            Some(filters.url(timeline))
+        }
         _ => None,
     })
 }
 
-async fn generate(key: &str, request: Request, next: Next) -> laravel::Result<Response> {
+/// Stores the page only when its handler agrees with the URL. It is the one that knows if a party or
+/// a page exists, so nobody can fill the cache with addresses that show the same content.
+async fn generate(key: &str, url: &str, request: Request, next: Next) -> laravel::Result<Response> {
     let (parts, body) = next.run(request).await.into_http().into_parts();
     let body = to_bytes(body, usize::MAX).await?;
     let mut outcome = "MISS";
@@ -109,6 +116,7 @@ async fn generate(key: &str, request: Request, next: Next) -> laravel::Result<Re
         && !parts.headers.contains_key(header::SET_COOKIE)
         && let Ok(html) = std::str::from_utf8(&body)
         && was_server_rendered(html)
+        && context::get_hidden::<String>(CANONICAL_URL).as_deref() == Some(url)
         && let Err(error) = cache::put(key, html, 1.day()).await
     {
         laravel::report(error);

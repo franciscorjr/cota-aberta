@@ -1,72 +1,131 @@
 import { Link } from '@inertiajs/react';
 
-type Period = '2025' | '2026';
-type Direction = 'maior' | 'menor';
+import Explanation from '../components/Explanation';
+import Layout from '../components/Layout';
+import Pagination from '../components/Pagination';
+import PeriodPicker from '../components/PeriodPicker';
+import RankingFilters, { type Filters } from '../components/RankingFilters';
+import RankingList, { type Measure, type RankedDeputy } from '../components/RankingList';
+import { integer, settledText } from '../lib/format';
+import type { Choice, PeriodChoices } from '../lib/types';
 
-interface Props {
-    periodo: Period;
-    sentido: Direction;
-    deputies: { name: string; used_cents: number }[];
+interface Props extends Filters {
+    period: PeriodChoices;
+    directions: Choice[];
+    measure: Measure;
+    expense: string | null;
+    isScoped: boolean;
+    compared: number;
+    shown: number;
+    page: number;
+    pages: number;
+    previousUrl: string | null;
+    nextUrl: string | null;
+    deputies: RankedDeputy[];
 }
 
-const periods: Period[] = ['2025', '2026'];
-const directions: { value: Direction; label: string }[] = [
-    { value: 'maior', label: 'Maior uso' },
-    { value: 'menor', label: 'Menor uso' },
-];
-
-const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-
-function FilterLink({ href, active, children }: { href: string; active: boolean; children: string }) {
-    return (
-        <Link
-            href={href}
-            aria-current={active ? 'true' : undefined}
-            className="rounded border px-3 py-1 aria-[current]:bg-black aria-[current]:text-white"
-        >
-            {children}
-        </Link>
-    );
+function deputies(count: number): string {
+    return `${integer(count)} ${count === 1 ? 'deputado' : 'deputados'}`;
 }
 
-export default function Ranking({ periodo, sentido, deputies }: Props) {
+export default function Ranking(props: Props) {
+    const { period, directions, expense, isScoped, compared, shown } = props;
+    const direction = directions.find((choice) => choice.selected)?.label;
+    const kind = expense?.toLowerCase();
+    const summary = isScoped
+        ? `Mostrando ${integer(shown)} de ${deputies(compared)}. A posição é a do país inteiro.`
+        : `${deputies(compared)} ${compared === 1 ? 'comparado' : 'comparados'}.`;
+
     return (
-        <main className="mx-auto max-w-2xl px-6 py-12">
-            <Link href="/" className="underline">
-                Início
-            </Link>
-            <h1 className="mt-4 text-3xl font-bold">Ranking de {periodo}</h1>
-            <p role="note" className="mt-4 rounded border border-amber-700 bg-amber-50 p-3 text-amber-950">
-                Página de teste. Os nomes e os valores são fictícios.
-            </p>
-            <nav aria-label="Filtros" className="mt-6 flex flex-wrap gap-2">
-                {periods.map((period) => (
-                    <FilterLink
-                        key={period}
-                        href={`/ranking?periodo=${period}&sentido=${sentido}`}
-                        active={period === periodo}
-                    >
-                        {period}
-                    </FilterLink>
-                ))}
-                {directions.map(({ value, label }) => (
-                    <FilterLink
-                        key={value}
-                        href={`/ranking?periodo=${periodo}&sentido=${value}`}
-                        active={value === sentido}
-                    >
-                        {label}
-                    </FilterLink>
-                ))}
-            </nav>
-            <ol className="mt-6 divide-y">
-                {deputies.map((deputy) => (
-                    <li key={deputy.name} className="flex justify-between gap-4 py-2">
-                        <span>{deputy.name}</span>
-                        <span className="tabular-nums">{reais.format(deputy.used_cents / 100)}</span>
-                    </li>
-                ))}
-            </ol>
-        </main>
+        <Layout>
+            <div className="wrap grid gap-6 py-6 wide:grid-cols-[320px_minmax(0,1fr)] wide:items-start wide:gap-14 wide:pt-8 wide:pb-14">
+                <div className="flex min-w-0 flex-col gap-4 wide:gap-8">
+                    <div className="flex flex-col gap-4">
+                        <div>
+                            <h1 className="text-[27px] leading-tight font-extrabold tracking-tight wide:text-4xl">
+                                Ranking da cota parlamentar
+                            </h1>
+                            <p className="mt-2 text-tx2">
+                                Compara quanto cada deputado usou. Não avalia a qualidade do mandato.
+                            </p>
+                            <p className="mt-3.5 rounded-md bg-soft px-3.5 py-3 text-[15px]">
+                                Passar de 100% não indica irregularidade. Alguns cargos dão direito a um valor
+                                adicional, que não está nesta conta.
+                            </p>
+                        </div>
+                        <PeriodPicker period={period} />
+                        <nav aria-label="Ordem" className="grid grid-cols-2 gap-2.5">
+                            {directions.map((choice) => (
+                                <Link
+                                    key={choice.url}
+                                    href={choice.url}
+                                    preserveScroll
+                                    preserveState
+                                    aria-current={choice.selected ? 'true' : undefined}
+                                    className="button-link aria-[current]:bg-seg aria-[current]:text-onseg"
+                                >
+                                    {choice.label}
+                                </Link>
+                            ))}
+                        </nav>
+                    </div>
+                    <RankingFilters filters={props} />
+                </div>
+                <div className="flex min-w-0 flex-col gap-8">
+                    <section>
+                        <div aria-live="polite">
+                            <h2
+                                id="resultado"
+                                tabIndex={-1}
+                                className="text-[22px] leading-tight font-extrabold tracking-tight"
+                            >
+                                {direction}
+                                {kind && ` com ${kind}`}
+                                {period.isYear ? ` em ${period.label}` : `, ${period.label}`}
+                            </h2>
+                            <p className="mt-1.5 text-sm text-tx2">
+                                {summary} {settledText(period)}
+                            </p>
+                            {kind && (
+                                <p className="mt-1.5 text-sm text-tx2">
+                                    Os valores são só os desse tipo de despesa. O percentual é esse valor dividido pela
+                                    cota-base inteira.
+                                </p>
+                            )}
+                        </div>
+                        {props.deputies.length > 0 ? (
+                            <RankingList deputies={props.deputies} measure={props.measure} expense={expense} />
+                        ) : (
+                            compared > 0 && (
+                                <p className="mt-5 rounded-md bg-soft p-5">
+                                    Nenhum deputado combina com esses filtros.
+                                </p>
+                            )
+                        )}
+                        <Pagination {...props} headingId="resultado" />
+                    </section>
+                    <section className="section-line">
+                        <h2 className="mb-2 text-[22px] leading-tight font-extrabold tracking-tight">
+                            Como ler o ranking
+                        </h2>
+                        <Explanation title="Por que usar o percentual?">
+                            A cota é maior em estados mais distantes de Brasília, por causa das passagens. O percentual
+                            compara cada deputado com o valor do próprio estado.
+                        </Explanation>
+                        <Explanation title="Como alguém passa de 100%?" id="acima-de-100">
+                            Alguns cargos dão direito a um adicional, que não entra na cota-base. O gasto também pode
+                            passar do teto, e o excedente é descontado da remuneração.
+                        </Explanation>
+                        <Explanation title="Quem fica fora?">
+                            Quem ficou menos de 90 dias no cargo no período, contando só meses consolidados. Essas
+                            pessoas têm perfil próprio, sem posição.
+                        </Explanation>
+                        <p className="mt-4 text-sm text-tx2">
+                            Usar menos não significa trabalhar melhor. Usar mais não indica irregularidade.
+                        </p>
+                    </section>
+                </div>
+            </div>
+        </Layout>
     );
 }

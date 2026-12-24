@@ -47,7 +47,7 @@ async fn the_second_visit_is_served_from_the_cache() {
         .assert_header("Cache-Control", "private, no-cache")
         .assert_header("Vary", "X-Inertia")
         .assert_header_missing("Set-Cookie")
-        .assert_see("Exemplo Alfa");
+        .assert_see("compared");
 
     let second = app.get(RANKING).await;
     second
@@ -100,10 +100,28 @@ async fn equivalent_urls_share_one_entry() {
         "/ranking?sentido=maior&periodo=2025",
         "/ranking?utm_source=x",
         "/ranking?periodo=1999",
+        "/ranking?pagina=1",
     ] {
         app.get(path).await.assert_header("X-Page-Cache", "HIT");
     }
     assert_eq!(ssr.renders(), 1);
+}
+
+#[tokio::test]
+async fn addresses_the_page_corrects_are_not_stored() {
+    let ssr = FakeSsr::start().await;
+    let app = published(&ssr).await;
+
+    for path in ["/ranking?partido=ZZZ", "/ranking?pagina=9"] {
+        for _ in 0..2 {
+            app.get(path)
+                .await
+                .assert_ok()
+                .assert_header("X-Page-Cache", "MISS")
+                .assert_dont_see("ZZZ");
+        }
+    }
+    assert_eq!(ssr.renders(), 4);
 }
 
 #[tokio::test]
@@ -141,7 +159,7 @@ async fn simultaneous_visits_generate_the_page_once() {
     let (first, second, third) = tokio::join!(app.get(RANKING), app.get(RANKING), app.get(RANKING));
 
     for response in [&first, &second, &third] {
-        response.assert_ok().assert_see("Exemplo Alfa");
+        response.assert_ok().assert_see("compared");
     }
     assert_eq!(ssr.renders(), 1);
 }
@@ -152,7 +170,7 @@ async fn a_slow_lock_bypasses_the_cache() {
     let app = published(&ssr).await;
     let build = app.resolve::<Build>().await;
     let version = app.scope(async || version::current().await).await.unwrap().unwrap();
-    let name = format!("lock:{}", cache_key(&build, &version, RANKING));
+    let name = format!("lock:{}", cache_key(&build, &version, "/ranking"));
     let acquired = app
         .scope(async || cache::lock(&name, 1.minute())?.acquire().await)
         .await;
@@ -162,7 +180,7 @@ async fn a_slow_lock_bypasses_the_cache() {
         .await
         .assert_ok()
         .assert_header("X-Page-Cache", "BYPASS")
-        .assert_see("Exemplo Alfa");
+        .assert_see("compared");
 }
 
 #[tokio::test]
@@ -179,7 +197,7 @@ async fn a_failing_cache_still_serves_the_page() {
         .await
         .assert_ok()
         .assert_header("X-Page-Cache", "BYPASS")
-        .assert_see("Exemplo Alfa");
+        .assert_see("compared");
 }
 
 #[tokio::test]

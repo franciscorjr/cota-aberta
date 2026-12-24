@@ -251,7 +251,7 @@ Use deputados inventados.
 - [x] URL normalizada, valor inválido e página além da última.
 - [x] Filtro de estado ou partido mantém a posição; o de despesa muda.
 - [x] Partido de quem trocou e de quem saiu antes do fim.
-- [ ] Percentual exibido de 100,0% não mostra o aviso; 100,1% mostra.
+- [x] Percentual exibido de 100,0% não mostra o aviso; 100,1% mostra.
 - [ ] Todos os casos especiais do perfil.
 - [ ] 301 para o nome certo e 404 para quem não tem mandato, sem guardar no cache.
 - [ ] Total da página de despesas igual ao do perfil.
