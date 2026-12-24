@@ -21,6 +21,9 @@ updates:
           cargo:
               patterns:
                   - '*'
+              update-types:
+                  - minor
+                  - patch
 
     - package-ecosystem: npm
       directory: /
@@ -32,3 +35,14 @@ updates:
           npm:
               patterns:
                   - '*'
+              update-types:
+                  - minor
+                  - patch
+      ignore:
+          - dependency-name: typescript
+            update-types:
+                - version-update:semver-major
+          # Brings a minimatch with known vulnerabilities...
+          - dependency-name: nodemon
+            versions:
+                - 3.1.14

@@ -438,7 +438,7 @@ Regras:
 ### Vulnerabilidades conhecidas
 
 - `cargo audit` e `npm audit` rodam em um job próprio, a cada push e toda segunda-feira. Qualquer vulnerabilidade conhecida faz o job falhar.
-- O Dependabot propõe, uma vez por semana, atualizações das actions, do Cargo e do npm. Versões novas esperam 5 dias. As correções de segurança não esperam, mas só chegam se estiverem ativadas nas configurações do repositório.
+- O Dependabot propõe, uma vez por semana, atualizações das actions, do Cargo e do npm. No Cargo e no npm, as menores e de correção vêm juntas, e cada versão principal vem em um pull request próprio. A versão principal do TypeScript e o `nodemon` 3.1.14, que tem vulnerabilidades conhecidas, são ignorados por enquanto. Versões novas esperam 5 dias. As correções de segurança não esperam, mas só chegam se estiverem ativadas nas configurações do repositório.
 
 ## 12. Infraestrutura
 
