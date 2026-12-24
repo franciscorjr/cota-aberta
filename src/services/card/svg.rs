@@ -312,7 +312,7 @@ fn wrap(text: &str, length: usize) -> Vec<String> {
 }
 
 /// Makes a text safe inside the SVG, which can't have control characters at all.
-fn escape(text: &str) -> String {
+pub fn escape(text: &str) -> String {
     text.chars()
         .filter(|letter| !letter.is_control())
         .fold(String::with_capacity(text.len()), |mut escaped, letter| {
