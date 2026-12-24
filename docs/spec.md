@@ -454,6 +454,7 @@ Regras:
 
 - Recursos do `Cargo.toml`: `database-postgres`, `redis` e `sqs`.
 - Build: `npm ci`, `npm run build:ssr`, `cargo build --release`.
+- O CI e a produção devem usar a mesma versão principal do Node, hoje a 26. Quando a do Laravel Cloud mudar, mude `ci.yml`, `audit.yml` e o `@types/node` junto.
 - Deploy: `cota-aberta migrate --force`.
 - SSR e agendador ativados na aplicação.
 - Limite de gasto definido no painel antes do primeiro deploy.
