@@ -410,6 +410,21 @@ O botão fica em todas as páginas e a escolha vai para o `localStorage`. Na pri
 - O responsável e o e-mail de contato vêm de `SITE_OWNER` e `CONTACT_EMAIL`, que podem ficar vazios até o lançamento.
 - Segredos ficam nas variáveis do Laravel Cloud, nunca no Git.
 
+### Cabeçalhos das páginas
+
+Toda página HTML, inclusive a de erro e a que vem do cache, leva:
+
+- `Content-Security-Policy`, com `default-src`, `script-src`, `style-src`, `connect-src` e `form-action` só do próprio site; `object-src`, `base-uri` e `frame-ancestors` em `'none'`; e `img-src` com o próprio site, `data:` e só a pasta das fotos da Câmara.
+- `Permissions-Policy` sem câmera, microfone e localização. O menu de envio (`web-share`) continua permitido.
+- `Cross-Origin-Opener-Policy: same-origin` e `X-Frame-Options: DENY`.
+
+Regras:
+
+- O único script embutido é o que escolhe o tema antes de a página aparecer. Ele é liberado pelo hash, e não por nonce, porque o HTML fica em cache e o nonce seria o mesmo para todos. Se o script mudar, um teste falha e mostra o hash novo. `script-src` nunca recebe `'unsafe-inline'`.
+- A única exceção é `style-src-attr 'unsafe-inline'`, porque a largura e a altura das barras dos gráficos vêm no atributo `style`. Ela não libera a tag `<style>`: o estilo da barra de carregamento do Inertia fica em `app.css`.
+- Em desenvolvimento, com o servidor do Vite ligado, a `Content-Security-Policy` não é enviada, porque o Vite embute scripts e estilos que mudam sempre. Os outros cabeçalhos continuam.
+- `/up`, que só a hospedagem consulta, é respondida pelo framework antes desses cabeçalhos. Ela não tem dados nem script.
+
 ## 12. Infraestrutura
 
 | Recurso | Agora | No lançamento |

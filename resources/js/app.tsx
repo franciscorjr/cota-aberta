@@ -4,7 +4,8 @@ import { createInertiaApp, router } from '@inertiajs/react';
 void createInertiaApp({
     serverHead: true,
     progress: {
-        color: 'var(--ac)',
+        // The style is in app.css, because the site doesn't allow inline ones.
+        includeCSS: false,
     },
 });
 

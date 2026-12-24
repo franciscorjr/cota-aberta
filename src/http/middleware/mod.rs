@@ -1,5 +1,7 @@
 mod cache_pages;
 mod handle_inertia_requests;
+mod page_headers;
 
 pub use cache_pages::{CANONICAL_URL, cache_key, page_cache};
 pub use handle_inertia_requests::HandleInertiaRequests;
+pub use page_headers::{CONTENT_SECURITY_POLICY, secure_pages, with_page_limits};

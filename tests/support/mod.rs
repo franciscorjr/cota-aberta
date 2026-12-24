@@ -1,11 +1,12 @@
 #![allow(dead_code)]
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use laravel::Application;
 use laravel::axum::routing::post;
 use laravel::axum::{self, Json, Router};
 use laravel::foundation::ApplicationBuilder;
@@ -34,6 +35,27 @@ pub async fn publish_empty() {
         .unwrap();
 }
 
+/// An application whose pages are the ones of production, even while a developer runs Vite.
+pub fn without_vite_server() -> Application {
+    let base_path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("without-vite-server");
+    copy_view(&base_path);
+
+    app::testing::configure()
+        .with_env("APP_BASE_PATH", base_path.to_string_lossy())
+        .with_env("APP_DEBUG", "false")
+        .create()
+}
+
+fn copy_view(base_path: &Path) {
+    fs::create_dir_all(base_path.join("public")).unwrap();
+    fs::create_dir_all(base_path.join("resources/views")).unwrap();
+    fs::write(
+        base_path.join("resources/views/app.html"),
+        include_str!("../../resources/views/app.html"),
+    )
+    .unwrap();
+}
+
 /// Stands in for the Inertia SSR server, on its own port and application directory.
 pub struct FakeSsr {
     pub base_path: PathBuf,
@@ -60,13 +82,7 @@ impl FakeSsr {
 
         let base_path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("ssr-{port}"));
         let _ = fs::remove_dir_all(&base_path);
-        fs::create_dir_all(base_path.join("public")).unwrap();
-        fs::create_dir_all(base_path.join("resources/views")).unwrap();
-        fs::copy(
-            concat!(env!("CARGO_MANIFEST_DIR"), "/resources/views/app.html"),
-            base_path.join("resources/views/app.html"),
-        )
-        .unwrap();
+        copy_view(&base_path);
         fs::write(base_path.join("public/hot"), format!("http://127.0.0.1:{port}")).unwrap();
 
         Self { base_path, renders }
