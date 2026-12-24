@@ -68,7 +68,7 @@ async fn an_accepted_variation_never_covers_another_file(app: Application) -> la
     let run = import(&app, &rows(2023, 40), "--accept-variation=2023 --reason=checked").await?;
 
     assert_eq!(run.status.as_str(), "rejected");
-    assert!(run.reason.unwrap().contains("the rows fell from 100 to 40"));
+    assert!(run.reason.unwrap().contains("type 3 fell from 100 to 40 rows"));
 
     Ok(())
 }
@@ -127,7 +127,7 @@ async fn the_status_shows_the_version_and_the_last_run(app: Application) -> lara
         .assert_output_contains("published at 2023-06-01")
         .assert_output_contains("10050.00")
         .assert_output_contains("(rejected)")
-        .assert_output_contains("Reason: 2023: the file was rejected: the rows fell from 100 to 50");
+        .assert_output_contains("Reason: 2023: the file was rejected: type 3 fell from 100 to 50 rows");
     let published: i64 = db::query!("SELECT count(*) FROM snapshots")
         .select_one_as()
         .await?

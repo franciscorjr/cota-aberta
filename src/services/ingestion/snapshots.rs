@@ -7,7 +7,7 @@ use laravel::time::civil;
 
 use super::importer::{LOCK_TIMEOUT, partition_name};
 use super::runs::{self, Alert, Run, RunStatus};
-use super::validation::Totals;
+use super::validation::{Content, Totals};
 use crate::services::calculation::{self, BaseQuotas};
 use crate::services::registry::content::civil_date;
 use crate::services::registry::parts::FIRST_LEGISLATURE;
@@ -98,6 +98,26 @@ pub async fn current_totals(year: i32) -> laravel::Result<Option<Totals>> {
     )
     .select_one_as()
     .await
+}
+
+/// What the current version has of a year, if it has that year.
+pub async fn current_content(year: i32) -> laravel::Result<Option<Content>> {
+    let Some(totals) = current_totals(year).await? else {
+        return Ok(None);
+    };
+    let types: Vec<(i32, i64)> = db::query!(
+        "SELECT category_code, count(*) FROM expenses
+         WHERE import_id = (SELECT import_id FROM snapshot_imports
+                            WHERE year = {year} AND snapshot_id = (SELECT snapshot_id FROM current_snapshot))
+         GROUP BY category_code"
+    )
+    .select_as()
+    .await?;
+
+    Ok(Some(Content {
+        totals,
+        types: types.into_iter().collect(),
+    }))
 }
 
 /// Whether a version may go without this year: only in January, and never if it was already

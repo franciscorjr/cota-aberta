@@ -261,6 +261,87 @@ async fn an_accepted_variation_never_skips_the_other_rules(app: Application) -> 
     Ok(())
 }
 
+/// Rows of a year of each of these expense types.
+fn typed(year: &str, counts: &[(&str, usize)]) -> Vec<Row> {
+    counts
+        .iter()
+        .flat_map(|(code, count)| vec![row(&[("numAno", year), ("numSubCota", code)]); *count])
+        .collect()
+}
+
+#[laravel::test]
+async fn an_expense_type_never_disappears_unnoticed(app: Application) -> laravel::Result<()> {
+    at(&app, "2025-06-01T09:00:00Z");
+    let _disk = storage::fake("local")?;
+    // The other types are so many that the year as a whole hardly changes...
+    let before = [("3", 2_000), ("998", 100), ("996", 10), ("9", 99), ("8", 9)];
+    let others = [2023, 2024].map(|year| (year, rows(year, 3)));
+    let ingest_2025 = async |counts: &[(&str, usize)], accepted| {
+        let rows = typed("2025", counts);
+        let mut files: Vec<_> = others.iter().map(|(year, rows)| (*year, rows.as_slice())).collect();
+        files.push((2025, &rows));
+
+        ingest_accepting(&files, accepted).await
+    };
+    assert_eq!(ingest_2025(&before, None).await.status, RunStatus::Published);
+
+    for (after, reason) in [
+        (
+            vec![("3", 2_030), ("998", 79), ("996", 10), ("9", 99), ("8", 9)],
+            "type 998 fell from 100 to 79 rows",
+        ),
+        (
+            vec![("3", 2_100), ("998", 100), ("9", 99), ("8", 9)],
+            "type 996 fell from 10 to 0 rows",
+        ),
+        (
+            vec![("3", 2_200), ("9", 99)],
+            "type 996 fell from 10 to 0 rows, type 998 fell from 100 to 0 rows",
+        ),
+    ] {
+        let run = ingest_2025(&after, None).await;
+
+        assert_eq!(run.status, RunStatus::Rejected);
+        assert_eq!(run.reason, Some(format!("2025: the file was rejected: {reason}")));
+        assert_eq!(on_air().await[2], (2025, 2_218));
+    }
+    app.assert_database_has("imports", json!({ "rejected_rule": "type_drop" }))
+        .await;
+
+    // The last rejected file may be accepted after somebody checked it, and no other one.
+    let accepted = pipeline::accept_variation(2025, "checked".into()).await?;
+    let run = ingest_2025(&[("3", 2_201), ("9", 99)], Some(accepted)).await;
+    assert_eq!(run.status, RunStatus::Rejected);
+    let accepted = pipeline::accept_variation(2025, "checked".into()).await?;
+    let run = ingest_2025(&[("3", 2_201), ("9", 99)], Some(accepted)).await;
+    assert_eq!(run.status, RunStatus::Published);
+    assert_eq!(run.accepted_reason.as_deref(), Some("checked"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn small_changes_in_the_expense_types_are_published(app: Application) -> laravel::Result<()> {
+    at(&app, "2023-06-01T09:00:00Z");
+    let _disk = storage::fake("local")?;
+    ingest(&[(2023, &typed("2023", &[("3", 2_000), ("998", 100), ("9", 99), ("8", 9)]))]).await;
+
+    let run = ingest(&[(2023, &typed("2023", &[("3", 2_100), ("998", 80), ("9", 1)]))]).await;
+
+    assert_eq!(run.status, RunStatus::Published, "{:?}", run.reason);
+    assert_eq!(
+        run.alerts,
+        [Alert::MissingType {
+            year: 2023,
+            code: 8,
+            rows: 9
+        }]
+    );
+    assert_eq!(run.alerts[0].to_string(), "2023: type 8 fell from 9 to 0 rows");
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn an_unknown_category_is_published_with_an_alert(app: Application) -> laravel::Result<()> {
     at(&app, "2023-06-01T09:00:00Z");

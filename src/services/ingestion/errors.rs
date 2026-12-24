@@ -74,12 +74,13 @@ pub enum Rule {
     Empty,
     RowDrop,
     TotalChange,
+    TypeDrop,
 }
 
 impl Rule {
     /// Whether a person may accept the file after checking it.
     pub fn is_variation(self) -> bool {
-        matches!(self, Self::RowDrop | Self::TotalChange)
+        matches!(self, Self::RowDrop | Self::TotalChange | Self::TypeDrop)
     }
 }
 

@@ -81,6 +81,12 @@ pub enum Alert {
         year: i32,
         codes: Vec<i32>,
     },
+    /// An expense type with so few rows that it may be gone by itself.
+    MissingType {
+        year: i32,
+        code: i32,
+        rows: i64,
+    },
     MissingFile {
         year: i32,
     },
@@ -127,6 +133,9 @@ impl fmt::Display for Alert {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnknownCategories { year, codes } => write!(formatter, "{year}: unknown categories {codes:?}"),
+            Self::MissingType { year, code, rows } => {
+                write!(formatter, "{year}: type {code} fell from {rows} to 0 rows")
+            }
             Self::MissingFile { year } => write!(formatter, "{year}: the file doesn't exist yet"),
             Self::EmptyFile { year } => write!(formatter, "{year}: the file has no rows yet"),
             Self::CleanupFailed { import_id } => {

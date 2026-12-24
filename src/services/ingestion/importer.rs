@@ -9,7 +9,7 @@ use tokio::sync::mpsc;
 use super::errors::{ImportError, Rejection};
 use super::reader::{self, Expense, FileDigest, MAX_CSV_BYTES};
 use super::runs::{self, Alert, Run, RunNotActive, RunStatus};
-use super::validation::{self, Totals};
+use super::validation::{self, Content, Totals, TypeRows};
 use super::{chamber, errors, snapshots};
 use crate::support::{hex, peak_memory};
 
@@ -190,14 +190,13 @@ async fn load(run: &Run, file: &SourceFile) -> laravel::Result<Totals> {
         }
 
         let totals = stored_totals(tx, &table).await.map_err(failed("adding up the rows"))?;
-        let current = snapshots::current_totals(year)
+        let types = type_rows(tx, &table).await.map_err(failed("counting the types"))?;
+        let content = Content { totals, types };
+        let current = snapshots::current_content(year)
             .await
             .map_err(failed("reading the current version"))?;
-        validation::check(run, year, &file.csv.sha256, read_rows, &totals, current.as_ref())
+        validation::check(run, year, &file.csv.sha256, read_rows, &content, current.as_ref())
             .map_err(|rejection| ImportError::Rejected { year, rejection })?;
-        let codes = category_codes(tx, &table)
-            .await
-            .map_err(failed("reading the categories"))?;
 
         runs::lock_active(run_id).await?;
         record_ready(import_id, file, &totals)
@@ -206,7 +205,7 @@ async fn load(run: &Run, file: &SourceFile) -> laravel::Result<Totals> {
         assign(run_id, year, import_id)
             .await
             .map_err(failed("recording the import"))?;
-        for alert in validation::alerts(year, &totals, codes) {
+        for alert in validation::alerts(year, &content, current.as_ref()) {
             tracing::warn!(run_id, year, ?alert, "The expense file needs attention");
             runs::alert(run_id, &alert).await?;
         }
@@ -304,12 +303,15 @@ async fn stored_totals(tx: &mut Transaction<'_>, table: &str) -> laravel::Result
     })
 }
 
-async fn category_codes(tx: &mut Transaction<'_>, table: &str) -> laravel::Result<Vec<i32>> {
-    tx.query(AssertSqlSafe(format!(
-        "SELECT DISTINCT category_code FROM {table} ORDER BY category_code"
-    )))
-    .select_as()
-    .await
+async fn type_rows(tx: &mut Transaction<'_>, table: &str) -> laravel::Result<TypeRows> {
+    let rows: Vec<(i32, i64)> = tx
+        .query(AssertSqlSafe(format!(
+            "SELECT category_code, count(*) FROM {table} GROUP BY category_code"
+        )))
+        .select_as()
+        .await?;
+
+    Ok(rows.into_iter().collect())
 }
 
 async fn record_ready(import_id: i64, file: &SourceFile, totals: &Totals) -> laravel::Result<()> {

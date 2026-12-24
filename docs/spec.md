@@ -299,6 +299,8 @@ Os limites percentuais são iniciais e devem ser ajustados com a experiência.
 | Colunas esperadas, na ordem esperada | Rejeita |
 | Todo valor numérico e todo mês válidos | Rejeita |
 | Linhas do ano não caíram mais de 2% | Rejeita |
+| Tipo de despesa com 10 linhas ou mais não sumiu, e com 100 ou mais não perdeu mais de 20%, sobre o mesmo ano no ar | Rejeita |
+| Tipo de despesa com menos de 10 linhas não sumiu | Publica com alerta |
 | Total de um ano encerrado não mudou mais de 1% | Rejeita |
 | Pessoa com despesa e sem exercício na legislatura | Publica com alerta, fora do ranking e da contagem |
 | Situação desconhecida, ou deputado sem nome (o da lista só vale para quem não tem evento), sem estado ou com dois estados na legislatura | Rejeita |
