@@ -43,7 +43,7 @@ export default function Ranking(props: Props) {
 
     return (
         <Layout>
-            <div className="wrap grid gap-6 py-6 wide:grid-cols-[320px_minmax(0,1fr)] wide:items-start wide:gap-14 wide:pt-8 wide:pb-14">
+            <div className="wrap grid gap-6 py-6 wide:grid-cols-[320px_minmax(0,1fr)] wide:items-start wide:gap-9 min-[1000px]:gap-14 wide:pt-8 wide:pb-14">
                 <div className="flex min-w-0 flex-col gap-4 wide:gap-8">
                     <div className="flex flex-col gap-4">
                         <div>
