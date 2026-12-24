@@ -42,7 +42,9 @@ pub async fn calculate(
     today: Date,
 ) -> laravel::Result<()> {
     let expenses = expenses_sql(snapshot_id, registry_import_id, today);
+    analyze("deputy_terms").await?;
     store_suppliers(snapshot_id, &expenses).await?;
+    analyze("suppliers").await?;
     let Some(last) = settled_until else {
         return Ok(());
     };
@@ -64,6 +66,17 @@ pub async fn calculate(
             last_month = last.month,
         )))
         .insert()
+        .await?;
+
+    Ok(())
+}
+
+/// Tells the database about the rows that were just inserted. Without it, it expects none of them, and
+/// the joins of a version with a new registry take almost an hour instead of a second.
+async fn analyze(table: &'static str) -> laravel::Result<()> {
+    db::default_connection()?
+        .query(AssertSqlSafe(format!("ANALYZE {table}")))
+        .statement()
         .await?;
 
     Ok(())

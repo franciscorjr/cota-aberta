@@ -420,6 +420,16 @@ async fn suppliers_are_the_companies_that_deputies_paid(app: Application) -> lar
         ]
     );
 
+    // The calculation only is fast when the database knows how many rows were just inserted.
+    assert_eq!(
+        texts(
+            "SELECT relname || ' ' || (reltuples > 0) FROM pg_class
+             WHERE oid IN ('suppliers'::regclass, 'deputy_terms'::regclass) ORDER BY 1"
+        )
+        .await,
+        ["deputy_terms true", "suppliers true"]
+    );
+
     let version = snapshots::current().await?.unwrap();
     let received = async |month| suppliers::received(&version, (2023, 2023), (2023, month)).await;
     let until = |used_cents, deputy_count, entry_count| {

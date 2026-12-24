@@ -137,7 +137,7 @@ pub async fn calculate(
 async fn store_category_months(snapshot_id: i64) -> laravel::Result<()> {
     let first = legislature_days(FIRST_LEGISLATURE).0;
 
-    // Built only from numbers and constants...
+    // Built only from numbers and constants. Inserting in the order of the key keeps its index small...
     db::default_connection()?
         .query(AssertSqlSafe(format!(
             "INSERT INTO category_months (snapshot_id, deputy_id, year, month, category, used_cents)
@@ -147,7 +147,8 @@ async fn store_category_months(snapshot_id: i64) -> laravel::Result<()> {
              WHERE import_id IN (SELECT import_id FROM snapshot_imports WHERE snapshot_id = {snapshot_id})
                AND deputy_id IS NOT NULL
                AND (year, month) >= ({first_year}, {first_month})
-             GROUP BY deputy_id, year, month, 5",
+             GROUP BY deputy_id, year, month, 5
+             ORDER BY deputy_id, year, month, 5",
             category = category_sql(),
             first_year = first.year,
             first_month = first.month,
