@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 use tokio::sync::mpsc;
 
 use super::errors::{ImportError, Rejection};
+use super::limits::limit_statements;
 use super::reader::{self, Expense, FileDigest, MAX_CSV_BYTES};
 use super::runs::{self, Alert, Run, RunNotActive, RunStatus};
 use super::validation::{self, Content, Totals, TypeRows};
@@ -119,6 +120,7 @@ async fn reuse(run_id: i64, file: &SourceFile) -> laravel::Result<bool> {
     let (year, csv_sha256) = (file.year, &file.csv.sha256);
 
     db::transaction(async |_| {
+        limit_statements().await?;
         runs::lock_active(run_id).await?;
         let import_id: Option<i64> = db::query!(
             "SELECT id FROM imports WHERE year = {year} AND csv_sha256 = {csv_sha256} AND status = 'ready' FOR SHARE"
@@ -161,6 +163,7 @@ async fn load(run: &Run, file: &SourceFile) -> laravel::Result<Totals> {
             move |error: laravel::Error| ImportError::database(year, action, &error)
         };
 
+        limit_statements().await?;
         let import_id: i64 = db::query!("SELECT nextval('imports_id_seq')")
             .select_one_as()
             .await

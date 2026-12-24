@@ -4,6 +4,8 @@ use laravel::db::{self, DatabaseError};
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use super::limits::CANCELLED;
+
 /// Why an import didn't finish. No message ever carries a value read from the file.
 #[derive(Debug, thiserror::Error)]
 pub enum ImportError {
@@ -47,7 +49,8 @@ impl ImportError {
         let code = database
             .and_then(DatabaseError::as_server_error)
             .and_then(|server| server.code.clone());
-        let timed_out = matches!(database, Some(DatabaseError::PoolTimedOut)) || code.as_deref() == Some(LOCK_TIMEOUT);
+        let timed_out = matches!(database, Some(DatabaseError::PoolTimedOut))
+            || matches!(code.as_deref(), Some(LOCK_TIMEOUT | CANCELLED));
 
         Self::Database {
             year,

@@ -3,6 +3,7 @@ use laravel::queue::{self, JobTimedOut, Queueable, callback};
 use laravel::{db, storage};
 
 use super::errors::{ImportError, Rule};
+use super::limits::is_cancelled;
 use super::runs::{self, AcceptedVariation, RunNotActive, RunStatus};
 use super::snapshots::{self, NothingToRebuild, RegistryNotImported, YearNotImported, expected_years};
 use crate::jobs::import_year::ImportYear;
@@ -107,6 +108,8 @@ pub fn reason(error: &laravel::Error) -> String {
         || error.is::<JobTimedOut>()
     {
         error.to_string()
+    } else if is_cancelled(error) {
+        "the database cancelled a statement that took too long".into()
     } else {
         "unexpected error".into()
     }

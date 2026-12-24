@@ -5,6 +5,7 @@ use sha2::{Digest, Sha256};
 use super::content::{Registry, civil_date};
 use super::errors::RegistryError;
 use super::{parts, validation};
+use crate::services::ingestion::limits::limit_statements;
 use crate::services::ingestion::runs::{self, RunNotActive, RunStatus};
 use crate::support::{gzip, hex};
 
@@ -39,6 +40,7 @@ pub async fn close(run_id: i64) -> laravel::Result<()> {
     }
 
     let reused = db::transaction(async |_| {
+        limit_statements().await?;
         runs::lock_active(run_id).await?;
         let ready: Option<i64> =
             db::query!("SELECT id FROM registry_imports WHERE sha256 = {sha256} AND status = 'ready' FOR SHARE")

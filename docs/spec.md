@@ -290,7 +290,7 @@ Roda às 09:00 UTC (5h em Manaus, 6h em Brasília).
 
 Se nada mudou, inclusive o último mês consolidado, nenhuma versão é criada, mas o site registra a data da verificação. Uma regra de cálculo nova conta como mudança.
 
-**Limite importante:** a fila Flex encerra jobs em 90 segundos. Defina o timeout do job explicitamente, pois o padrão é 60. Se um ano não couber, divida em blocos de linhas. Todos os jobs podem ser repetidos sem duplicar dados.
+**Limite importante:** a fila Flex encerra jobs em 90 segundos. Defina o timeout do job explicitamente, pois o padrão é 60. Se um ano não couber, divida em blocos de linhas. Todos os jobs podem ser repetidos sem duplicar dados. O worker só para de esperar o job: o comando em curso continua no PostgreSQL. Por isso, as transações de importação, cadastro e publicação usam `SET LOCAL statement_timeout` de 60 segundos, menor que os 85 do job.
 
 ### Validação
 

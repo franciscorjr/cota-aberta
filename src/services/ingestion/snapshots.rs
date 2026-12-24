@@ -6,6 +6,7 @@ use laravel::time::Timestamp;
 use laravel::time::civil;
 
 use super::importer::{LOCK_TIMEOUT, partition_name};
+use super::limits::limit_statements;
 use super::runs::{self, Alert, Run, RunStatus};
 use super::validation::{Content, Totals};
 use crate::services::calculation::{self, BaseQuotas};
@@ -172,6 +173,7 @@ pub async fn is_outdated() -> laravel::Result<bool> {
 /// so that no month settles without new files.
 pub async fn rebuild(run_id: i64) -> laravel::Result<()> {
     db::transaction(async |_| {
+        limit_statements().await?;
         runs::lock_active(run_id).await?;
         let current = lock_current().await?;
         let version = self::current().await?.ok_or(NothingToRebuild)?;
@@ -217,6 +219,7 @@ async fn update_cache(status: RunStatus) -> laravel::Result<()> {
 
 async fn switch_version(run_id: i64) -> laravel::Result<RunStatus> {
     db::transaction(async |_| {
+        limit_statements().await?;
         let run = runs::lock_active(run_id).await?;
         let current = lock_current().await?;
 
@@ -369,6 +372,7 @@ async fn prune(run_id: i64) -> laravel::Result<()> {
 
 async fn remove_old_registries() -> laravel::Result<()> {
     db::transaction(async |_| {
+        limit_statements().await?;
         db::query!(
             "DELETE FROM registry_parts WHERE run_id NOT IN (SELECT id FROM ingestion_runs WHERE status = 'running')"
         )
@@ -420,6 +424,7 @@ async fn remove_old_registries() -> laravel::Result<()> {
 
 async fn remove_rows(import_id: i64) -> laravel::Result<()> {
     db::transaction(async |tx| {
+        limit_statements().await?;
         tx.query(AssertSqlSafe(format!("SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")))
             .statement()
             .await?;
