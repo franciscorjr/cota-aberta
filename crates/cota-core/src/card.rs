@@ -11,6 +11,7 @@ pub const MORE_IS_NOT_WRONG: &str = "Usar mais não indica irregularidade.";
 pub const LESS_IS_NOT_BETTER: &str = "Usar menos não significa trabalhar melhor.";
 pub const SUBJECT: &str = "Uso da cota parlamentar";
 pub const SETTLED: &str = "Dados consolidados.";
+pub const ONLY_SETTLED: &str = "Só meses consolidados.";
 
 pub const MONTHS: [&str; 12] = [
     "janeiro",
@@ -136,11 +137,7 @@ impl Card {
 
     #[must_use]
     pub fn status(&self) -> String {
-        let status = if self.is_closed {
-            SETTLED
-        } else {
-            "Só meses consolidados."
-        };
+        let status = if self.is_closed { SETTLED } else { ONLY_SETTLED };
 
         join([Some(status.to_owned()), self.few_days()])
     }
