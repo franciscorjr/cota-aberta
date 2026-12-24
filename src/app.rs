@@ -5,7 +5,7 @@ use laravel::http::middleware::{HandleCors, PreventRequestForgery};
 use laravel::session::StartSession;
 use laravel::{Application, inertia};
 
-use crate::http::middleware::{HandleInertiaRequests, page_cache, secure_pages, with_page_limits};
+use crate::http::middleware::{HandleInertiaRequests, page_cache, plain_addresses, secure_pages, with_page_limits};
 use crate::routes;
 use crate::services::build::Build;
 
@@ -32,15 +32,19 @@ pub fn configure() -> ApplicationBuilder {
             );
         })
         .with_middleware(|middleware, _| {
-            middleware.remove::<HandleCors>().prepend(secure_pages).web(|web| {
-                // Every route is read-only. Restore CSRF protection together with the first form...
-                web.remove::<StartSession>()
-                    .remove::<EncryptCookies>()
-                    .remove::<PreventRequestForgery>()
-                    // The page cache must wrap Inertia, which renders after route middleware...
-                    .prepend(page_cache)
-                    .append(inertia::middleware(HandleInertiaRequests));
-            });
+            middleware
+                .remove::<HandleCors>()
+                .prepend(plain_addresses)
+                .prepend(secure_pages)
+                .web(|web| {
+                    // Every route is read-only. Restore CSRF protection together with the first form...
+                    web.remove::<StartSession>()
+                        .remove::<EncryptCookies>()
+                        .remove::<PreventRequestForgery>()
+                        // The page cache must wrap Inertia, which renders after route middleware...
+                        .prepend(page_cache)
+                        .append(inertia::middleware(HandleInertiaRequests));
+                });
         })
         .with_errors(|errors, _| {
             errors.respond(|response, _error, _request| with_page_limits(response));

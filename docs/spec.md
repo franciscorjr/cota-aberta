@@ -428,6 +428,13 @@ Regras:
 - Em desenvolvimento, com o servidor do Vite ligado, a `Content-Security-Policy` não é enviada, porque o Vite embute scripts e estilos que mudam sempre. Os outros cabeçalhos continuam.
 - `/up`, que só a hospedagem consulta, é respondida pelo framework antes desses cabeçalhos. Ela não tem dados nem script.
 
+### Entradas maliciosas
+
+- Parâmetro inválido é ignorado e a página usa o valor padrão. Rota inválida responde 404. Nenhum dos dois entra no cache.
+- Endereço que nenhuma página tem responde 400 antes de chegar às rotas: caminho com mais de 255 bytes, caminho começando com duas barras ou letra acentuada sem codificação. Sem isso, o primeiro e o último davam erro 500, e `//pasta` redirecionava para outro site.
+- `X-Forwarded-Host` falso nunca aparece na página, no redirecionamento nem no cache.
+- `tests/hostile_input.rs` envia injeção de SQL, HTML e scripts, `</script>`, byte nulo, textos de 6.000 caracteres, números enormes e negativos, `../` e `//` a todos os parâmetros e rotas. Nenhum caso pode dar erro 500, mostrar detalhe interno, sair do site ou entrar no cache. Parâmetro ou rota nova entra nas listas desse arquivo.
+
 ## 12. Infraestrutura
 
 | Recurso | Agora | No lançamento |

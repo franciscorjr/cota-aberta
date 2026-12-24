@@ -79,6 +79,9 @@ pub const DIRECTIONS: [(&str, &str, Direction); 2] = [
     ("menor", "Menor uso", Direction::LowestUse),
 ];
 
+/// More bytes than any party has. The party is part of the key of a cached page, which has a limit.
+const MAX_PARTY: usize = 30;
+
 /// Valid filters. Only the party and the page still depend on the data.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RankingFilters {
@@ -127,7 +130,7 @@ impl RankingFilters {
                 .iter()
                 .map(|(code, ..)| *code)
                 .find(|code| *code == state),
-            party: query.partido,
+            party: query.partido.filter(|party| party.len() <= MAX_PARTY),
             expense: EXPENSE_FILTERS.into_iter().find(|filter| filter.code == expense),
             name: query.nome.as_deref().and_then(read_name),
             page: read_page(query.pagina.as_deref()),
