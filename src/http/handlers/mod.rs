@@ -2,6 +2,7 @@ pub mod card_images;
 pub mod comparison;
 pub mod deputies;
 pub mod deputy_expenses;
+pub mod deputy_sharing;
 pub mod home;
 pub mod methodology;
 pub mod ranking;

@@ -6,6 +6,7 @@ use laravel::config::app::App;
 use laravel::head::{Head, ImageType, OgImage};
 use sha2::{Digest, Sha256};
 
+use super::people::plain;
 use super::version::{self, Version};
 use crate::services::build::Build;
 use crate::services::card::svg::{SITE_SIZE, site_alternative_text};
@@ -52,6 +53,11 @@ impl Site {
 
 pub fn card_path(mark: &str, deputy_id: i32, period: Period, format: Format) -> String {
     format!("/cartoes/{mark}/{deputy_id}/{period}/{}.png", format.code())
+}
+
+/// The name of a saved image, only with letters without accents, digits and hyphens.
+pub fn file_name(card: &Card) -> String {
+    format!("cota-aberta-{}-{}.png", plain(&card.name), card.period)
 }
 
 pub fn site_path(mark: &str) -> String {

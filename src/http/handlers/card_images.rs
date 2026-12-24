@@ -7,9 +7,8 @@ use crate::services::build::Build;
 use crate::services::card::image::{ImageError, Images, MAX_WAIT, text_width};
 use crate::services::card::svg;
 use crate::services::site::filters::read_period;
-use crate::services::site::people::plain;
 use crate::services::site::profile::Record;
-use crate::services::site::sharing::{Site, card_path, site_path};
+use crate::services::site::sharing::{Site, card_path, file_name, site_path};
 use crate::services::site::version;
 
 const FOREVER: &str = "public, max-age=31536000, immutable";
@@ -43,7 +42,7 @@ pub async fn show(
         return Ok(moved(&card_path(&current, id, period, format)));
     }
 
-    let name = format!("{}-{period}", plain(&card.name));
+    let name = file_name(&card);
     let png = images.png(move || svg::card(&card, format, &text_width)).await;
 
     image(png, &name)
@@ -68,7 +67,7 @@ pub async fn site(
         images
             .png(move || svg::site(&site.name, site.host(), &text_width))
             .await,
-        "site",
+        "cota-aberta-site.png",
     )
 }
 
@@ -78,10 +77,7 @@ fn image(png: laravel::Result<Vec<u8>>, name: &str) -> laravel::Result<Response>
             .into_response()
             .with_header("Content-Type", "image/png")
             .with_header("Cache-Control", FOREVER)
-            .with_header(
-                "Content-Disposition",
-                format!("inline; filename=\"cota-aberta-{name}.png\""),
-            )),
+            .with_header("Content-Disposition", format!("inline; filename=\"{name}\""))),
         Err(error) if matches!(error.downcast_ref(), Some(ImageError::Busy)) => Ok(unavailable()),
         Err(error) => Err(error),
     }

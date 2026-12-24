@@ -1,9 +1,15 @@
 import { useRef, useState } from 'react';
 
-function AddressField({ url, focus }: { url: string; focus?: (field: HTMLInputElement | null) => void }) {
+interface FieldProps {
+    label: string;
+    url: string;
+    focus?: (field: HTMLInputElement | null) => void;
+}
+
+function AddressField({ label, url, focus }: FieldProps) {
     return (
         <label className="flex flex-col gap-1.5 text-sm font-bold">
-            Endereço desta comparação
+            {label}
             <input
                 ref={focus}
                 type="text"
@@ -16,13 +22,13 @@ function AddressField({ url, focus }: { url: string; focus?: (field: HTMLInputEl
     );
 }
 
-/** Copies the address of the page. When the browser doesn't allow it, the address can be selected. */
-export default function CopyLink({ url }: { url: string }) {
+/** Copies an address. When the browser doesn't allow it, the address can be selected. */
+export default function CopyLink({ url, label, fieldLabel }: { url: string; label: string; fieldLabel: string }) {
     const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
     const wasFocused = useRef(false);
     const copy = async () => {
         try {
-            await navigator.clipboard.writeText(window.location.href);
+            await navigator.clipboard.writeText(url);
             setState('copied');
         } catch {
             wasFocused.current = false;
@@ -43,15 +49,15 @@ export default function CopyLink({ url }: { url: string }) {
                 onClick={copy}
                 className="min-h-12 rounded-md bg-btn px-4 font-bold text-onbtn noscript:hidden"
             >
-                Copiar link desta comparação
+                {label}
             </button>
             <p role="status" className="text-sm empty:hidden">
                 {state === 'copied' && 'Link copiado.'}
                 {state === 'failed' && 'O navegador não permitiu copiar. Copie o endereço abaixo.'}
             </p>
-            {state === 'failed' && <AddressField url={window.location.href} focus={focusOnce} />}
+            {state === 'failed' && <AddressField label={fieldLabel} url={url} focus={focusOnce} />}
             <noscript>
-                <AddressField url={url} />
+                <AddressField label={fieldLabel} url={url} />
             </noscript>
         </div>
     );

@@ -289,6 +289,104 @@ async fn whoever_waits_too_long_may_try_again(app: Application) -> laravel::Resu
     Ok(())
 }
 
+#[laravel::test(app = with_address)]
+async fn the_page_to_share_has_the_card_and_the_link_of_the_profile(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish(&app, &people(), &expenses()).await;
+    let mark = mark(&app).await;
+    let link = format!("https://cota.example{ANA_PAGE}?periodo=2023");
+    let message = card(ANA, "2023").await.unwrap().message();
+
+    let page = app.get(format!("{ANA_PAGE}/compartilhar")).await;
+    page.assert_ok()
+        .assert_header("X-Robots-Tag", "noindex")
+        .assert_header_missing("X-Page-Cache")
+        .assert_header_missing("Set-Cookie");
+    page.assert_inertia()
+        .component("Share")
+        .url(&format!("{ANA_PAGE}/compartilhar"))
+        .equals("name", "Ána d'Inventada")
+        .equals("profileUrl", ANA_PAGE)
+        .equals("link", &link)
+        .equals("reason", Value::Null)
+        .equals("card.imageUrl", format!("/cartoes/{mark}/{ANA}/2023/cartao.png"))
+        .equals("card.fileName", "cota-aberta-ana-dinventada-2023.png")
+        .equals("card.width", 1080)
+        .equals("card.height", 1350)
+        .equals("card.message", &message)
+        .equals("period.periods.0.url", format!("{ANA_PAGE}/compartilhar?periodo=57"))
+        .equals("period.periods.1.url", format!("{ANA_PAGE}/compartilhar"))
+        .satisfies("card.whatsappUrl", |address: String| {
+            let text = address.strip_prefix("https://wa.me/?text=").unwrap();
+
+            decode(text) == format!("{message}\n{link}")
+        });
+    app.get(format!("/cartoes/{mark}/{ANA}/2023/cartao.png"))
+        .await
+        .assert_ok()
+        .assert_header(
+            "Content-Disposition",
+            "inline; filename=\"cota-aberta-ana-dinventada-2023.png\"",
+        );
+
+    Ok(())
+}
+
+fn decode(text: &str) -> String {
+    let mut bytes = Vec::new();
+    let mut rest = text.as_bytes();
+    while let [first, end @ ..] = rest {
+        if *first == b'%' {
+            bytes.push(u8::from_str_radix(std::str::from_utf8(&end[..2]).unwrap(), 16).unwrap());
+            rest = &end[2..];
+        } else {
+            bytes.push(*first);
+            rest = end;
+        }
+    }
+
+    String::from_utf8(bytes).unwrap()
+}
+
+#[laravel::test(app = with_address)]
+async fn the_page_to_share_follows_the_rules_of_the_profile(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish(&app, &people(), &expenses()).await;
+
+    let response = app.get("/deputados/900001-outro/compartilhar?periodo=2024").await;
+    response.assert_status(301);
+    assert!(
+        response
+            .header("Location")
+            .unwrap()
+            .ends_with(&format!("{ANA_PAGE}/compartilhar?periodo=2024"))
+    );
+    app.get("/deputados/1-x/compartilhar").await.assert_not_found();
+    app.get(format!("{ANA_PAGE}/compartilhar?periodo=1999"))
+        .await
+        .assert_inertia()
+        .equals("period.label", "2023");
+
+    for (address, reason) in [
+        (
+            format!("{CARLA}-carla-inventada/compartilhar?periodo=2024"),
+            "unsettled",
+        ),
+        (format!("{CARLA}-carla-inventada/compartilhar?periodo=2023"), "absent"),
+        (format!("{DIOGO}-diogo-inventado/compartilhar?periodo=2024"), "credits"),
+    ] {
+        app.get(format!("/deputados/{address}"))
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("card", Value::Null)
+            .equals("reason", reason)
+            .satisfies("link", |link: String| link.contains("?periodo="));
+    }
+
+    Ok(())
+}
+
 const ANA_PAGE: &str = "/deputados/900001-ana-dinventada";
 
 /// The contents of the metadata with a name, only in the `<head>` that arrives with the page.

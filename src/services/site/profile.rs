@@ -276,6 +276,16 @@ impl Record {
         url_with(&self.path(), [("periodo", Some(period.to_string()))])
     }
 
+    /// The address of the page that shares a period.
+    pub fn sharing_url(&self, timeline: &Timeline, period: Period) -> String {
+        let is_default = period == self.default_period(timeline);
+
+        url_with(
+            &format!("{}/compartilhar", self.path()),
+            [("periodo", (!is_default).then(|| period.to_string()))],
+        )
+    }
+
     /// The periods to choose from: every one of a legislature the deputy was in, and the current.
     pub fn choices(&self, timeline: &Timeline, period: Period, url: impl Fn(Period) -> String) -> PeriodChoices {
         let mut legislatures: Vec<_> = self

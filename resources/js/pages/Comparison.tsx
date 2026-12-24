@@ -284,7 +284,12 @@ export default function Comparison(props: Props) {
                         )}
                         <div>
                             <p className="mb-4.5 text-sm text-tx2">{NOT_A_JUDGEMENT}</p>
-                            <CopyLink key={props.shareUrl} url={props.shareUrl} />
+                            <CopyLink
+                                key={props.shareUrl}
+                                url={props.shareUrl}
+                                label="Copiar link desta comparação"
+                                fieldLabel="Endereço desta comparação"
+                            />
                         </div>
                     </>
                 )}
