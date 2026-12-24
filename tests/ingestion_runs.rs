@@ -20,11 +20,11 @@ async fn only_one_run_is_active(_app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
-async fn a_run_expires_after_sixty_minutes(app: Application) -> laravel::Result<()> {
+async fn a_run_expires_after_ninety_minutes(app: Application) -> laravel::Result<()> {
     app.freeze_time();
     let expired = runs::start(None).await?.unwrap();
 
-    app.travel(60.minutes());
+    app.travel(90.minutes());
     assert_eq!(runs::start(None).await?, None);
 
     app.travel(1.minutes());
@@ -77,7 +77,7 @@ async fn a_locked_run_cannot_expire_before_its_transaction_ends() {
 
     app.scope(async || {
         let run = runs::start(None).await.unwrap().unwrap();
-        db::query!("UPDATE ingestion_runs SET started_at = started_at - interval '1 hour'")
+        db::query!("UPDATE ingestion_runs SET started_at = started_at - interval '90 minutes'")
             .update()
             .await
             .unwrap();

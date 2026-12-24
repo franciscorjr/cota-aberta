@@ -460,7 +460,7 @@ async fn a_run_that_expires_while_loading_stores_nothing() {
     app.scope(async || {
         let _disk = storage::fake("local").unwrap();
         let run_id = runs::start(None).await.unwrap().unwrap();
-        db::query!("UPDATE ingestion_runs SET started_at = started_at - interval '1 hour'")
+        db::query!("UPDATE ingestion_runs SET started_at = started_at - interval '90 minutes'")
             .update()
             .await
             .unwrap();

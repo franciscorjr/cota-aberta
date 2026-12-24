@@ -7,6 +7,7 @@ import PeriodPicker from '../components/PeriodPicker';
 import RankingFilters, { type Filters } from '../components/RankingFilters';
 import RankingList, { type Measure, type RankedDeputy } from '../components/RankingList';
 import { integer, settledText } from '../lib/format';
+import { OVER_QUOTA } from '../lib/texts';
 import type { Choice, PeriodChoices } from '../lib/types';
 
 interface Props extends Filters {
@@ -48,10 +49,7 @@ export default function Ranking(props: Props) {
                             <p className="mt-2 text-tx2">
                                 Compara quanto cada deputado usou. Não avalia a qualidade do mandato.
                             </p>
-                            <p className="mt-3.5 rounded-md bg-soft px-3.5 py-3 text-[15px]">
-                                Passar de 100% não indica irregularidade. Alguns cargos dão direito a um valor
-                                adicional, que não está nesta conta.
-                            </p>
+                            <p className="mt-3.5 rounded-md bg-soft px-3.5 py-3 text-[15px]">{OVER_QUOTA}</p>
                         </div>
                         <PeriodPicker period={period} />
                         <nav aria-label="Ordem" className="grid grid-cols-2 gap-2.5">

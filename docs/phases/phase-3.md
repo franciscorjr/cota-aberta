@@ -16,7 +16,7 @@ Atualize `docs/spec.md` no primeiro commit:
 
 1. **Acima de 100%:** o percentual real aparece sempre, sem corte e sem cor de alerta. A ordem segue o percentual, com a mesma regra para todos.
 2. **Cargos:** aparecem só no perfil, com nome e datas. Saem do ranking e do cartão, porque alcançariam cerca de dois terços dos deputados.
-3. **Texto fixo no topo do ranking:** "Passar de 100% não indica irregularidade. Alguns cargos dão direito a um valor adicional, que não está nesta conta."
+3. **Texto fixo no topo do ranking:** "Passar de 100% não indica irregularidade. Alguns cargos dão direito a um valor adicional, que não está nesta conta. O gasto também pode passar do limite, e o excedente é descontado da remuneração do deputado."
 4. **Rota nova:** `/deputados/{id}-{nome}/despesas`.
 5. **Filtro por tipo de despesa:** seis opções no ranking. "Passagens aéreas" soma as de missão oficial, usadas por muito poucos deputados. O perfil continua separando as duas.
 6. **Fornecedor sem CNPJ e com CPF mascarado:** somados por documento e nome, como descrito na tarefa 3.7.
@@ -183,7 +183,7 @@ Filtro sem resultado mostra "Nenhum deputado combina com esses filtros."
 1. Foto, nome, partido e estado, e períodos no cargo.
 2. Períodos. Todos os da legislatura em que houve exercício.
 3. Percentual em destaque, barra, "Usou X de uma cota-base de Y" e a situação dos dados.
-4. "Entenda este número", com a explicação da cota.
+4. "Entenda este número", com a explicação da cota. Com percentual exibido acima de 100,0%, traz também o texto fixo do topo do ranking.
 5. **Cargos**, se houver no período: "Cargos que podem aumentar a cota", com nome e datas. Ficam à vista os cinco mais recentes, e os outros em "Ver todos os cargos". Texto: "O percentual não inclui esse adicional. Os dados públicos não mostram quem o recebeu em todos os casos."
 6. Total, média por mês no cargo e posição: "214º de 528, do maior para o menor uso", com link para o ranking.
 7. Gráfico mês a mês ou, na legislatura, ano a ano. Mês parcial tem barra tracejada; mês negativo desce abaixo da linha; mês sem exercício é identificado. Na legislatura, um ano com meses parciais tem a barra dividida: parte cheia e parte tracejada. Os mesmos valores ficam em uma tabela, dentro de "Ver os valores".
@@ -306,4 +306,4 @@ Tempos medidos no próprio Mac, com o HTML gerado no servidor.
 ## Pendências
 
 - **Cargos antes de março de 2026.** O Ato da Mesa 246, de 2/3/2026, mudou parte da lista, e o texto anterior não foi encontrado. O perfil diz que o cargo "pode" aumentar a cota. Confirmar antes do lançamento.
-- **Limite de 60 minutos.** Com o job de cargos, são 13 jobs hoje, ou 49 minutos e 50 segundos no pior caso. Cabem 15. Em 2027, seriam 16 se o cadastro passar de 900 deputados. Rever antes de fev/2027.
+- **Limite de 90 minutos.** Uma execução é considerada parada depois de 90 minutos, e não mais 60. São 13 jobs hoje, ou 49 minutos e 50 segundos no pior caso. Em 2027, com 5 anos e até 1.050 deputados, são 16 jobs, ou 61 minutos e 20 segundos. Cabem 23. Rever se a cadeia passar de 20.

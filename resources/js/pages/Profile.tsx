@@ -9,6 +9,7 @@ import PeriodPicker from '../components/PeriodPicker';
 import UsageBar from '../components/UsageBar';
 import UsageChart, { type Bar } from '../components/UsageChart';
 import { integer, money, percent, settledText } from '../lib/format';
+import { OVER_QUOTA } from '../lib/texts';
 import type { Choice, PeriodChoices } from '../lib/types';
 
 interface Usage {
@@ -144,6 +145,7 @@ function Summary({ usage, period, status, usedCents, ofState, roles, periodsInOf
                     A cota paga despesas do mandato, como passagens, combustível e escritório. A cota-base é o valor
                     mensal que a Câmara define para cada estado.
                 </p>
+                {usage && usage.share > 1000 && <p className="mb-2">{OVER_QUOTA}</p>}
                 <p>Usar menos não significa trabalhar melhor. Usar mais não indica irregularidade.</p>
             </details>
             {roles.length > 0 && (

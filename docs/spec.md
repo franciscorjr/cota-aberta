@@ -168,7 +168,7 @@ Um mês é consolidado quando já passaram 90 dias do seu último dia. Em 23/12/
 - Ordem padrão: percentual da cota-base. Alternativas: total usado e média por mês.
 - Valores iguais recebem a mesma posição.
 - Filtros: estado, partido no fim do período e tipo de despesa. O filtro de despesa tem seis opções: "Passagens aéreas" soma as de missão oficial.
-- Texto fixo no topo: "Passar de 100% não indica irregularidade. Alguns cargos dão direito a um valor adicional, que não está nesta conta."
+- Texto fixo no topo: "Passar de 100% não indica irregularidade. Alguns cargos dão direito a um valor adicional, que não está nesta conta. O gasto também pode passar do limite, e o excedente é descontado da remuneração do deputado." No perfil com percentual exibido acima de 100,0%, a mesma explicação aparece dentro de "Entenda este número".
 - São 50 deputados por página, com `pagina` na URL.
 - Quem não entra continua no perfil e na busca, com o motivo.
 
@@ -274,7 +274,7 @@ O arquivo original contém esses campos. Por isso, o bucket é **privado** e nã
 
 Roda às 09:00 UTC (5h em Manaus, 6h em Brasília).
 
-1. **Coordenar:** o agendador inicia uma execução, com uma cadeia de jobs: um por ano, a lista de deputados, os históricos em partes, os cargos, o fechamento do cadastro e, no fim, o cálculo e a publicação. Uma execução com mais de 60 minutos é considerada parada.
+1. **Coordenar:** o agendador inicia uma execução, com uma cadeia de jobs: um por ano, a lista de deputados, os históricos em partes, os cargos, o fechamento do cadastro e, no fim, o cálculo e a publicação. Uma execução com mais de 90 minutos é considerada parada.
 2. **Baixar:** calcula o SHA-256. Se já houver uma importação pronta com o mesmo arquivo, ela é reaproveitada.
 3. **Arquivar:** grava o original no bucket privado.
 4. **Carregar:** lê em fluxo e grava com `INSERT` de várias linhas, em blocos, em uma tabela nova, anexada a `expenses` como partição no fim. O ano é recarregado inteiro, sem upsert. O Laravel Rust 0.5 não expõe `COPY`.
@@ -507,7 +507,7 @@ Pronto quando a imagem do cartão é gerada, a prévia aparece no WhatsApp e os 
 | Tabela de 2027 e novas despesas do Ato da Mesa 281/2026 | Dados de fev/2027 em diante |
 | Nome, domínio, responsável e e-mail de contato | Lançamento |
 | Virada para a 58ª: casos que ainda bloqueiam a publicação, listados em `phases/phase-2.md` | 1º/2/2027 |
-| Limite de 60 minutos por execução: cabem 15 jobs. Com o de cargos, 2027 pode chegar a 16 se o cadastro passar de 900 deputados | Dados de 2027 |
+| Limite de 90 minutos por execução: cabem 23 jobs no pior caso. São 13 hoje, e 16 em 2027 com até 1.050 deputados. Rever se a cadeia passar de 20 | A cada ano novo |
 | Deputado que sumir da lista bloqueia a publicação: criar um comando para aceitar o caso após conferência manual | Lançamento |
 | Prazo de 5 dias úteis para correções | Lançamento |
 | Revisão de advogado: LGPD, direito de resposta e linguagem | Lançamento |

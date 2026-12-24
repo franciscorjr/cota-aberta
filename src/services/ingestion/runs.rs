@@ -7,7 +7,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// A run that takes longer has lost its worker.
-pub const STALE_AFTER_MINUTES: i64 = 60;
+pub const STALE_AFTER_MINUTES: i64 = 90;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]

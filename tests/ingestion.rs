@@ -508,8 +508,9 @@ fn a_run_ends_before_it_is_considered_stale() {
     assert_eq!(JOB_TRIES, 2);
     // Today: 649 deputies make five parts...
     assert_eq!(worst_case_seconds(4, 5), 49 * 60 + 50);
-    // ...and 2027 may have up to 900. The limit must be reviewed before 2028.
-    assert!(worst_case_seconds(5, 6) < STALE_AFTER_MINUTES * 60);
+    // ...and 2027 may have up to 1,050, in seven.
+    assert_eq!(worst_case_seconds(5, 7), 61 * 60 + 20);
+    assert!(worst_case_seconds(5, 7) < STALE_AFTER_MINUTES * 60);
 }
 
 #[laravel::test]
