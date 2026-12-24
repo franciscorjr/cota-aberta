@@ -73,6 +73,9 @@ export default function Home({ search, results, overview, categories, quota }: P
                                 Menor uso
                             </Link>
                         </div>
+                        <Link href="/comparar" className="button-link mt-2.5 min-h-14">
+                            Comparar deputados
+                        </Link>
                         <p className="mt-3.5 text-sm text-tx2">{NOT_A_JUDGEMENT}</p>
                     </section>
                     {overview && (

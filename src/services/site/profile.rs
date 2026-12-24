@@ -10,6 +10,7 @@ use laravel::time::civil;
 use serde::Serialize;
 
 use super::choices::{Choice, PeriodChoices};
+use super::comparison::Choices;
 use super::expenses::{self, Expense, ExpenseScope, Supplier};
 use super::filters::{CATEGORY_CODES, ExpenseFilters, RankingFilters, month_code, url_with};
 use super::version::Version;
@@ -69,6 +70,7 @@ pub struct Profile {
     /// Of the settled months. Missing when nothing was used in them, or there are none.
     pub used_cents: Option<i64>,
     pub ranking_url: String,
+    pub compare_url: String,
     pub roles: Vec<Days>,
     pub bars: Vec<Bar>,
     pub categories: Vec<CategoryUse>,
@@ -429,6 +431,12 @@ pub async fn build(version: &Version, record: &Record, period: Period) -> larave
         used_cents: (usage.is_some() || !categories.is_empty()).then_some(settled_use.used_cents),
         usage,
         ranking_url: RankingFilters::new(period).url(&timeline),
+        compare_url: Choices {
+            ids: vec![record.id],
+            period,
+            search: None,
+        }
+        .url(&timeline),
         roles: roles(version, record.id, started).await?,
         bars: if was_in_office || has_expenses {
             record.bars(&timeline, period)

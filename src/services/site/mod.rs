@@ -1,6 +1,7 @@
 //! What the public pages show, always from the version on the air.
 
 pub mod choices;
+pub mod comparison;
 pub mod expenses;
 pub mod filters;
 pub mod overview;

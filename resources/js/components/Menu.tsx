@@ -4,6 +4,7 @@ import { useRef, type FocusEvent, type KeyboardEvent } from 'react';
 const LINKS = [
     { href: '/', label: 'Início' },
     { href: '/ranking', label: 'Ranking' },
+    { href: '/comparar', label: 'Comparar' },
 ];
 
 function Links({ path, className, onChoose }: { path: string; className: string; onChoose?: () => void }) {
