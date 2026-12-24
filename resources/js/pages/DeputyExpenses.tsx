@@ -14,6 +14,7 @@ interface Props {
     period: PeriodChoices;
     months: Choice[];
     categories: Choice[];
+    supplier: { name: string; removeUrl: string } | null;
     clearUrl: string | null;
     hasSettled: boolean;
     hasPartial: boolean;
@@ -43,7 +44,7 @@ function byMonth(expenses: Expense[]): Expense[][] {
 }
 
 export default function DeputyExpenses(props: Props) {
-    const { name, period, hasSettled, hasPartial, count, clearUrl } = props;
+    const { name, period, hasSettled, hasPartial, count, supplier, clearUrl } = props;
     const [allMonths, ...months] = props.months;
     const row = 'flex items-baseline justify-between gap-4 [&+&]:border-t [&+&]:border-line [&+&]:pt-3';
 
@@ -74,6 +75,21 @@ export default function DeputyExpenses(props: Props) {
                             ]}
                         />
                         <ChoiceSelect label="Tipo de despesa" choices={props.categories} />
+                        {supplier && (
+                            <div>
+                                <p className="break-words">
+                                    Só pagamentos a <strong>{supplier.name || 'fornecedor não informado'}</strong>
+                                </p>
+                                <Link
+                                    href={supplier.removeUrl}
+                                    preserveScroll
+                                    preserveState
+                                    className="inline-flex min-h-11 items-center font-bold"
+                                >
+                                    Remover este filtro
+                                </Link>
+                            </div>
+                        )}
                         {clearUrl && (
                             <Link
                                 href={clearUrl}

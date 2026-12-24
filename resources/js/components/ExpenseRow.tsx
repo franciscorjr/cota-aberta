@@ -1,8 +1,11 @@
+import { Link } from '@inertiajs/react';
+
 import { date, money } from '../lib/format';
 
 export interface Expense {
     kind: string;
     supplier: string;
+    supplierUrl: string | null;
     document: string | null;
     year: number;
     month: number;
@@ -21,6 +24,13 @@ export function documentText(document: string | null): string {
     return `${document.includes('*') ? 'CPF' : 'CNPJ'} ${document}`;
 }
 
+/** The name of a supplier, which is a link only for the companies that have a page. */
+export function SupplierName({ name, url }: { name: string; url: string | null }) {
+    const text = name || 'Fornecedor não informado';
+
+    return url ? <Link href={url}>{text}</Link> : text;
+}
+
 export default function ExpenseRow({ expense, showPartial = false }: { expense: Expense; showPartial?: boolean }) {
     const { kind, supplier, usedCents, invoiceUrl, issuedOn } = expense;
 
@@ -28,7 +38,9 @@ export default function ExpenseRow({ expense, showPartial = false }: { expense: 
         <li className="flex justify-between gap-3 border-b border-line pt-3.5 pb-1.5">
             <div className="min-w-0">
                 <div className="font-semibold">{kind}</div>
-                <div className="text-sm break-words text-tx2">{supplier || 'Fornecedor não informado'}</div>
+                <div className="text-sm break-words text-tx2">
+                    <SupplierName name={supplier} url={expense.supplierUrl} />
+                </div>
                 <div className="text-sm text-tx3">{documentText(expense.document)}</div>
                 <div className="text-sm text-tx3">{issuedOn ? date(issuedOn) : 'Sem data'}</div>
                 {showPartial && expense.isPartial && <div className="text-sm text-tx2">Mês parcial</div>}

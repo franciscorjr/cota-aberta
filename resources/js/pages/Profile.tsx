@@ -3,7 +3,7 @@ import { Link } from '@inertiajs/react';
 import CategoryList, { type CategoryUse } from '../components/CategoryList';
 import DaysList, { type Days } from '../components/DaysList';
 import DeputyPhoto from '../components/DeputyPhoto';
-import ExpenseRow, { documentText, type Expense } from '../components/ExpenseRow';
+import ExpenseRow, { documentText, SupplierName, type Expense } from '../components/ExpenseRow';
 import Layout from '../components/Layout';
 import PeriodPicker from '../components/PeriodPicker';
 import UsageBar from '../components/UsageBar';
@@ -27,6 +27,7 @@ interface Usage {
 
 interface Supplier {
     name: string;
+    url: string | null;
     document: string | null;
     usedCents: number;
 }
@@ -205,7 +206,7 @@ function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
                     <li key={`${supplier.document}${supplier.name}`} className="border-b border-line py-3.5">
                         <div className="flex justify-between gap-3">
                             <span className="min-w-0 font-semibold break-words">
-                                {supplier.name || 'Fornecedor não informado'}
+                                <SupplierName name={supplier.name} url={supplier.url} />
                             </span>
                             <span className="font-bold whitespace-nowrap">{money(supplier.usedCents)}</span>
                         </div>

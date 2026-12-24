@@ -16,6 +16,7 @@ interface Received {
 interface Payer {
     name: string;
     url: string;
+    expensesUrl: string;
     party: string;
     state: string;
     usedCents: number;
@@ -98,7 +99,7 @@ function Total({ received, period }: { received: Received | null; period: Period
             </h2>
             {received ? (
                 <>
-                    <div className="mt-2 text-[32px] leading-tight font-extrabold tracking-tight break-words wide:text-[40px]">
+                    <div className="mt-2 text-[27px] leading-tight font-extrabold tracking-tight min-[360px]:text-[32px] wide:text-[34px]">
                         {money(received.usedCents)}
                     </div>
                     <p className="mt-2">
@@ -130,8 +131,8 @@ function Payers(props: Props) {
             </h2>
             <p className="mt-1.5 text-sm text-tx2">Do maior para o menor valor no período.</p>
             <ul>
-                {props.payers.map(({ name, url, party, state, usedCents, share }) => (
-                    <li key={url} className="border-b border-line py-3.5">
+                {props.payers.map(({ name, url, expensesUrl, party, state, usedCents, share }) => (
+                    <li key={url} className="border-b border-line pt-3.5 pb-1.5">
                         <div className="flex justify-between gap-3">
                             <div className="min-w-0">
                                 <Link href={url} className="font-bold break-words">
@@ -153,6 +154,9 @@ function Payers(props: Props) {
                                 </p>
                             </>
                         )}
+                        <Link href={expensesUrl} className="inline-flex min-h-11 items-center text-sm font-semibold">
+                            Ver as despesas<span className="sr-only"> de {name} com este fornecedor</span>
+                        </Link>
                     </li>
                 ))}
             </ul>
@@ -173,7 +177,7 @@ function yearLabel({ year, firstMonth, lastMonth }: Year): string {
 
 function Years({ years }: { years: Year[] }) {
     return (
-        <section className="section-line">
+        <section className="section-line max-wide:order-1">
             <h2 className="section-title mb-4">Valor recebido por ano</h2>
             <ul className="flex flex-col gap-3.5">
                 {years.map((year) => (
@@ -196,7 +200,7 @@ function Years({ years }: { years: Year[] }) {
 
 function Payments({ payments }: { payments: Payment[] }) {
     return (
-        <section className="section-line">
+        <section className="section-line max-wide:order-2">
             <h2 className="section-title mb-2">Pagamentos mais recentes</h2>
             <ul>
                 {payments.map((payment, index) => (
@@ -277,12 +281,13 @@ export default function Supplier(props: Props) {
                 {isEmpty ? (
                     <NothingReceived periods={props.periodsReceived} />
                 ) : (
-                    <div className="grid gap-7 wide:grid-cols-[420px_minmax(0,1fr)] wide:items-start wide:gap-14">
-                        <div className="flex min-w-0 flex-col gap-7 wide:gap-9">
+                    // Each column is a stack, whose sections are in a single one in narrow screens...
+                    <div className="flex flex-col gap-7 wide:grid wide:grid-cols-[420px_minmax(0,1fr)] wide:items-start wide:gap-14">
+                        <div className="flex min-w-0 flex-col gap-9 max-wide:contents">
                             <Total received={received} period={period} />
                             {years.some(({ usedCents }) => usedCents !== 0) && <Years years={years} />}
                         </div>
-                        <div className="flex min-w-0 flex-col gap-7 wide:gap-9">
+                        <div className="flex min-w-0 flex-col gap-9 max-wide:contents">
                             {payers.length > 0 && <Payers {...props} />}
                             {payments.length > 0 && <Payments payments={payments} />}
                         </div>

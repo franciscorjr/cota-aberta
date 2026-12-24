@@ -1,10 +1,10 @@
 //! The expenses of a deputy, as the Chamber published them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use cota_core::category::{ASSIGNED_CODES, Category};
 use cota_core::supplier;
-use cota_core::timeline::{Month, Timeline};
+use cota_core::timeline::{Month, Period, Timeline};
 use laravel::db;
 use laravel::time::civil::{self, DateTime};
 use serde::Serialize;
@@ -19,12 +19,15 @@ const PROPER: [(&str, &str); 3] = [
 ];
 
 #[derive(Clone, Copy, Debug)]
-pub struct ExpenseScope {
+pub struct ExpenseScope<'a> {
     pub snapshot_id: i64,
     pub deputy_id: i32,
+    /// Where the links to the suppliers go.
+    pub period: Period,
     pub first: Month,
     pub last: Month,
     pub category: Option<Category>,
+    pub supplier: Option<&'a str>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -32,6 +35,8 @@ pub struct ExpenseScope {
 pub struct Expense {
     pub kind: String,
     pub supplier: String,
+    /// Only companies have a page.
+    pub supplier_url: Option<String>,
     /// A CNPJ or a masked CPF. Suppliers without a CNPJ have none.
     pub document: Option<String>,
     pub year: i32,
@@ -58,13 +63,16 @@ struct Row {
 /// From the newest month to the oldest. In a month, by the date of the invoice, and the ones
 /// without it at the end.
 pub async fn list(
-    scope: ExpenseScope,
+    scope: ExpenseScope<'_>,
     timeline: &Timeline,
     limit: usize,
     offset: usize,
 ) -> laravel::Result<Vec<Expense>> {
     let ExpenseScope {
-        snapshot_id, deputy_id, ..
+        snapshot_id,
+        deputy_id,
+        supplier,
+        ..
     } = scope;
     let ((first_year, first_month), (last_year, last_month)) = (scope.first, scope.last);
     let (first_month, last_month) = (i32::from(first_month), i32::from(last_month));
@@ -77,11 +85,14 @@ pub async fn list(
            AND deputy_id = {deputy_id}
            AND (year, month) BETWEEN ({first_year}, {first_month}) AND ({last_year}, {last_month})
            AND (category_code IN ({...codes})) <> {are_excluded}
+           AND ({supplier}::text IS NULL OR supplier_document = {supplier})
          ORDER BY year DESC, month DESC, issued_at DESC NULLS LAST, import_id, row_number
          LIMIT {limit} OFFSET {offset}"
     )
     .select_as()
     .await?;
+
+    let links = SupplierLinks::find(scope, rows.iter().map(|row| row.supplier_document.as_str())).await?;
 
     Ok(rows
         .into_iter()
@@ -91,6 +102,7 @@ pub async fn list(
             Expense {
                 kind: kind(&row.category_name),
                 supplier: row.supplier_name,
+                supplier_url: links.url(&row.supplier_document),
                 document: supplier::readable(&row.supplier_document),
                 year: month.0,
                 month: month.1,
@@ -115,9 +127,12 @@ pub struct Totals {
     pub partial_cents: i64,
 }
 
-pub async fn totals(scope: ExpenseScope, timeline: &Timeline) -> laravel::Result<Totals> {
+pub async fn totals(scope: ExpenseScope<'_>, timeline: &Timeline) -> laravel::Result<Totals> {
     let ExpenseScope {
-        snapshot_id, deputy_id, ..
+        snapshot_id,
+        deputy_id,
+        supplier,
+        ..
     } = scope;
     let ((first_year, first_month), (last_year, last_month)) = (scope.first, scope.last);
     let (first_month, last_month) = (i32::from(first_month), i32::from(last_month));
@@ -129,6 +144,7 @@ pub async fn totals(scope: ExpenseScope, timeline: &Timeline) -> laravel::Result
            AND deputy_id = {deputy_id}
            AND (year, month) BETWEEN ({first_year}, {first_month}) AND ({last_year}, {last_month})
            AND (category_code IN ({...codes})) <> {are_excluded}
+           AND ({supplier}::text IS NULL OR supplier_document = {supplier})
          GROUP BY year, month"
     )
     .select_as()
@@ -151,12 +167,13 @@ pub async fn totals(scope: ExpenseScope, timeline: &Timeline) -> laravel::Result
 #[serde(rename_all = "camelCase")]
 pub struct Supplier {
     pub name: String,
+    pub url: Option<String>,
     pub document: Option<String>,
     pub used_cents: i64,
 }
 
 /// Who received the most, with the name of each one's newest expense.
-pub async fn top_suppliers(scope: ExpenseScope, count: usize) -> laravel::Result<Vec<Supplier>> {
+pub async fn top_suppliers(scope: ExpenseScope<'_>, count: usize) -> laravel::Result<Vec<Supplier>> {
     let ExpenseScope {
         snapshot_id, deputy_id, ..
     } = scope;
@@ -181,13 +198,18 @@ pub async fn top_suppliers(scope: ExpenseScope, count: usize) -> laravel::Result
     let mut suppliers: Vec<_> = suppliers
         .into_iter()
         .filter(|(_, (_, used_cents))| *used_cents > 0)
-        .map(|((document, _), (name, used_cents))| Supplier {
-            name: name.into(),
-            document: supplier::readable(document),
-            used_cents,
+        .map(|((code, _), (name, used_cents))| {
+            let supplier = Supplier {
+                name: name.into(),
+                url: None,
+                document: supplier::readable(code),
+                used_cents,
+            };
+
+            (code, supplier)
         })
         .collect();
-    suppliers.sort_by(|left, right| {
+    suppliers.sort_by(|(_, left), (_, right)| {
         right
             .used_cents
             .cmp(&left.used_cents)
@@ -195,8 +217,47 @@ pub async fn top_suppliers(scope: ExpenseScope, count: usize) -> laravel::Result
             .then_with(|| left.document.cmp(&right.document))
     });
     suppliers.truncate(count);
+    let links = SupplierLinks::find(scope, suppliers.iter().map(|(code, _)| *code)).await?;
 
-    Ok(suppliers)
+    Ok(suppliers
+        .into_iter()
+        .map(|(code, supplier)| Supplier {
+            url: links.url(code),
+            ..supplier
+        })
+        .collect())
+}
+
+/// The addresses of the suppliers that have a page.
+struct SupplierLinks {
+    codes: HashSet<String>,
+    period: Period,
+}
+
+impl SupplierLinks {
+    async fn find(scope: ExpenseScope<'_>, documents: impl Iterator<Item = &str>) -> laravel::Result<Self> {
+        let codes: HashSet<&str> = documents.collect();
+        let codes: Vec<String> = codes.into_iter().map(Into::into).collect();
+        let snapshot_id = scope.snapshot_id;
+        let found: Vec<(String,)> = if codes.is_empty() {
+            Vec::new()
+        } else {
+            db::query!("SELECT cnpj FROM suppliers WHERE snapshot_id = {snapshot_id} AND cnpj IN ({...codes})")
+                .select_as()
+                .await?
+        };
+
+        Ok(Self {
+            codes: found.into_iter().map(|(code,)| code).collect(),
+            period: scope.period,
+        })
+    }
+
+    fn url(&self, document: &str) -> Option<String> {
+        self.codes
+            .contains(document)
+            .then(|| format!("{}?periodo={}", super::supplier::path(document), self.period))
+    }
 }
 
 /// The Chamber's codes of a category, and whether they are the ones to leave out. The last category

@@ -104,6 +104,8 @@ pub struct Received {
 pub struct Payer {
     pub name: String,
     pub url: String,
+    /// The deputy's expenses with the supplier in the period.
+    pub expenses_url: String,
     pub party: String,
     pub state: &'static str,
     pub used_cents: i64,
@@ -312,7 +314,7 @@ pub async fn build(
         .collect();
 
     let received = received(&of_period);
-    let payers = payers(&of_period, &deputies)?;
+    let payers = payers(&of_period, &deputies, &supplier.cnpj)?;
     let pages = payers.len().div_ceil(PER_PAGE).max(1);
     let page = if page > pages { 1 } else { page };
     let page_url = |page: usize| (1..=pages).contains(&page).then(|| supplier.url(period, default, page));
@@ -371,7 +373,7 @@ fn received(totals: &[&Total]) -> Option<Received> {
 }
 
 /// From who paid the most to who paid the least.
-fn payers(totals: &[&Total], deputies: &Deputies) -> laravel::Result<Vec<Payer>> {
+fn payers(totals: &[&Total], deputies: &Deputies, cnpj: &str) -> laravel::Result<Vec<Payer>> {
     let mut by_deputy: BTreeMap<i32, i64> = BTreeMap::new();
     for total in totals {
         *by_deputy.entry(total.deputy_id).or_default() += total.used_cents;
@@ -385,6 +387,11 @@ fn payers(totals: &[&Total], deputies: &Deputies) -> laravel::Result<Vec<Payer>>
             Ok(Payer {
                 name: deputies.name(id)?.into(),
                 url: deputies.url(id)?,
+                expenses_url: format!(
+                    "{}/despesas?periodo={}&fornecedor={cnpj}",
+                    deputies.listed(id)?.path(),
+                    deputies.period
+                ),
                 party: party.into(),
                 state: states::name(state).unwrap_or_default(),
                 used_cents,

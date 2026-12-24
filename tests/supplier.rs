@@ -86,11 +86,17 @@ async fn a_supplier_has_what_each_deputy_paid(app: Application) -> laravel::Resu
         .equals(
             "payers",
             json!([
-                { "name": "Ana Quimera", "url": "/deputados/900001-ana-quimera?periodo=57", "party": "AAA",
+                { "name": "Ana Quimera", "url": "/deputados/900001-ana-quimera?periodo=57",
+                  "expensesUrl": "/deputados/900001-ana-quimera/despesas?periodo=57&fornecedor=11222333000181",
+                  "party": "AAA",
                   "state": "São Paulo", "usedCents": 65_000, "share": 813 },
-                { "name": "Carla Quimera", "url": "/deputados/900003-carla-quimera?periodo=57", "party": "CCC",
+                { "name": "Carla Quimera", "url": "/deputados/900003-carla-quimera?periodo=57",
+                  "expensesUrl": "/deputados/900003-carla-quimera/despesas?periodo=57&fornecedor=11222333000181",
+                  "party": "CCC",
                   "state": "Rio de Janeiro", "usedCents": 10_000, "share": 125 },
-                { "name": "Bruno Quimera", "url": "/deputados/900002-bruno-quimera?periodo=57", "party": "BBB",
+                { "name": "Bruno Quimera", "url": "/deputados/900002-bruno-quimera?periodo=57",
+                  "expensesUrl": "/deputados/900002-bruno-quimera/despesas?periodo=57&fornecedor=11222333000181",
+                  "party": "BBB",
                   "state": "Acre", "usedCents": 5_000, "share": 63 },
             ]),
         )
@@ -253,6 +259,81 @@ async fn the_deputies_are_split_in_pages(app: Application) -> laravel::Result<()
         .assert_inertia()
         .url(PAGE)
         .equals("page", 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_expenses_of_a_deputy_are_filtered_by_supplier(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let expenses = [
+        paid(ANA, "2023-05", "300.00", COMPANY, &[]),
+        paid(ANA, "2023-06", "-20.00", COMPANY, &[("numSubCota", "999")]),
+        paid(ANA, "2024-05", "40.00", COMPANY, &[]),
+        paid(ANA, "2024-11", "7.00", COMPANY, &[]),
+        paid(ANA, "2023-05", "11.00", "22333444000181", &[]),
+        paid(ANA, "2023-05", "12.00", "123.456.789-09", &[]),
+        paid(ANA, "2023-05", "13.00", "00000000000006", &[]),
+        paid(BRUNO, "2023-05", "14.00", COMPANY, &[]),
+    ];
+    publish_three(&app, &expenses).await;
+    let address = "/deputados/900001-ana-quimera/despesas";
+
+    // The same amount as in the supplier's page.
+    for period in ["57", "2023", "2024"] {
+        let supplier = app.get(format!("{PAGE}?periodo={period}")).await;
+        supplier.assert_inertia().satisfies("payers.0", |payer: Value| {
+            assert_eq!(payer["name"], "Ana Quimera");
+            assert_eq!(
+                payer["expensesUrl"],
+                format!("{address}?periodo={period}&fornecedor={COMPANY}")
+            );
+            true
+        });
+        let page = app
+            .get(format!("{address}?periodo={period}&fornecedor={COMPANY}"))
+            .await;
+        page.assert_inertia().satisfies("settledCents", |used_cents: i64| {
+            supplier.assert_inertia().equals("payers.0.usedCents", used_cents);
+            true
+        });
+    }
+    app.get(format!(
+        "{address}?fornecedor=11.222.333/0001-81&despesa=passagens&mes=2023-06&periodo=57"
+    ))
+    .await
+    .assert_inertia()
+    .url(&format!(
+        "{address}?periodo=57&mes=2023-06&despesa=passagens&fornecedor={COMPANY}"
+    ))
+    .equals("count", 1)
+    .equals("settledCents", -2_000)
+    .equals("supplier.name", "GRÁFICA QUIMERA")
+    .equals(
+        "supplier.removeUrl",
+        format!("{address}?periodo=57&mes=2023-06&despesa=passagens"),
+    )
+    .equals("clearUrl", format!("{address}?periodo=57"))
+    .equals("expenses.0.supplierUrl", format!("{PAGE}?periodo=57"));
+    // The period keeps the supplier, which may have received nothing in it.
+    app.get(format!("{address}?periodo=2024&fornecedor=22333444000181"))
+        .await
+        .assert_inertia()
+        .equals("count", 0)
+        .equals("supplier.name", "GRÁFICA QUIMERA");
+    for other in ["12345678909", "00000000000006", "99888777000181", "quimera", ""] {
+        app.get(format!("{address}?periodo=57&fornecedor={other}"))
+            .await
+            .assert_inertia()
+            .url(&format!("{address}?periodo=57"))
+            .equals("supplier", json!(null))
+            .equals("count", 7)
+            .satisfies("expenses", |expenses: Vec<Value>| {
+                let links = expenses.iter().filter(|expense| expense["supplierUrl"].is_string());
+
+                links.count() == 5
+            });
+    }
 
     Ok(())
 }

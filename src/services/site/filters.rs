@@ -201,11 +201,13 @@ pub const CATEGORY_CODES: [(&str, Category); 7] = [
 ];
 
 /// Valid filters of a deputy's expenses. Only the page still depends on the data.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExpenseFilters {
     pub period: Period,
     pub month: Option<Month>,
     pub category: Option<Category>,
+    /// The CNPJ of a company with a page.
+    pub supplier: Option<String>,
     pub page: usize,
 }
 
@@ -215,6 +217,7 @@ impl ExpenseFilters {
             period,
             month: None,
             category: None,
+            supplier: None,
             page: 1,
         }
     }

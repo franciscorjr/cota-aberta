@@ -245,6 +245,7 @@ impl Record {
                 ("periodo", (!is_default).then(|| filters.period.to_string())),
                 ("mes", filters.month.map(month_code)),
                 ("despesa", category.map(|(code, _)| (*code).into())),
+                ("fornecedor", filters.supplier.clone()),
                 ("pagina", (filters.page > 1).then(|| filters.page.to_string())),
             ],
         )
@@ -389,9 +390,11 @@ pub async fn build(version: &Version, record: &Record, period: Period) -> larave
     let scope = |(first, last)| ExpenseScope {
         snapshot_id: version.snapshot_id,
         deputy_id: record.id,
+        period,
         first,
         last,
         category: None,
+        supplier: None,
     };
     let categories = match settled {
         Some(months) => categories(version.snapshot_id, record.id, months).await?,

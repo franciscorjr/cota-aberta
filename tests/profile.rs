@@ -162,11 +162,11 @@ async fn suppliers_with_different_names_are_never_mixed(app: Application) -> lar
     app.get(ANA_PAGE).await.assert_inertia().equals(
         "suppliers",
         json!([
-            { "name": "LOJA NOVA", "document": "11.222.333/0001-81", "usedCents": 40_000 },
-            { "name": "ESTRANGEIRA A", "document": null, "usedCents": 25_000 },
-            { "name": "ESTRANGEIRA B", "document": null, "usedCents": 20_000 },
-            { "name": "PESSOA A", "document": "***.456.789-**", "usedCents": 15_000 },
-            { "name": "PESSOA B", "document": "***.456.789-**", "usedCents": 14_000 },
+            { "name": "LOJA NOVA", "url": "/fornecedores/11222333000181?periodo=2023", "document": "11.222.333/0001-81", "usedCents": 40_000 },
+            { "name": "ESTRANGEIRA A", "url": null, "document": null, "usedCents": 25_000 },
+            { "name": "ESTRANGEIRA B", "url": null, "document": null, "usedCents": 20_000 },
+            { "name": "PESSOA A", "url": null, "document": "***.456.789-**", "usedCents": 15_000 },
+            { "name": "PESSOA B", "url": null, "document": "***.456.789-**", "usedCents": 14_000 },
         ]),
     );
 
