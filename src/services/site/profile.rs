@@ -1,5 +1,6 @@
 //! Everything a deputy's page shows.
 
+use cota_core::card::Card;
 use cota_core::category::Category;
 use cota_core::period::{Date, legislature, legislature_days};
 use cota_core::ranking::{Direction, MIN_EXERCISE_DAYS, Measure, PeriodUse, rank, share_tenths};
@@ -13,6 +14,7 @@ use super::choices::{Choice, PeriodChoices};
 use super::comparison::Choices;
 use super::expenses::{self, Expense, ExpenseScope, Supplier};
 use super::filters::{CATEGORY_CODES, ExpenseFilters, RankingFilters, month_code, url_with};
+use super::sharing::Site;
 use super::version::Version;
 use super::{people, states};
 use crate::services::registry::content::date;
@@ -94,6 +96,17 @@ pub enum Status {
     /// Never in office in the period, which has expenses of older ones.
     Adjustments,
     Absent,
+}
+
+/// Why a period has no card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoCard {
+    Unsettled,
+    Adjustments,
+    Absent,
+    /// The credits were larger than the expenses.
+    Credits,
 }
 
 /// The deputy's measures. The share is in tenths of a percentage point.
@@ -321,6 +334,68 @@ impl Record {
         (&term.state, party.map_or("", |party| &party.name))
     }
 
+    fn standing(&self, timeline: &Timeline, period: Period) -> Standing<'_> {
+        let started = timeline.started(period);
+        let settled = timeline.settled(period);
+        let settled_use = settled.map(|months| self.sum(months)).unwrap_or_default();
+        let has_expenses = self.months_between(started).any(|month| month.totals.used_cents != 0);
+        let was_in_office = self.sum(started).is_deputy();
+        let status = match (settled_use.is_deputy(), was_in_office, has_expenses) {
+            (true, ..) => Status::Settled,
+            (_, true, _) => Status::Unsettled,
+            (.., true) => Status::Adjustments,
+            _ => Status::Absent,
+        };
+        let last_month = settled
+            .filter(|_| status == Status::Settled)
+            .map_or(started.1, |(_, last)| last);
+        let (state, party) = self.mandate_until(Date::last_of_month(last_month.0, last_month.1));
+
+        Standing {
+            started,
+            settled,
+            settled_use,
+            has_expenses,
+            was_in_office,
+            status,
+            state,
+            party,
+        }
+    }
+
+    /// The card of a period, with the numbers of the deputy's page.
+    pub fn card(&self, version: &Version, site: &Site, period: Period) -> Result<Card, NoCard> {
+        let timeline = version.timeline();
+        let standing = self.standing(&timeline, period);
+        let settled_use = standing.settled_use;
+        let settled = match (standing.status, standing.settled) {
+            (Status::Settled, Some(settled)) => settled,
+            (Status::Adjustments, _) => return Err(NoCard::Adjustments),
+            (Status::Absent, _) => return Err(NoCard::Absent),
+            _ => return Err(NoCard::Unsettled),
+        };
+        if settled_use.used_cents < 0 {
+            return Err(NoCard::Credits);
+        }
+
+        Ok(Card {
+            name: self.name.clone(),
+            party: standing.party.into(),
+            state: states::name(standing.state).unwrap_or_default().into(),
+            of_state: states::of(standing.state).unwrap_or_default().into(),
+            period,
+            settled,
+            is_closed: timeline.is_closed(period),
+            share: settled_use.share_tenths().unwrap_or_default(),
+            used_cents: settled_use.used_cents,
+            base_quota_cents: settled_use.base_quota_cents,
+            exercise_days: settled_use.exercise_days,
+            verified_on: date(version.verified_on),
+            site_name: site.name.clone(),
+            host: site.host().into(),
+        })
+    }
+
     fn bars(&self, timeline: &Timeline, period: Period) -> Vec<Bar> {
         let (first, last) = timeline.started(period);
         let mut bars: Vec<Bar> = Vec::new();
@@ -368,24 +443,30 @@ impl Days {
     }
 }
 
+/// What a deputy did in a period.
+struct Standing<'a> {
+    started: (Month, Month),
+    settled: Option<(Month, Month)>,
+    settled_use: PeriodUse,
+    has_expenses: bool,
+    was_in_office: bool,
+    status: Status,
+    state: &'a str,
+    party: &'a str,
+}
+
 pub async fn build(version: &Version, record: &Record, period: Period) -> laravel::Result<Profile> {
     let timeline = version.timeline();
-    let started = timeline.started(period);
-    let settled = timeline.settled(period);
-    let settled_use = settled.map(|months| record.sum(months)).unwrap_or_default();
-    let has_expenses = record.months_between(started).any(|month| month.totals.used_cents != 0);
-    let was_in_office = record.sum(started).is_deputy();
-    let status = match (settled_use.is_deputy(), was_in_office, has_expenses) {
-        (true, ..) => Status::Settled,
-        (_, true, _) => Status::Unsettled,
-        (.., true) => Status::Adjustments,
-        _ => Status::Absent,
-    };
-
-    let last_month = settled
-        .filter(|_| status == Status::Settled)
-        .map_or(started.1, |(_, last)| last);
-    let (state, party) = record.mandate_until(Date::last_of_month(last_month.0, last_month.1));
+    let Standing {
+        started,
+        settled,
+        settled_use,
+        has_expenses,
+        was_in_office,
+        status,
+        state,
+        party,
+    } = record.standing(&timeline, period);
     let (first_of_legislature, last_of_legislature) = legislature_days(period.legislature());
     let scope = |(first, last)| ExpenseScope {
         snapshot_id: version.snapshot_id,

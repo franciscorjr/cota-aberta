@@ -56,7 +56,7 @@ pub fn chosen_period(record: &Record, timeline: &Timeline, value: Option<&str>) 
     read_period(value, timeline).unwrap_or_else(|| record.default_period(timeline))
 }
 
-fn deputy_id(address: &str) -> Option<i32> {
+pub fn deputy_id(address: &str) -> Option<i32> {
     let digits = address.split('-').next()?;
 
     digits

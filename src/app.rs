@@ -15,7 +15,11 @@ pub fn configure() -> ApplicationBuilder {
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
         .with_routing(|routing, _| {
-            routing.web(routes::web::routes).health("/up");
+            // The images have no session, cookie, Inertia or cached HTML...
+            routing
+                .web(routes::web::routes)
+                .routes(routes::cards::routes)
+                .health("/up");
         })
         .with_middleware(|middleware, _| {
             middleware.remove::<HandleCors>().web(|web| {

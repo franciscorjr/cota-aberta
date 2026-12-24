@@ -1,3 +1,4 @@
+pub mod card_images;
 pub mod comparison;
 pub mod deputies;
 pub mod deputy_expenses;

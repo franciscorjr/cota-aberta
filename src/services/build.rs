@@ -47,6 +47,7 @@ async fn build(app: Section<App>, site: Section<Site>) -> laravel::Result<Build>
     let settings = [
         app.name.clone(),
         app.locale.clone(),
+        app.url.clone(),
         site.owner().unwrap_or_default().to_owned(),
         site.contact_email().unwrap_or_default().to_owned(),
     ];

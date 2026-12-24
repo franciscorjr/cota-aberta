@@ -11,6 +11,7 @@ pub mod profile;
 pub mod quotas;
 pub mod ranking;
 pub mod search;
+pub mod sharing;
 pub mod states;
 mod stored;
 pub mod supplier;

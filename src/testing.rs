@@ -12,6 +12,9 @@ pub fn configure() -> ApplicationBuilder {
         .with_envs([
             ("APP_ENV", "testing"),
             ("APP_DEBUG", "true"),
+            ("APP_LOCALE", "pt_BR"),
+            ("APP_NAME", "Cota Aberta"),
+            ("APP_URL", "http://localhost"),
             ("BROADCAST_CONNECTION", "discard"),
             ("CACHE_STORE", "memory"),
             ("CONTACT_EMAIL", ""),
