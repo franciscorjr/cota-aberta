@@ -324,6 +324,8 @@ Commit `0a1632a`.
 | Execução 5 | `published` em 76 segundos, versão 3 |
 | Ranking e perfil | `X-Page-Cache: MISS` na primeira visita e `HIT` na segunda |
 
+O filtro por nome está no ar no commit `0052771`, conferido na nuvem com nomes reais.
+
 ## Pronto quando
 
 - [x] CI verde.
