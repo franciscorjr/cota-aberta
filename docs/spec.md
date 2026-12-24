@@ -1,6 +1,6 @@
 # Cota Aberta: especificação
 
-Versão 1.2, 23/12/2026. "Cota Aberta" é nome provisório.
+Versão 1.3, 24/12/2026. "Cota Aberta" é nome provisório.
 
 Site gratuito e sem anúncios que mostra quanto cada deputado federal usou da cota parlamentar (CEAP), só com dados oficiais da Câmara e as mesmas regras para todos.
 
@@ -63,6 +63,8 @@ cota-aberta/
 │           ├── period.rs    # Legislatures, partial and settled months
 │           ├── exercise.rs  # Days in office
 │           ├── ranking.rs   # Eligibility, order and ties
+│           ├── role.rs      # Roles that may add to the quota
+│           ├── supplier.rs  # How suppliers are told apart
 │           └── privacy.rs   # CPF masking
 ├── src/                     # Laravel: routes, jobs, models, cache
 ├── resources/js/            # React pages and components
@@ -87,6 +89,7 @@ cota-aberta/
 |---|---|
 | Despesas | Arquivo anual em CSV dos Dados Abertos da Câmara |
 | Nome, foto, partido, estado e exercício | API dos Dados Abertos da Câmara |
+| Cargos que podem aumentar a cota | API e arquivo de órgãos dos Dados Abertos da Câmara |
 | Cota-base | Tabelas da seção 6, gravadas por migração |
 
 Os endereços exatos de download e os campos da API devem ser confirmados na fase 0.
@@ -144,8 +147,8 @@ O uso de um mês pode ser negativo. Não limite a zero.
 - A cota-base do mês usa o estado do deputado, a tabela vigente e os dias de exercício.
 - O dia da entrada e o da saída contam como dias de exercício (Ato da Mesa 43/2009, art. 11 e 12). Na suspensão, o dia em que ela começa não conta.
 - Licença sem convocação de suplente não reduz a cota-base.
-- Adicionais por cargo ficam fora da conta. Quem ocupou cargo que pode gerar adicional recebe o aviso "Ocupou cargo que pode aumentar a cota".
-- Percentual acima de 100% é mantido e explicado.
+- Adicionais por cargo ficam fora da conta. Os cargos que podem gerar adicional aparecem só no perfil, com nome e datas. O ranking e o cartão não os mostram, porque alcançariam cerca de dois terços dos deputados.
+- Percentual acima de 100% é mantido e explicado: o valor real aparece sempre, sem corte e sem cor de alerta. A ordem segue o percentual, com a mesma regra para todos.
 - O total em reais de um ano soma todos os deputados com exercício na legislatura, mesmo sem exercício naquele ano, para a soma dos anos ser igual ao total da legislatura. Contagem, ranking e medianas usam só quem teve exercício no período.
 - Arredonde só na exibição: uma casa no percentual, duas em reais. A ordenação usa o valor sem arredondar.
 
@@ -163,7 +166,9 @@ Um mês é consolidado quando já passaram 90 dias do seu último dia. Em 23/12/
 - Entra quem tem pelo menos 90 dias de exercício no período consolidado. Quem não usou nada entra com 0%.
 - Ordem padrão: percentual da cota-base. Alternativas: total usado e média por mês.
 - Valores iguais recebem a mesma posição.
-- Filtros: estado, partido no fim do período e tipo de despesa.
+- Filtros: estado, partido no fim do período e tipo de despesa. O filtro de despesa tem seis opções: "Passagens aéreas" soma as de missão oficial.
+- Texto fixo no topo: "Passar de 100% não indica irregularidade. Alguns cargos dão direito a um valor adicional, que não está nesta conta."
+- São 50 deputados por página, com `pagina` na URL.
 - Quem não entra continua no perfil e na busca, com o motivo.
 
 ### 5.6 Categorias
@@ -184,7 +189,13 @@ O perfil separa a missão oficial. O total geral da página inicial a soma em "P
 
 Suas despesas não são atribuídas a nenhum deputado e ficam fora do ranking e do total da página inicial.
 
-### 5.8 Pessoas sem mandato na legislatura
+### 5.8 Fornecedores
+
+- São somados pelo documento, mesmo com nomes diferentes.
+- **Documento fictício:** todo documento que começa com doze zeros. A Câmara os usa quando não há CNPJ, e um deles, terminado em 10, cobre 660 nomes. A soma usa documento e nome, e a tela mostra "Sem CNPJ informado". **Esses documentos nunca terão página de fornecedor.**
+- **CPF mascarado:** pessoas diferentes podem ter a mesma máscara, então a soma usa máscara e nome.
+
+### 5.9 Pessoas sem mandato na legislatura
 
 Algumas pessoas têm lançamentos sem ter exercido mandato na legislatura: são acertos de mandatos anteriores. Elas ficam fora da contagem de deputados, do ranking e das medianas.
 
@@ -241,7 +252,7 @@ Dinheiro sempre em centavos, `BIGINT`. Datas em UTC, exibidas no horário de Bra
 | `deputy_events` | eventos do histórico, da 57ª legislatura em diante |
 | `deputy_terms` | estado, início e fim de cada período de exercício |
 | `deputy_parties` | partido e período |
-| `deputy_roles` | cargo que gera aviso e período |
+| `deputy_roles` | cargo que pode aumentar a cota, tipo e nome do lugar, e período |
 | `base_quotas` | UF, valor, início e fim da vigência |
 | `deputy_months` | por versão: dias de exercício, cota-base e total de cada mês |
 | `category_months` | por versão: uso por mês e categoria |
@@ -262,7 +273,7 @@ O arquivo original contém esses campos. Por isso, o bucket é **privado** e nã
 
 Roda às 09:00 UTC (5h em Manaus, 6h em Brasília).
 
-1. **Coordenar:** o agendador inicia uma execução, com uma cadeia de jobs: um por ano, a lista de deputados, os históricos em partes, o fechamento do cadastro e, no fim, o cálculo e a publicação. Uma execução com mais de 60 minutos é considerada parada.
+1. **Coordenar:** o agendador inicia uma execução, com uma cadeia de jobs: um por ano, a lista de deputados, os históricos em partes, os cargos, o fechamento do cadastro e, no fim, o cálculo e a publicação. Uma execução com mais de 60 minutos é considerada parada.
 2. **Baixar:** calcula o SHA-256. Se já houver uma importação pronta com o mesmo arquivo, ela é reaproveitada.
 3. **Arquivar:** grava o original no bucket privado.
 4. **Carregar:** lê em fluxo e grava com `INSERT` de várias linhas, em blocos, em uma tabela nova, anexada a `expenses` como partição no fim. O ano é recarregado inteiro, sem upsert. O Laravel Rust 0.5 não expõe `COPY`.
@@ -290,6 +301,8 @@ Os limites percentuais são iniciais e devem ser ajustados com a experiência.
 | Deputado da versão no ar que sumiu do cadastro | Rejeita |
 | Lista de deputados vazia | Falha. No mês em que uma legislatura começa, a lista dela pode estar vazia: publica com alerta |
 | Menos de 495 ou mais de 516 em exercício em algum dia, sem contar o dia da saída | Rejeita em mês consolidado; nos outros, publica com alerta |
+| Lista de cargos vazia | Publica com alerta na legislatura em curso; nas anteriores, falha |
+| Título de liderança desconhecido, ou cargo de quem não está no cadastro | Publica com alerta, sem o cargo |
 | Código de despesa desconhecido | Publica com alerta |
 | Uso com valor de documento igual a zero | Rejeita |
 
@@ -307,10 +320,12 @@ Três regras:
 |---|---|---|
 | Versão no ar | `snapshot:current` | 5 minutos, atualizada na publicação |
 | Dados da página | `v{versao}:{pagina}:{parametros}` | 3 dias |
-| HTML pronto | `html:{build}:v{versao}:{url}` | 1 dia |
+| HTML pronto | `html:{build}:v{versao}:c{execucao}:{url}` | 1 dia |
 
 - Requisição com `X-Inertia` recebe JSON e nunca usa o cache de HTML.
 - `{build}` evita HTML que aponta para arquivos de um deploy antigo.
+- `{execucao}` é a última que terminou como `published` ou `unchanged`. Assim, a data da última verificação nunca fica velha.
+- São guardados a página inicial, o perfil e o ranking com no máximo um filtro. A página de despesas e as combinações de filtros são geradas a cada visita.
 - A URL é normalizada: só parâmetros conhecidos, em ordem fixa. Parâmetro desconhecido é descartado, para ninguém encher o cache.
 - Página sem HTML do SSR **não é guardada**. Isso acontece quando o SSR falha.
 - Uma trava por chave impede que muitas visitas gerem a mesma página juntas.
@@ -323,15 +338,18 @@ Três regras:
 |---|---|
 | `/` | Busca, botões de ranking e comparador, totais gerais. **Sem nomes de deputados** |
 | `/deputados/{id}-{nome}` | Perfil, com `?periodo=` |
-| `/ranking` | `periodo`, `ordem`, `sentido`, `uf`, `partido`, `despesa` |
+| `/deputados/{id}-{nome}/despesas` | `periodo`, `mes`, `despesa`, `pagina` |
+| `/ranking` | `periodo`, `ordem`, `sentido`, `uf`, `partido`, `despesa`, `pagina` |
 | `/comparar` | Dois ou três deputados, com `ids` e `periodo` |
-| `/fornecedores/{cnpj}` | Só CNPJ |
+| `/fornecedores/{cnpj}` | Só CNPJ, nunca um documento fictício da seção 5.8 |
 | `/metodologia` | Regras, cota-base e pedido de correção |
 | `/deputados/{id}-{nome}/compartilhar` | Cartão e botões |
 | `/cartoes/{versao}/{id}/{periodo}.png` | Imagem do cartão |
 | `/up` | Verificação de saúde |
 
 - Toda combinação de filtros tem URL própria, que pode ser compartilhada.
+- **Período padrão do ranking:** o ano mais recente com todos os meses consolidados.
+- **Período padrão do perfil:** o mais recente desses anos em que o deputado teve exercício. Se não houver, o ano mais recente em que teve exercício, mesmo parcial.
 - "Menor uso" na página inicial abre o ranking já nesse sentido.
 - A busca ignora acentos e maiúsculas. Aceita nome, estado e partido.
 - Fornecedor é somado pelo CNPJ, mesmo com nomes diferentes. Os outros nomes aparecem na página.
@@ -483,12 +501,12 @@ Pronto quando a imagem do cartão é gerada, a prévia aparece no WhatsApp e os 
 |---|---|
 | Endereços de download e campos da API | Fase 1 |
 | Períodos de exercício, licenças e suplentes na API | Fase 2 |
-| Lista de cargos que geram o aviso | Fase 3 |
+| Cargos anteriores a março de 2026: confirmar a lista no Ato da Mesa vigente na época | Lançamento |
 | Confirmar a vigência de março de 2026 | Lançamento |
 | Tabela de 2027 e novas despesas do Ato da Mesa 281/2026 | Dados de fev/2027 em diante |
 | Nome, domínio, responsável e e-mail de contato | Lançamento |
 | Virada para a 58ª: casos que ainda bloqueiam a publicação, listados em `phases/phase-2.md` | 1º/2/2027 |
-| Limite de 60 minutos por execução: cabem 15 jobs, e em 2028 podem ser 16 | Dados de 2028 |
+| Limite de 60 minutos por execução: cabem 15 jobs. Com o de cargos, 2027 pode chegar a 16 se o cadastro passar de 900 deputados | Dados de 2027 |
 | Deputado que sumir da lista bloqueia a publicação: criar um comando para aceitar o caso após conferência manual | Lançamento |
 | Prazo de 5 dias úteis para correções | Lançamento |
 | Revisão de advogado: LGPD, direito de resposta e linguagem | Lançamento |

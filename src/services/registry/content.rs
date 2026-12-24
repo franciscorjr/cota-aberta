@@ -44,6 +44,18 @@ pub struct Deputy {
     pub id: i32,
     pub listed: Vec<ListedDeputy>,
     pub events: Vec<Event>,
+    pub roles: Vec<RolePeriod>,
+}
+
+/// A role that may add to the quota, with the codes of [`cota_core::role`]. The fields are in the
+/// order roles are sorted by.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct RolePeriod {
+    pub first_day: civil::Date,
+    pub last_day: Option<civil::Date>,
+    pub role: String,
+    pub body_type: String,
+    pub body: String,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -90,11 +102,16 @@ impl Registry {
                     id,
                     listed: listed.into_iter().collect(),
                     events,
+                    roles: Vec::new(),
                 })
             })
             .collect::<Result<_, RegistryError>>()?;
 
         Ok(Self { deputies })
+    }
+
+    pub fn role_count(&self) -> usize {
+        self.deputies.iter().map(|deputy| deputy.roles.len()).sum()
     }
 
     pub fn event_count(&self) -> usize {

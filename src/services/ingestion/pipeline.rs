@@ -7,7 +7,7 @@ use super::runs::{self, AcceptedVariation, RunNotActive, RunStatus};
 use super::snapshots::{RegistryNotImported, YearNotImported, expected_years};
 use crate::jobs::import_year::ImportYear;
 use crate::jobs::publish_snapshot::PublishSnapshot;
-use crate::jobs::registry::{CloseRegistry, ListDeputies};
+use crate::jobs::registry::{CloseRegistry, CollectRoles, ListDeputies};
 use crate::services::calculation::NoBaseQuota;
 use crate::services::registry::errors::RegistryError;
 
@@ -56,7 +56,7 @@ pub async fn accept_variation(year: i32, reason: String) -> laravel::Result<Acce
 }
 
 /// Starts a run: one job per year, the registry, and then the publication. The list of deputies adds
-/// the jobs that collect their histories before the registry is closed.
+/// the jobs that collect their histories before the roles, and then the registry is closed.
 pub async fn start(accepted: Option<AcceptedVariation>) -> laravel::Result<i64> {
     if laravel::config().section::<App>().env.is_production() && storage::path("")?.is_some() {
         return Err(StartError::LocalDisk.into());
@@ -66,6 +66,7 @@ pub async fn start(accepted: Option<AcceptedVariation>) -> laravel::Result<i64> 
     let years = expected_years(runs::find(run_id).await?.date());
     let chain = queue::chain(years.map(|year| ImportYear { run_id, year }))
         .then(ListDeputies { run_id })
+        .then(CollectRoles { run_id })
         .then(CloseRegistry { run_id })
         .then(PublishSnapshot { run_id })
         .catch(EndRun { run_id });
@@ -79,12 +80,12 @@ pub async fn start(accepted: Option<AcceptedVariation>) -> laravel::Result<i64> 
 
 /// How long a run can take when every job uses all its attempts.
 pub fn worst_case_seconds(years: usize, registry_parts: usize) -> i64 {
-    const LIST_CLOSE_AND_PUBLISH: usize = 3;
+    const LIST_ROLES_CLOSE_AND_PUBLISH: usize = 4;
 
     let tries = i64::from(JOB_TRIES);
     let job = tries * JOB_TIMEOUT_SECONDS + (tries - 1) * RETRY_AFTER_SECONDS;
 
-    job * (years + registry_parts + LIST_CLOSE_AND_PUBLISH) as i64
+    job * (years + registry_parts + LIST_ROLES_CLOSE_AND_PUBLISH) as i64
 }
 
 /// Ends a run whose chain stopped. The version on the air isn't touched.

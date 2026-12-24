@@ -284,7 +284,13 @@ async fn remove_old_registries() -> laravel::Result<()> {
         .select_as()
         .await?;
         for import_id in old {
-            for table in ["deputy_parties", "deputy_terms", "deputy_events", "deputies"] {
+            for table in [
+                "deputy_roles",
+                "deputy_parties",
+                "deputy_terms",
+                "deputy_events",
+                "deputies",
+            ] {
                 db::default_connection()?
                     .query(AssertSqlSafe(format!(
                         "DELETE FROM {table} WHERE registry_import_id = {import_id}"

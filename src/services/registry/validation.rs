@@ -156,6 +156,7 @@ pub async fn stored_exercises(registry_import_id: i64) -> laravel::Result<Exerci
             id,
             listed: Vec::new(),
             events,
+            roles: Vec::new(),
         })
         .collect();
 

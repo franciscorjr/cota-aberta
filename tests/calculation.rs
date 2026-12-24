@@ -6,7 +6,7 @@ mod sessions;
 use app::services::ingestion::runs::{self, Alert, Run, RunStatus};
 use app::services::ingestion::{pipeline, snapshots};
 use app::services::periods;
-use chamber::{EMAIL, FIRST_DEPUTY, Registry, Row, event, event_with, listed, row, serve_with};
+use chamber::{EMAIL, FIRST_DEPUTY, Registry, Row, event, event_with, leader, listed, row, serve_with};
 use cota_core::ranking::{Direction, Measure, rank};
 use laravel::http::client;
 use laravel::testing::prelude::*;
@@ -303,10 +303,13 @@ async fn cleanup_keeps_the_registries_of_three_versions(app: Application) -> lar
     let rows = [expense(FIRST_DEPUTY, "3", "10.00", "3")];
 
     for day in 10..15 {
-        let registry = Registry::default().with_events(&[
+        let mut registry = Registry::default().with_events(&[
             ("2023-02-01T12:00", "Exercício"),
             (&format!("2023-05-{day}T12:00"), "Licença"),
         ]);
+        let party = ("Partido Político", "INV");
+        let role = leader(FIRST_DEPUTY, "Líder", party, ("2023-02-01", None));
+        registry.1.leaders.push((57, role));
         let run = ingest(&rows, &registry).await;
         assert_eq!(run.status, RunStatus::Published);
         assert_eq!(run.alerts, []);
@@ -320,6 +323,7 @@ async fn cleanup_keeps_the_registries_of_three_versions(app: Application) -> lar
     app.assert_database_count("deputy_events", 3 * 514).await;
     app.assert_database_count("deputy_terms", 3 * 513).await;
     app.assert_database_count("deputy_parties", 3 * 513).await;
+    app.assert_database_count("deputy_roles", 3).await;
     app.assert_database_count("category_months", 3).await;
     // Five months, and the first deputy left in May.
     app.assert_database_count("deputy_months", 3 * (513 * 5 - 1)).await;
@@ -389,7 +393,7 @@ async fn a_repeated_list_job_runs_each_part_once_before_the_registry_closes() {
             .filter(|request| request.url().ends_with("/historico"))
             .count();
         assert_eq!(histories, 513);
-        http.assert_sent_count(513 + 1);
+        http.assert_sent_count(513 + 1 + 4);
         app.assert_database_empty("jobs").await;
         app.assert_database_empty("failed_jobs").await;
     })

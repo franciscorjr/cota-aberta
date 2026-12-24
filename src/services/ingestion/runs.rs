@@ -93,6 +93,18 @@ pub enum Alert {
     EmptyList {
         legislature: i32,
     },
+    EmptyRoles {
+        source: String,
+        legislature: i32,
+    },
+    /// Leadership titles in neither list of the specification.
+    UnknownTitles {
+        titles: Vec<String>,
+    },
+    /// People with a role who aren't in the registry.
+    RolesOfOthers {
+        deputies: Vec<i32>,
+    },
     HealthLeave {
         deputies: Vec<i32>,
     },
@@ -125,6 +137,22 @@ impl fmt::Display for Alert {
                     formatter,
                     "the Chamber doesn't list any deputy of legislature {legislature} yet"
                 )
+            }
+            Self::EmptyRoles { source, legislature } => {
+                write!(
+                    formatter,
+                    "the Chamber doesn't list any {source} of legislature {legislature} yet"
+                )
+            }
+            Self::UnknownTitles { titles } => {
+                write!(
+                    formatter,
+                    "leadership titles that aren't shown, to be checked: {}",
+                    titles.join(", ")
+                )
+            }
+            Self::RolesOfOthers { deputies } => {
+                write!(formatter, "roles of people who aren't in the registry: {deputies:?}")
             }
             Self::HealthLeave { deputies } => {
                 write!(

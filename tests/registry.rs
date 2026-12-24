@@ -4,7 +4,7 @@ mod chamber;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-use app::jobs::registry::{CloseRegistry, CollectHistories, ListDeputies};
+use app::jobs::registry::{CloseRegistry, CollectHistories, CollectRoles, ListDeputies};
 use app::services::ingestion::runs::{self, Alert, Run, RunStatus};
 use app::services::registry::errors::RegistryError;
 use app::services::registry::importer::archive_path;
@@ -39,6 +39,7 @@ async fn collect_run(app: &Application, registry: &Registry) -> Run {
     for part in 1..=registry.0.len().div_ceil(150) as i32 {
         app.job(CollectHistories { run_id, part }).await.assert_succeeded();
     }
+    app.job(CollectRoles { run_id }).await.assert_succeeded();
     app.job(CloseRegistry { run_id }).await;
     runs::finish(run_id, RunStatus::Unchanged, None).await.unwrap();
 
@@ -276,14 +277,27 @@ async fn passing_failures_are_repeated_and_others_are_not(app: Application) -> l
 }
 
 #[laravel::test]
-async fn only_the_list_and_the_histories_are_requested(app: Application) -> laravel::Result<()> {
+async fn only_the_expected_resources_are_requested(app: Application) -> laravel::Result<()> {
     let http = serve_with(&[], &Registry::of(3));
     let run_id = runs::start(None).await?.unwrap();
     app.job(ListDeputies { run_id }).await.assert_succeeded();
     app.job(CollectHistories { run_id, part: 1 }).await.assert_succeeded();
 
     http.assert_sent_count(4);
-    http.assert_not_sent(|request| !request.url().contains("/deputados?") && !request.url().ends_with("/historico"));
+    app.job(CollectRoles { run_id }).await.assert_succeeded();
+    http.assert_sent_count(4 + 4);
+    http.assert_not_sent(|request| {
+        ![
+            "/deputados?",
+            "/historico",
+            "/lideres?",
+            "/mesa",
+            "/orgaos?",
+            "/orgaosDeputados-L57.json",
+        ]
+        .iter()
+        .any(|part| request.url().contains(part))
+    });
 
     Ok(())
 }

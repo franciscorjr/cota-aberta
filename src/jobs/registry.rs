@@ -42,6 +42,21 @@ impl CollectHistories {
     }
 }
 
+/// Collects the roles that may add to the quota.
+#[derive(Queueable)]
+pub struct CollectRoles {
+    pub run_id: i64,
+}
+
+#[job(tries = 2, backoff = RETRY_AFTER_SECONDS.seconds(), timeout = JOB_TIMEOUT_SECONDS.seconds())]
+impl CollectRoles {
+    async fn handle(self, attempt: &Attempt) -> laravel::Result<()> {
+        parts::store_roles(self.run_id)
+            .await
+            .or_else(|error| retry_or_fail(attempt, error))
+    }
+}
+
 /// Joins the parts into a registry that a version can use.
 #[derive(Queueable)]
 pub struct CloseRegistry {

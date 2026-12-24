@@ -6,11 +6,12 @@ mod logs;
 mod sessions;
 
 use app::jobs::import_year::ImportYear;
-use app::jobs::registry::{CloseRegistry, CollectHistories, ListDeputies};
+use app::jobs::registry::{CloseRegistry, CollectHistories, CollectRoles, ListDeputies};
 use app::services::ingestion::errors::ImportError;
 use app::services::ingestion::runs;
 use chamber::{
-    BIRTH, CARD, DEPUTY_CPF, EMAIL, FIRST_DEPUTY, PASSENGER, Registry, SUPPLIER_CPF, event_with, row, serve, serve_with,
+    BIRTH, CARD, DEPUTY_CPF, EMAIL, FIRST_DEPUTY, PASSENGER, Registry, SUPPLIER_CPF, event_with, leader, row, serve,
+    serve_with,
 };
 use laravel::http::client;
 use laravel::testing::prelude::*;
@@ -80,6 +81,26 @@ async fn personal_data_never_reaches_the_database_or_the_logs() {
 
         // The registry has personal data in its known fields, in others, and in an answer that fails.
         let mut registry = Registry::default();
+        registry.1.leaders.extend([
+            (
+                57,
+                leader(
+                    FIRST_DEPUTY,
+                    "Líder",
+                    ("Partido Político", SUPPLIER_CPF),
+                    ("2023-02-01", None),
+                ),
+            ),
+            (
+                57,
+                leader(
+                    FIRST_DEPUTY,
+                    SUPPLIER_CPF,
+                    ("Partido Político", "INV"),
+                    ("2023-02-01", None),
+                ),
+            ),
+        ]);
         registry.deputy(FIRST_DEPUTY).events = vec![event_with(
             "2023-02-01T12:00",
             "Exercício",
@@ -101,6 +122,7 @@ async fn personal_data_never_reaches_the_database_or_the_logs() {
         for part in 1..=4 {
             app.job(CollectHistories { run_id, part }).await.assert_succeeded();
         }
+        app.job(CollectRoles { run_id }).await.assert_succeeded();
         app.job(CloseRegistry { run_id }).await.assert_succeeded();
 
         for (table, content) in [
@@ -109,7 +131,8 @@ async fn personal_data_never_reaches_the_database_or_the_logs() {
                 text(
                     "SELECT concat((SELECT string_agg(t::text, ' ') FROM registry_parts t),
                                    (SELECT string_agg(t::text, ' ') FROM deputies t),
-                                   (SELECT string_agg(t::text, ' ') FROM deputy_events t))",
+                                   (SELECT string_agg(t::text, ' ') FROM deputy_events t),
+                                   (SELECT string_agg(t::text, ' ') FROM deputy_roles t))",
                 )
                 .await,
             ),

@@ -7,4 +7,5 @@ pub mod period;
 pub mod privacy;
 pub mod quota;
 pub mod ranking;
+pub mod role;
 pub mod usage;

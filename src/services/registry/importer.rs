@@ -21,22 +21,22 @@ pub async fn close(run_id: i64) -> laravel::Result<()> {
         return Ok(());
     }
 
-    let registry = parts::assemble(&run).await?;
+    let (registry, mut alerts) = parts::assemble(&run).await?;
     let content = serde_json::to_vec(&registry)?;
     let sha256 = hex(&Sha256::digest(&content));
     let path = archive_path(&sha256);
     archive(&path, &content).await?;
 
     // A stored registry is checked again too, because the version on the air may have changed...
-    let alerts = match validation::check(&registry, run.date(), validation::published().await?.as_ref()) {
-        Ok(alerts) => alerts,
+    match validation::check(&registry, run.date(), validation::published().await?.as_ref()) {
+        Ok(found) => alerts.extend(found),
         Err(error) => {
             if let RegistryError::Rejected(reason) = &error {
                 record_rejection(run_id, &registry, &sha256, &path, reason).await?;
             }
             return Err(error.into());
         }
-    };
+    }
 
     let reused = db::transaction(async |_| {
         runs::lock_active(run_id).await?;
@@ -66,6 +66,7 @@ pub async fn close(run_id: i64) -> laravel::Result<()> {
         reused,
         deputies = registry.deputies.len(),
         events = registry.event_count(),
+        roles = registry.role_count(),
         "Registry imported"
     );
 
@@ -124,7 +125,7 @@ async fn store(registry: &Registry, sha256: &str, path: &str) -> laravel::Result
     .await?
     .ok_or_else(|| laravel::Error::msg("the registry import has no ID"))?;
 
-    let (mut deputies, mut events, mut terms, mut parties) = (vec![], vec![], vec![], vec![]);
+    let (mut deputies, mut events, mut terms, mut parties, mut roles) = (vec![], vec![], vec![], vec![], vec![]);
     for deputy in &registry.deputies {
         let deputy_id = deputy.id;
         deputies.push(values! {
@@ -166,6 +167,18 @@ async fn store(registry: &Registry, sha256: &str, path: &str) -> laravel::Result
                 });
             }
         }
+        for (position, period) in (1_i32..).zip(&deputy.roles) {
+            roles.push(values! {
+                registry_import_id: import_id,
+                deputy_id: deputy_id,
+                position: position,
+                role: period.role.as_str(),
+                body_type: period.body_type.as_str(),
+                body: period.body.as_str(),
+                first_day: period.first_day,
+                last_day: period.last_day,
+            });
+        }
         for period in deputy.parties() {
             parties.push(values! {
                 registry_import_id: import_id,
@@ -182,6 +195,7 @@ async fn store(registry: &Registry, sha256: &str, path: &str) -> laravel::Result
         ("deputy_events", events),
         ("deputy_terms", terms),
         ("deputy_parties", parties),
+        ("deputy_roles", roles),
     ] {
         while !rows.is_empty() {
             let rest = rows.split_off(rows.len().min(BLOCK_ROWS));

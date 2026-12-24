@@ -11,11 +11,13 @@ use serde::de::DeserializeOwned;
 use super::api;
 use super::content::{Event, ListedDeputy, Registry};
 use super::errors::RegistryError;
-use crate::services::ingestion::runs::{self, Run, RunNotActive, RunStatus};
+use super::roles::{self, Collected};
+use crate::services::ingestion::runs::{self, Alert, Run, RunNotActive, RunStatus};
 
 pub const FIRST_LEGISLATURE: i32 = 57;
 pub const DEPUTIES_PER_PART: usize = 150;
-const CONCURRENT_REQUESTS: usize = 4;
+pub const CONCURRENT_REQUESTS: usize = 4;
+const ROLES: i32 = -1;
 const LIST: i32 = 0;
 
 /// Stores the list of deputies and returns the numbers of the parts their histories make. Repeating
@@ -59,8 +61,21 @@ pub async fn store_histories(run_id: i64, part: i32) -> laravel::Result<()> {
     store(run_id, part, &histories).await
 }
 
-/// Joins every part of a run, or fails if one is missing.
-pub async fn assemble(run: &Run) -> laravel::Result<Registry> {
+/// Stores the roles of every deputy. Repeating it keeps what was stored, so nothing is duplicated.
+pub async fn store_roles(run_id: i64) -> laravel::Result<()> {
+    let run = active_run(run_id).await?;
+    if load::<Collected>(run_id, ROLES).await?.is_some() {
+        return Ok(());
+    }
+
+    let collected = roles::collect(FIRST_LEGISLATURE..=last_legislature(&run)).await?;
+
+    store(run_id, ROLES, &collected).await
+}
+
+/// Joins every part of a run, or fails if one is missing. Also returns what is worth looking at in
+/// the roles.
+pub async fn assemble(run: &Run) -> laravel::Result<(Registry, Vec<Alert>)> {
     let list = list(run.id).await?;
     let mut histories = BTreeMap::new();
     for part in 1..=chunks(&list).len() as i32 {
@@ -70,12 +85,14 @@ pub async fn assemble(run: &Run) -> laravel::Result<Registry> {
         histories.extend(part);
     }
 
-    Ok(Registry::new(
-        list,
-        histories,
-        FIRST_LEGISLATURE,
-        last_legislature(run),
-    )?)
+    let collected: Collected = load(run.id, ROLES)
+        .await?
+        .ok_or_else(|| RegistryError::Incomplete("the roles were not collected".into()))?;
+
+    let mut registry = Registry::new(list, histories, FIRST_LEGISLATURE, last_legislature(run))?;
+    let alerts = collected.assign_to(&mut registry);
+
+    Ok((registry, alerts))
 }
 
 pub fn last_legislature(run: &Run) -> i32 {
