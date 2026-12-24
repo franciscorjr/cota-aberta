@@ -29,6 +29,13 @@ impl PeriodUse {
         self.exercise_days >= MIN_EXERCISE_DAYS
     }
 
+    /// The part of the base quota in use, in tenths of a percentage point, rounded half away from
+    /// zero. Someone without a base quota has none.
+    #[must_use]
+    pub fn share_tenths(&self) -> Option<i64> {
+        share_tenths(self.used_cents, self.base_quota_cents)
+    }
+
     /// The total divided by the months in office, rounded half away from zero.
     #[must_use]
     pub fn monthly_average_cents(&self) -> Option<i64> {
@@ -41,6 +48,17 @@ impl PeriodUse {
 
         i64::try_from(average).ok()
     }
+}
+
+/// A part of a positive whole in tenths of a percentage point, rounded half away from zero.
+#[must_use]
+pub fn share_tenths(part: i64, whole: i64) -> Option<i64> {
+    if whole <= 0 {
+        return None;
+    }
+    let (part, whole) = (i128::from(part) * 1000, i128::from(whole));
+
+    i64::try_from((2 * part.abs() + whole) / (2 * whole) * part.signum()).ok()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,7 +123,7 @@ fn compare_fractions(left: &PeriodUse, right: &PeriodUse, divisor: impl Fn(&Peri
 
 #[cfg(test)]
 mod tests {
-    use super::{Direction, Measure, PeriodUse, rank};
+    use super::{Direction, Measure, PeriodUse, rank, share_tenths};
     use crate::quota::MONTH_UNITS;
 
     fn person(deputy_id: i32, exercise_days: i64, base_quota_cents: i64, used_cents: i64) -> PeriodUse {
@@ -182,6 +200,23 @@ mod tests {
             positions(&people, Measure::QuotaShare, Direction::HighestUse),
             [(2, 1), (1, 2)]
         );
+    }
+
+    #[test]
+    fn shares_are_rounded_only_to_be_shown() {
+        for (part, whole, tenths) in [
+            (0, 1000, Some(0)),
+            (37_360_000, 12 * 4_130_086, Some(754)), // the example of the specification
+            (100_049, 100_000, Some(1000)),          // still shown as 100.0%
+            (100_050, 100_000, Some(1001)),
+            (-50, 100_000, Some(-1)),
+            (-49, 100_000, Some(0)),
+            (10, 0, None),
+            (10, -5, None),
+        ] {
+            assert_eq!(share_tenths(part, whole), tenths, "{part} of {whole}");
+        }
+        assert_eq!(person(1, 0, 0, 500).share_tenths(), None);
     }
 
     #[test]

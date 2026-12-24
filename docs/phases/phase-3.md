@@ -245,7 +245,7 @@ Use deputados inventados.
 - [x] Períodos repetidos ou encostados do mesmo cargo viram um.
 - [x] Título desconhecido gera alerta, sem bloquear.
 - [x] Uma nova tentativa do job de cargos não duplica registros.
-- [ ] Período padrão, janeiro de 2027 em `57` e as duas legislaturas.
+- [x] Período padrão, janeiro de 2027 em `57` e as duas legislaturas.
 - [ ] Período padrão do perfil de quem só exerceu em 2023, só em 2024, só em 2026 e só em meses não consolidados.
 - [ ] Documento fictício e CPF mascarado nunca juntam fornecedores de nomes diferentes.
 - [ ] URL normalizada, valor inválido e página além da última.

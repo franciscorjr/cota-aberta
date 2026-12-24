@@ -8,4 +8,5 @@ pub mod privacy;
 pub mod quota;
 pub mod ranking;
 pub mod role;
+pub mod timeline;
 pub mod usage;
