@@ -135,6 +135,18 @@
     }
 }
 
+@utility section-title {
+    font-size: 22px;
+    line-height: 1.2;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+/* Marks the months out of office in the chart. */
+@utility striped {
+    background: repeating-linear-gradient(135deg, var(--soft) 0 4px, transparent 4px 8px);
+}
+
 /* A link that looks like a button. */
 @utility button-link {
     display: flex;

@@ -6,7 +6,7 @@ import ThemeButton from './ThemeButton';
 
 export interface SharedProps {
     [key: string]: unknown;
-    name?: string;
+    siteName?: string;
     /** The day of the last check of the Chamber's data, which error pages may not have. */
     verifiedOn?: string | null;
 }
@@ -18,7 +18,7 @@ const LINKS = [
 
 export default function Layout({ children }: { children: ReactNode }) {
     const { props, url } = usePage<SharedProps>();
-    const name = props.name ?? 'Cota Aberta';
+    const name = props.siteName ?? 'Cota Aberta';
     const path = url.split('?')[0];
 
     return (

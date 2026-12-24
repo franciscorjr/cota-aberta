@@ -55,7 +55,7 @@ pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
             }),
             measure => MEASURES.iter().find(|(.., measure)| *measure == filters.measure).map(|(code, ..)| *code),
             states => with_all("Todos", url(&|filters| filters.state = None), filters.state.is_none(), STATES.map(
-                |(code, name)| Choice::new(name, url(&|filters| filters.state = Some(code)), filters.state == Some(code)),
+                |(code, name, _)| Choice::new(name, url(&|filters| filters.state = Some(code)), filters.state == Some(code)),
             )),
             parties => with_all(
                 "Todos",

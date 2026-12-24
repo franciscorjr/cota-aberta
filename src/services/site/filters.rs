@@ -112,7 +112,10 @@ impl RankingFilters {
                 .iter()
                 .find(|(code, ..)| *code == direction)
                 .map_or(Direction::HighestUse, |(.., direction)| *direction),
-            state: states::STATES.iter().map(|(code, _)| *code).find(|code| *code == state),
+            state: states::STATES
+                .iter()
+                .map(|(code, ..)| *code)
+                .find(|code| *code == state),
             party: query.partido,
             expense: EXPENSE_FILTERS.into_iter().find(|filter| filter.code == expense),
             page: read_page(query.pagina.as_deref()),

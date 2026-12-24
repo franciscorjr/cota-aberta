@@ -65,6 +65,7 @@ cota-aberta/
 │           ├── ranking.rs   # Eligibility, order and ties
 │           ├── role.rs      # Roles that may add to the quota
 │           ├── supplier.rs  # How suppliers are told apart
+│           ├── timeline.rs  # The periods a visitor can choose
 │           └── privacy.rs   # CPF masking
 ├── src/                     # Laravel: routes, jobs, models, cache
 ├── resources/js/            # React pages and components

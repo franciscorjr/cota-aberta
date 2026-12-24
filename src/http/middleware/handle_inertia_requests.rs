@@ -19,7 +19,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         let version = version::current().await?;
 
         Ok(props! {
-            name => laravel::config().app.name.clone(),
+            siteName => laravel::config().app.name.clone(),
             verifiedOn => version.map(|version| version.verified_on),
         })
     }

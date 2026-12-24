@@ -3,14 +3,14 @@ import { Link } from '@inertiajs/react';
 import Layout from '../components/Layout';
 
 interface Props {
-    name: string;
+    siteName: string;
 }
 
-export default function Home({ name }: Props) {
+export default function Home({ siteName }: Props) {
     return (
         <Layout>
             <div className="wrap py-10 wide:py-16">
-                <h1 className="text-[32px] leading-tight font-extrabold tracking-tight wide:text-[44px]">{name}</h1>
+                <h1 className="text-[32px] leading-tight font-extrabold tracking-tight wide:text-[44px]">{siteName}</h1>
                 <p className="mt-3 max-w-[34em] text-lg text-tx2">
                     Veja quanto cada deputado federal usou da cota parlamentar, com dados oficiais da Câmara.
                 </p>

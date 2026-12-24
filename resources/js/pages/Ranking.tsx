@@ -74,11 +74,7 @@ export default function Ranking(props: Props) {
                 <div className="flex min-w-0 flex-col gap-8">
                     <section>
                         <div aria-live="polite">
-                            <h2
-                                id="resultado"
-                                tabIndex={-1}
-                                className="text-[22px] leading-tight font-extrabold tracking-tight"
-                            >
+                            <h2 id="resultado" tabIndex={-1} className="section-title">
                                 {direction}
                                 {kind && ` com ${kind}`}
                                 {period.isYear ? ` em ${period.label}` : `, ${period.label}`}
@@ -105,9 +101,7 @@ export default function Ranking(props: Props) {
                         <Pagination {...props} headingId="resultado" />
                     </section>
                     <section className="section-line">
-                        <h2 className="mb-2 text-[22px] leading-tight font-extrabold tracking-tight">
-                            Como ler o ranking
-                        </h2>
+                        <h2 className="section-title mb-2">Como ler o ranking</h2>
                         <Explanation title="Por que usar o percentual?">
                             A cota é maior em estados mais distantes de Brasília, por causa das passagens. O percentual
                             compara cada deputado com o valor do próprio estado.
