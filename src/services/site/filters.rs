@@ -235,7 +235,7 @@ pub fn read_period(value: Option<&str>, timeline: &Timeline) -> Option<Period> {
 }
 
 /// Reads a name to search for, which needs from 2 to 60 characters and something besides symbols.
-fn read_name(value: &str) -> Option<String> {
+pub fn read_name(value: &str) -> Option<String> {
     let name = value.split_whitespace().collect::<Vec<_>>().join(" ");
     let is_valid =
         (2..=60).contains(&name.chars().count()) && name.contains(char::is_alphanumeric) && !plain(&name).is_empty();

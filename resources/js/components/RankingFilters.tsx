@@ -4,9 +4,12 @@ import { useRef, useState } from 'react';
 import type { Choice } from '../lib/types';
 import ChoiceSelect from './ChoiceSelect';
 import { Chevron } from './Explanation';
-import NameSearch, { type NameFilter } from './NameSearch';
+import SearchField from './SearchField';
 
-export interface Filters extends NameFilter {
+export interface Filters {
+    name: string;
+    /** The filters other than the name. */
+    otherFields: [string, string][];
     measures: Choice[];
     states: Choice[];
     parties: Choice[];
@@ -26,7 +29,16 @@ export default function RankingFilters({ filters }: { filters: Filters }) {
             aria-label="Filtros"
             className="flex flex-col gap-3.5 bg-tint px-5 py-5 max-wide:-mx-5 wide:rounded-lg wide:p-7"
         >
-            <NameSearch filter={filters} text={name} onChange={setName} answered={answeredName} />
+            <SearchField
+                action="/ranking"
+                field="nome"
+                label="Nome do deputado"
+                value={filters.name}
+                otherFields={filters.otherFields}
+                text={name}
+                onChange={setName}
+                answered={answeredName}
+            />
             <ChoiceSelect label="Ordenar por" choices={filters.measures} />
             <button
                 type="button"

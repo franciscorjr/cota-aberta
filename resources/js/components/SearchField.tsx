@@ -1,14 +1,15 @@
 import { router } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 
-export interface NameFilter {
-    name: string;
-    /** The other filters, which the form keeps. */
-    otherFields: [string, string][];
-}
-
 interface Props {
-    filter: NameFilter;
+    /** The page that answers, and its parameter for the text. */
+    action: string;
+    field: string;
+    label: string;
+    /** The text the page was made with. */
+    value: string;
+    /** The other parameters of the page, which the form keeps. */
+    otherFields: [string, string][];
     text: string;
     onChange: (text: string) => void;
     /** The last text the server answered. It may have dropped it, so it isn't asked again. */
@@ -17,9 +18,8 @@ interface Props {
 
 const DELAY = 300;
 
-/** Filters the ranking while the visitor types. Without JavaScript, it is a common form. */
-export default function NameSearch({ filter, text, onChange, answered }: Props) {
-    const { name, otherFields } = filter;
+/** Searches while the visitor types. Without JavaScript, it is a common form. */
+export default function SearchField({ action, field, label, value, otherFields, text, onChange, answered }: Props) {
     const isOpeningOther = useRef(false);
 
     // Visits that aren't from this field, such as another filter, must not be interrupted by it...
@@ -39,11 +39,11 @@ export default function NameSearch({ filter, text, onChange, answered }: Props) 
 
     const search = useCallback(() => {
         const wanted = text.trim();
-        if (wanted === name || wanted === answered.current || isOpeningOther.current) {
+        if (wanted === value || wanted === answered.current || isOpeningOther.current) {
             return;
         }
-        const data = Object.fromEntries(wanted ? [...otherFields, ['nome', wanted]] : otherFields);
-        router.get('/ranking', data, {
+        const data = Object.fromEntries(wanted ? [...otherFields, [field, wanted]] : otherFields);
+        router.get(action, data, {
             replace: true,
             preserveScroll: true,
             preserveState: true,
@@ -51,7 +51,7 @@ export default function NameSearch({ filter, text, onChange, answered }: Props) 
                 answered.current = wanted;
             },
         });
-    }, [text, name, otherFields, answered]);
+    }, [text, value, action, field, otherFields, answered]);
 
     // ...and their answer starts the wait again, now with the filters it brought.
     useEffect(() => {
@@ -62,21 +62,21 @@ export default function NameSearch({ filter, text, onChange, answered }: Props) 
 
     return (
         <form
-            action="/ranking"
+            action={action}
             role="search"
             onSubmit={(event) => {
                 event.preventDefault();
                 search();
             }}
         >
-            {otherFields.map(([field, value]) => (
-                <input key={field} type="hidden" name={field} value={value} />
+            {otherFields.map(([name, value]) => (
+                <input key={name} type="hidden" name={name} value={value} />
             ))}
             <label className="flex min-w-0 flex-col gap-1.5 text-sm font-bold">
-                Nome do deputado
+                {label}
                 <input
                     type="search"
-                    name="nome"
+                    name={field}
                     value={text}
                     onChange={(event) => onChange(event.target.value)}
                     maxLength={60}

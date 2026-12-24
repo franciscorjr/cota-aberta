@@ -66,6 +66,21 @@ impl Person {
     }
 }
 
+/// Anyone who has been in office since the first legislature of the site, with the newest state and party.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Listed {
+    pub id: i32,
+    pub name: String,
+    pub state: String,
+    pub party: String,
+}
+
+impl Listed {
+    pub fn path(&self) -> String {
+        path(self.id, &self.name)
+    }
+}
+
 /// The words of a name to search for, compared without accents, capitals or punctuation.
 pub struct NameSearch(String);
 
@@ -130,8 +145,51 @@ pub async fn newcomers(version: &Version, period: Period) -> laravel::Result<Vec
     .await
 }
 
-/// Stores the periods of the current legislature before anyone asks for them.
+/// Everyone that can be searched for, even who isn't in any ranking.
+pub async fn everyone(version: &Version) -> laravel::Result<Vec<Listed>> {
+    stored::remember(&everyone_key(version), LIFETIME, async || find_everyone(version).await).await
+}
+
+fn everyone_key(version: &Version) -> String {
+    format!("v{}:everyone", version.snapshot_id)
+}
+
+async fn find_everyone(version: &Version) -> laravel::Result<Vec<Listed>> {
+    let registry_import_id = version.registry_import_id;
+    let states: Vec<(i32, String)> = db::query!(
+        "SELECT DISTINCT ON (deputy_id) deputy_id, state FROM deputy_terms
+         WHERE registry_import_id = {registry_import_id} ORDER BY deputy_id, first_day DESC"
+    )
+    .select_as()
+    .await?;
+    let mut names = names(registry_import_id).await?;
+    let in_office = default_periods(version).await?;
+    // From the oldest to the newest, so the newest is the one that stays...
+    let mut parties: HashMap<i32, String> = party_rows(registry_import_id)
+        .await?
+        .into_iter()
+        .map(|(deputy_id, party, _)| (deputy_id, party))
+        .collect();
+
+    states
+        .into_iter()
+        .filter(|(id, _)| in_office.contains_key(id))
+        .map(|(id, state)| {
+            let incomplete = || laravel::Error::msg(format!("deputy {id} is not complete in the registry"));
+
+            Ok(Listed {
+                id,
+                name: names.remove(&id).ok_or_else(incomplete)?,
+                state,
+                party: parties.remove(&id).ok_or_else(incomplete)?,
+            })
+        })
+        .collect()
+}
+
+/// Stores the list of the search and the periods of the current legislature before anyone asks for them.
 pub async fn warm(version: &Version) -> laravel::Result<()> {
+    cache::put(&everyone_key(version), find_everyone(version).await?, LIFETIME).await?;
     let timeline = version.timeline();
     let Some(legislature) = timeline.legislatures().pop() else {
         return Ok(());
