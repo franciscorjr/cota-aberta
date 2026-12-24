@@ -73,6 +73,8 @@ pub struct Profile {
     pub used_cents: Option<i64>,
     pub ranking_url: String,
     pub compare_url: String,
+    /// Only when the period has a card.
+    pub sharing_url: Option<String>,
     pub roles: Vec<Days>,
     pub bars: Vec<Bar>,
     pub categories: Vec<CategoryUse>,
@@ -537,6 +539,10 @@ pub async fn build(version: &Version, record: &Record, period: Period) -> larave
             search: None,
         }
         .url(&timeline),
+        sharing_url: record
+            .card(version, &Site::current(), period)
+            .is_ok()
+            .then(|| record.sharing_url(&timeline, period)),
         roles: roles(version, record.id, started).await?,
         bars: if was_in_office || has_expenses {
             record.bars(&timeline, period)

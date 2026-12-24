@@ -46,6 +46,7 @@ interface Props {
     usedCents: number | null;
     rankingUrl: string;
     compareUrl: string;
+    sharingUrl: string | null;
     roles: Days[];
     bars: Bar[];
     categories: CategoryUse[];
@@ -235,9 +236,16 @@ export default function Profile(props: Props) {
                     <div className="flex min-w-0 flex-col gap-6 wide:gap-8">
                         <Summary {...props} />
                         {usage && <Measures usage={usage} rankingUrl={props.rankingUrl} />}
-                        <Link href={props.compareUrl} className="button-link">
-                            Comparar com outros deputados
-                        </Link>
+                        <div className="flex gap-3">
+                            <Link href={props.compareUrl} className="button-link flex-1">
+                                Comparar
+                            </Link>
+                            {props.sharingUrl && (
+                                <Link href={props.sharingUrl} className="button-link flex-1">
+                                    Compartilhar
+                                </Link>
+                            )}
+                        </div>
                     </div>
                     <div className="flex min-w-0 flex-col gap-7 wide:gap-11">
                         {bars.length > 0 && (

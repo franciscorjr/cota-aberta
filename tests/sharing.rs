@@ -348,6 +348,25 @@ fn decode(text: &str) -> String {
     String::from_utf8(bytes).unwrap()
 }
 
+#[laravel::test]
+async fn the_profile_leads_to_the_page_only_when_there_is_a_card(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish(&app, &people(), &expenses()).await;
+
+    for (path, end) in [
+        (ANA_PAGE.to_owned(), Some("")),
+        (format!("{ANA_PAGE}?periodo=2024"), Some("?periodo=2024")),
+        (format!("/deputados/{CARLA}-carla-inventada?periodo=2024"), None),
+        (format!("/deputados/{BRUNO}-bruno-inventado?periodo=2024"), None),
+        (format!("/deputados/{DIOGO}-diogo-inventado?periodo=2024"), None),
+    ] {
+        let expected = end.map(|end| format!("{ANA_PAGE}/compartilhar{end}"));
+        app.get(&path).await.assert_inertia().equals("sharingUrl", expected);
+    }
+
+    Ok(())
+}
+
 #[laravel::test(app = with_address)]
 async fn the_page_to_share_follows_the_rules_of_the_profile(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
