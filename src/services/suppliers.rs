@@ -5,9 +5,12 @@ use std::collections::HashMap;
 use cota_core::period::{Date, legislature, legislature_days};
 use cota_core::supplier::Document;
 use laravel::db::{self, AssertSqlSafe, values};
+use laravel::time::tz::TimeZone;
 use serde_json::json;
 
 use super::calculation::{BLOCK_ROWS, category_sql};
+use super::ingestion::snapshots::Version;
+use super::registry::content::date;
 use super::registry::parts::FIRST_LEGISLATURE;
 use super::site::people::plain;
 
@@ -64,6 +67,52 @@ pub async fn calculate(
         .await?;
 
     Ok(())
+}
+
+/// What a company received in a period.
+#[derive(Clone, Debug, PartialEq, Eq, db::FromRow)]
+pub struct Received {
+    pub cnpj: String,
+    pub used_cents: i64,
+    pub deputy_count: i64,
+    pub entry_count: i64,
+}
+
+/// What each company received in these years, until a month. The stored totals of the last year may
+/// have newer months, which are taken out so that an old reference can still be compared.
+pub async fn received(version: &Version, years: (i32, i32), last: (i32, u8)) -> laravel::Result<Vec<Received>> {
+    let (Some(registry_import_id), Some(settled_until)) = (version.registry_import_id, version.settled_until) else {
+        return Ok(Vec::new());
+    };
+    let published_on = date(version.published_at.to_zoned_datetime(TimeZone::UTC).date());
+
+    db::default_connection()?
+        .query(AssertSqlSafe(format!(
+            "SELECT cnpj, sum(cents)::bigint AS used_cents, count(*) AS deputy_count, sum(entries)::bigint AS entry_count
+             FROM (SELECT cnpj, deputy_id, sum(cents) AS cents, sum(entries) AS entries
+                   FROM (SELECT cnpj, deputy_id, used_cents AS cents, entry_count AS entries
+                         FROM supplier_totals
+                         WHERE snapshot_id = {version} AND year BETWEEN {first} AND {last_year}
+                         UNION ALL
+                         SELECT supplier_document, expenses.deputy_id, -used_cents, -1
+                         FROM {expenses}
+                         JOIN suppliers ON suppliers.snapshot_id = {version} AND suppliers.cnpj = supplier_document
+                         WHERE year BETWEEN {first} AND {last_year} AND (year, month) > ({until_year}, {until_month})
+                           AND (year, month) <= ({settled_year}, {settled_month})) entries
+                   GROUP BY 1, 2
+                   HAVING sum(entries) > 0) deputies
+             GROUP BY 1",
+            version = version.id,
+            expenses = expenses_sql(version.id, registry_import_id, published_on),
+            first = years.0,
+            last_year = years.1,
+            until_year = last.0,
+            until_month = last.1,
+            settled_year = settled_until.year(),
+            settled_month = settled_until.month(),
+        )))
+        .select_as()
+        .await
 }
 
 /// The expenses of a version that were paid by someone with a mandate in the month's legislature.

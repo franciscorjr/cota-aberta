@@ -10,14 +10,26 @@ use cota_core::ranking::{Direction, Measure, PeriodUse, rank};
 use laravel::db;
 use serde::Deserialize;
 
+use super::ingestion::snapshots::Version;
 use super::periods;
 use super::registry::content::date;
 use super::registry::validation::{seats_held, stored_exercises};
+use super::suppliers::{self, Received};
 
 const LIMITS: &str = include_str!("../../tests/fixtures/official_quota_limits.csv");
 const CALCULATION: &str = include_str!("../../tests/fixtures/reference_quota.csv");
 const RANKING: &str = include_str!("../../tests/fixtures/reference_ranking.csv");
 const CATEGORIES: &str = include_str!("../../tests/fixtures/reference_categories.csv");
+const SUPPLIERS: &str = include_str!("../../tests/fixtures/reference_suppliers.csv");
+
+/// How many companies received in each of the [`PERIODS`], and how much.
+const COMPANIES: [(usize, i64); 5] = [
+    (20_434, 22_310_988_760),
+    (22_165, 24_341_720_085),
+    (22_003, 25_433_174_043),
+    (20_141, 16_518_405_936),
+    (44_476, 88_604_288_824),
+];
 
 /// The year of 2026 wasn't over when the limits were collected, so the ones that reach its last
 /// month may still change.
@@ -124,6 +136,16 @@ pub struct CategoryRow {
     pub used_cents: i64,
 }
 
+/// What one of the 100 companies that received the most in a period received.
+#[derive(Clone, Debug, Deserialize)]
+pub struct SupplierRow {
+    pub period: String,
+    pub cnpj: String,
+    pub used_cents: i64,
+    pub deputy_count: i64,
+    pub entry_count: i64,
+}
+
 /// What the published version holds, in the terms of the references.
 pub struct Published {
     /// Base quota by deputy, year and month.
@@ -172,6 +194,22 @@ pub fn category_rows() -> laravel::Result<Vec<CategoryRow>> {
     Ok(csv::Reader::from_reader(CATEGORIES.as_bytes())
         .deserialize()
         .collect::<Result<_, _>>()?)
+}
+
+pub fn supplier_rows() -> laravel::Result<Vec<SupplierRow>> {
+    Ok(csv::Reader::from_reader(SUPPLIERS.as_bytes())
+        .deserialize()
+        .collect::<Result<_, _>>()?)
+}
+
+/// What each company received in the published version, in the order of [`PERIODS`].
+pub async fn published_suppliers(version: &Version) -> laravel::Result<Vec<Vec<Received>>> {
+    let mut suppliers = Vec::new();
+    for period in &PERIODS {
+        suppliers.push(suppliers::received(version, (period.first.0, period.last.0), period.last).await?);
+    }
+
+    Ok(suppliers)
 }
 
 pub async fn published(snapshot_id: i64) -> laravel::Result<Published> {
@@ -414,6 +452,60 @@ pub fn compare_categories(rows: &[CategoryRow], published: &Published) -> Vec<Ch
     }
 
     with_differences("reference categories", rows.len(), differences)
+}
+
+/// Compares the largest suppliers of each period, and the number and the total of all of them.
+pub fn compare_suppliers(rows: &[SupplierRow], published: &[Vec<Received>]) -> Vec<Check> {
+    let mut differences = Vec::new();
+    for (period, suppliers) in PERIODS.iter().zip(published) {
+        let found: HashMap<&str, &Received> = suppliers
+            .iter()
+            .map(|supplier| (supplier.cnpj.as_str(), supplier))
+            .collect();
+        for row in rows.iter().filter(|row| row.period == period.name) {
+            let expected = (row.used_cents, row.deputy_count, row.entry_count);
+            let found = found.get(row.cnpj.as_str()).map_or((0, 0, 0), |supplier| {
+                (supplier.used_cents, supplier.deputy_count, supplier.entry_count)
+            });
+            if found != expected {
+                differences.push(format!(
+                    "supplier {}, {}: expected {}, found {}",
+                    row.cnpj,
+                    period.name,
+                    describe_supplier(expected),
+                    describe_supplier(found)
+                ));
+            }
+        }
+    }
+
+    let mut checks = with_differences("reference suppliers", rows.len(), differences);
+    for ((period, suppliers), (companies, expected_cents)) in PERIODS.iter().zip(published).zip(COMPANIES) {
+        let used_cents: i64 = suppliers.iter().map(|supplier| supplier.used_cents).sum();
+        let passed = (suppliers.len(), used_cents) == (companies, expected_cents);
+        let mut text = format!(
+            "{}: {} companies, R$ {} received",
+            period.name,
+            suppliers.len(),
+            format_cents(used_cents)
+        );
+        if !passed {
+            text += &format!(" (expected {companies} and R$ {})", format_cents(expected_cents));
+        }
+        checks.push(Check {
+            outcome: if passed { Outcome::Passed } else { Outcome::Different },
+            text,
+        });
+    }
+
+    checks
+}
+
+fn describe_supplier((used_cents, deputies, entries): (i64, i64, i64)) -> String {
+    format!(
+        "R$ {} from {deputies} deputies in {entries} entries",
+        format_cents(used_cents)
+    )
 }
 
 /// One line with the counts, and one more for each difference.

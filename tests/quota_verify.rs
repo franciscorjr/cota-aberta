@@ -5,8 +5,10 @@ use std::collections::HashMap;
 
 use app::services::reference::{
     CategoryRow, Check, LimitStatus, Outcome, PERIODS, Published, RankingRow, category_rows, compare,
-    compare_categories, compare_ranking, official_limits, ranking_rows, reference_rows,
+    compare_categories, compare_ranking, compare_suppliers, official_limits, ranking_rows, reference_rows,
+    supplier_rows,
 };
+use app::services::suppliers::Received;
 use chamber::{rows, serve};
 use cota_core::quota::MONTH_UNITS;
 use cota_core::ranking::PeriodUse;
@@ -134,6 +136,41 @@ fn categories_are_compared_and_added_up() {
 }
 
 #[test]
+fn suppliers_are_compared() {
+    let published: Vec<Vec<Received>> = PERIODS
+        .iter()
+        .map(|period| {
+            let rows = supplier_rows().unwrap().into_iter();
+
+            rows.filter(|row| row.period == period.name)
+                .map(|row| Received {
+                    cnpj: row.cnpj,
+                    used_cents: row.used_cents,
+                    deputy_count: row.deputy_count,
+                    entry_count: row.entry_count,
+                })
+                .collect()
+        })
+        .collect();
+    let rows = supplier_rows().unwrap();
+
+    let checks = compare_suppliers(&rows, &published);
+    assert_eq!(checks[0].text, "reference suppliers: 500 rows, 0 differences");
+    assert_eq!(checks[0].outcome, Outcome::Passed);
+    // Only the largest ones are here, so the count and the total of all of them differ.
+    assert_eq!(checks.len(), 6);
+    assert!(checks[1].text.starts_with("2023: 100 companies, R$ "));
+    assert!(checks[1..].iter().all(|check| check.outcome == Outcome::Different));
+
+    let mut changed = published.clone();
+    changed[0][0].deputy_count += 1;
+    changed[4].remove(0);
+    let checks = compare_suppliers(&rows, &changed);
+    assert_eq!(checks[0].text, "reference suppliers: 500 rows, 2 differences");
+    assert!(checks[2].text.ends_with("found R$ 0.00 from 0 deputies in 0 entries"));
+}
+
+#[test]
 fn the_years_add_up_to_the_legislature() {
     let (years, legislature) = PERIODS.split_at(4);
 
@@ -161,6 +198,7 @@ fn the_references_are_embedded() {
     assert_eq!(reference_rows().unwrap().len(), 2944);
     assert_eq!(ranking_rows().unwrap().len(), 2789);
     assert_eq!(category_rows().unwrap().len(), 35);
+    assert_eq!(supplier_rows().unwrap().len(), 500);
 }
 
 #[test]

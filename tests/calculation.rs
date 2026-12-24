@@ -6,6 +6,7 @@ mod sessions;
 use app::services::ingestion::runs::{self, Alert, Run, RunStatus};
 use app::services::ingestion::{pipeline, snapshots};
 use app::services::periods;
+use app::services::suppliers::{self, Received};
 use chamber::{EMAIL, FIRST_DEPUTY, Registry, Row, event, event_with, leader, listed, row, serve_with};
 use cota_core::ranking::{Direction, Measure, rank};
 use laravel::http::client;
@@ -418,6 +419,20 @@ async fn suppliers_are_the_companies_that_deputies_paid(app: Application) -> lar
             "11222333000181 57 2023 900002 fuel -200 1",
         ]
     );
+
+    let version = snapshots::current().await?.unwrap();
+    let received = async |month| suppliers::received(&version, (2023, 2023), (2023, month)).await;
+    let until = |used_cents, deputy_count, entry_count| {
+        vec![Received {
+            cnpj: "11222333000181".into(),
+            used_cents,
+            deputy_count,
+            entry_count,
+        }]
+    };
+    assert_eq!(received(12).await?, until(1300, 2, 3));
+    assert_eq!(received(3).await?, until(1000, 1, 1));
+    assert_eq!(received(2).await?, []);
 
     Ok(())
 }

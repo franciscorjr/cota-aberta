@@ -4,7 +4,7 @@ use laravel::time::tz::TimeZone;
 use crate::services::ingestion::snapshots;
 use crate::services::reference::{self, Outcome};
 
-/// Compare the published base quotas with the Chamber's limits and the reference calculation.
+/// Compare the published calculation with the Chamber's limits and the reference files.
 #[command("quota:verify")]
 pub async fn quota_verify(console: &mut Console) -> laravel::Result<u8> {
     let Some(version) = snapshots::current().await? else {
@@ -24,6 +24,10 @@ pub async fn quota_verify(console: &mut Console) -> laravel::Result<u8> {
     );
     checks.extend(reference::compare_ranking(&reference::ranking_rows()?, &published));
     checks.extend(reference::compare_categories(&reference::category_rows()?, &published));
+    checks.extend(reference::compare_suppliers(
+        &reference::supplier_rows()?,
+        &reference::published_suppliers(&version).await?,
+    ));
     console.line(format!(
         "Version {}, published at {}.",
         version.id, version.published_at
