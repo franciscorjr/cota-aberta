@@ -8,7 +8,7 @@ import RankingFilters, { type Filters } from '../components/RankingFilters';
 import RankingList, { type Measure, type RankedDeputy } from '../components/RankingList';
 import UnrankedList, { type Unranked } from '../components/UnrankedList';
 import { integer, settledText } from '../lib/format';
-import { OVER_QUOTA } from '../lib/texts';
+import { NOT_A_JUDGEMENT, OVER_QUOTA } from '../lib/texts';
 import type { Choice, PeriodChoices } from '../lib/types';
 
 interface Props extends Filters {
@@ -119,9 +119,7 @@ export default function Ranking(props: Props) {
                             Quem ficou menos de 90 dias no cargo no período, contando só meses consolidados. Essas
                             pessoas têm perfil próprio, sem posição.
                         </Explanation>
-                        <p className="mt-4 text-sm text-tx2">
-                            Usar menos não significa trabalhar melhor. Usar mais não indica irregularidade.
-                        </p>
+                        <p className="mt-4 text-sm text-tx2">{NOT_A_JUDGEMENT}</p>
                     </section>
                 </div>
             </div>

@@ -42,12 +42,7 @@ impl Person {
             exercise_days: self.exercise_days,
             month_units: self.month_units,
             base_quota_cents: self.base_quota_cents,
-            used_cents: categories.map_or(self.used_cents, |categories| {
-                categories
-                    .iter()
-                    .map(|category| self.category_cents[*category as usize])
-                    .sum()
-            }),
+            used_cents: categories.map_or(self.used_cents, |categories| used_in(categories, &self.category_cents)),
         }
     }
 
@@ -64,6 +59,14 @@ impl Person {
             format!("{}?periodo={period}", self.path())
         }
     }
+}
+
+/// The sum of some categories, given all of them in the order of [`Category::ALL`].
+pub fn used_in(categories: &[Category], category_cents: &[i64; Category::ALL.len()]) -> i64 {
+    categories
+        .iter()
+        .map(|category| category_cents[*category as usize])
+        .sum()
 }
 
 /// Anyone who has been in office since the first legislature of the site, with the newest state and party.
@@ -107,7 +110,7 @@ pub fn plain(name: &str) -> String {
     name.ascii().slug()
 }
 
-const LIFETIME: Duration = Duration::from_secs(3 * 24 * 60 * 60);
+pub const LIFETIME: Duration = Duration::from_secs(3 * 24 * 60 * 60);
 
 /// Everyone in office in the settled months of a period. Nobody, if it has none.
 pub async fn in_office(version: &Version, period: Period) -> laravel::Result<Vec<Person>> {

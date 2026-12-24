@@ -11,7 +11,7 @@ use super::validation::Totals;
 use crate::services::calculation::{self, BaseQuotas};
 use crate::services::registry::content::civil_date;
 use crate::services::registry::parts::FIRST_LEGISLATURE;
-use crate::services::site::{people, version};
+use crate::services::site::{overview, people, version};
 use crate::services::suppliers;
 
 const FIRST_YEAR: i32 = 2023;
@@ -131,6 +131,7 @@ async fn update_cache(status: RunStatus) -> laravel::Result<()> {
         && let Some(version) = version
     {
         people::warm(&version).await?;
+        overview::warm(&version).await?;
     }
 
     Ok(())

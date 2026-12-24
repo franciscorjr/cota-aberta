@@ -14,12 +14,23 @@ interface Props {
     onChange: (text: string) => void;
     /** The last text the server answered. It may have dropped it, so it isn't asked again. */
     answered: RefObject<string | null>;
+    large?: boolean;
 }
 
 const DELAY = 300;
 
 /** Searches while the visitor types. Without JavaScript, it is a common form. */
-export default function SearchField({ action, field, label, value, otherFields, text, onChange, answered }: Props) {
+export default function SearchField({
+    action,
+    field,
+    label,
+    value,
+    otherFields,
+    text,
+    onChange,
+    answered,
+    large = false,
+}: Props) {
     const isOpeningOther = useRef(false);
 
     // Visits that aren't from this field, such as another filter, must not be interrupted by it...
@@ -72,7 +83,7 @@ export default function SearchField({ action, field, label, value, otherFields, 
             {otherFields.map(([name, value]) => (
                 <input key={name} type="hidden" name={name} value={value} />
             ))}
-            <label className="flex min-w-0 flex-col gap-1.5 text-sm font-bold">
+            <label className={`flex min-w-0 flex-col gap-1.5 font-bold ${large ? '' : 'text-sm'}`}>
                 {label}
                 <input
                     type="search"
@@ -83,7 +94,7 @@ export default function SearchField({ action, field, label, value, otherFields, 
                     autoComplete="off"
                     spellCheck={false}
                     enterKeyHint="search"
-                    className="min-h-12 w-full rounded-md border border-field bg-card px-3 text-base font-medium text-tx"
+                    className={`w-full rounded-md bg-card px-3 font-medium text-tx ${large ? 'min-h-14 border-2 border-tx text-[17px]' : 'min-h-12 border border-field text-base'}`}
                 />
             </label>
         </form>

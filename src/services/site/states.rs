@@ -38,6 +38,18 @@ pub fn of(code: &str) -> Option<&'static str> {
     find(code).map(|(.., name)| *name)
 }
 
+/// The state after "in", such as `na Bahia` or `em Goiás`.
+pub fn inside(code: &str) -> Option<String> {
+    let (preposition, name) = of(code)?.split_once(' ')?;
+    let inside = match preposition {
+        "do" => "no",
+        "da" => "na",
+        _ => "em",
+    };
+
+    Some(format!("{inside} {name}"))
+}
+
 fn find(code: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
     STATES.iter().find(|(state, ..)| *state == code)
 }

@@ -311,3 +311,112 @@ async fn no_link_of_the_site_is_broken(app: Application) -> laravel::Result<()> 
 
     Ok(())
 }
+
+/// Everything the browser gets from the home page, as one text.
+async fn home(app: &Application, query: &str) -> String {
+    let page = app.get(format!("/{query}")).await;
+    page.assert_ok();
+
+    page.text().to_owned()
+}
+
+#[laravel::test]
+async fn the_home_page_has_totals_and_no_names_before_a_search(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let left = [(FEBRUARY, "Exercício", "BBB"), ("2023-02-20T12:00", "Licença", "BBB")];
+    let registry = registry(&[
+        (ANA, deputy(ANA, "Ana Quimera", "SP", &[(FEBRUARY, "Exercício", "AAA")])),
+        (BRUNO, deputy(BRUNO, "Bruno Quimera", "AC", &left)),
+    ]);
+    let expenses = [
+        expense(ANA, "2023-05", "600.00", &[]),
+        expense(ANA, "2024-05", "300.00", &[("numSubCota", "999")]),
+        expense(ANA, "2024-05", "100.00", &[("numSubCota", "996")]),
+        expense(ANA, "2023-05", "-1.00", &[("numSubCota", "5")]),
+        // November isn't settled, and a leader is nobody's expense.
+        expense(ANA, "2024-11", "7000.00", &[]),
+        expense(ANA, "2023-05", "5000.00", &[("ideCadastro", "")]),
+    ];
+    publish(&app, &registry, &expenses).await;
+
+    app.get("/")
+        .await
+        .assert_inertia()
+        .url("/")
+        .equals("results", json!(null))
+        .equals(
+            "overview",
+            json!({ "first": [2023, 2], "last": [2024, 8], "deputies": 513, "usedCents": 99_900 }),
+        )
+        .satisfies("categories", |categories: Vec<Value>| {
+            let rows: Vec<_> = categories
+                .iter()
+                .map(|row| (row["label"].as_str().unwrap(), row["usedCents"].as_i64().unwrap()))
+                .collect();
+
+            rows[..2] == [("Combustíveis", 60_000), ("Passagens aéreas", 40_000)]
+                && rows[5] == ("Divulgação do mandato", -100)
+        })
+        .equals("categories.0.share", 601)
+        .equals("quota.lowestIn", "no Distrito Federal")
+        .equals("quota.lowestCents", 3_658_246)
+        .equals("quota.highestIn", "em Roraima");
+    for query in ["", "?busca=q", "?busca=%21%21", "?a=quimera"] {
+        let text = home(&app, query).await;
+        assert!(!text.contains("Quimera") && !text.contains("Inventad"), "{query}");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_home_page_finds_deputies(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let changed = [(FEBRUARY, "Exercício", "AAA"), ("2024-10-01T12:00", "Exercício", "PEX")];
+    let registry = registry(&[
+        (ANA, deputy(ANA, "Ana Quimera", "SP", &changed)),
+        // Only in office in days that aren't settled, so never in a ranking...
+        (
+            BRUNO,
+            deputy(
+                BRUNO,
+                "Bruno Quimera",
+                "AC",
+                &[("2024-12-01T12:00", "Exercício", "BBB")],
+            ),
+        ),
+    ]);
+    publish(&app, &registry, &[]).await;
+    let found = |name, party, state, url| json!({ "name": name, "party": party, "state": state, "url": url });
+
+    app.get("/?busca=quimera&a=b")
+        .await
+        .assert_inertia()
+        .url("/?busca=quimera")
+        .equals("search", "quimera")
+        .equals("results.count", 2)
+        .equals(
+            "results.deputies",
+            json!([
+                found("Ana Quimera", "PEX", "São Paulo", "/deputados/900001-ana-quimera"),
+                found("Bruno Quimera", "BBB", "Acre", "/deputados/900002-bruno-quimera"),
+            ]),
+        );
+    for (text, count) in [("pex", 1), ("ac", 1), ("acre%20quim", 1), ("aaa", 0), ("ninguem", 0)] {
+        app.get(format!("/?busca={text}"))
+            .await
+            .assert_inertia()
+            .equals("results.count", count);
+    }
+    // The rest of the registry is from São Paulo, and only some are shown.
+    app.get("/?busca=SP")
+        .await
+        .assert_inertia()
+        .equals("results.count", 512)
+        .has_count("results.deputies", 8);
+    for path in ["/deputados/900001-ana-quimera", "/deputados/900002-bruno-quimera"] {
+        app.get(path).await.assert_ok();
+    }
+
+    Ok(())
+}

@@ -33,11 +33,23 @@ export function money(cents: number): string {
     return `${cents < 0 ? MINUS : ''}R$${NBSP}${integer(Math.floor(absolute / 100))},${fraction}`;
 }
 
+/** Formats a sum of millions with a decimal, such as `R$ 920,4 milhões`, and a smaller one in full. */
+export function largeMoney(cents: number): string {
+    const tenths = Math.round(Math.abs(cents) / 10_000_000);
+    if (tenths < 10) {
+        return money(cents);
+    }
+
+    return `${cents < 0 ? MINUS : ''}R$${NBSP}${decimal(tenths)}${NBSP}${tenths < 20 ? 'milhão' : 'milhões'}`;
+}
+
+function decimal(tenths: number): string {
+    return `${integer(Math.floor(tenths / 10))},${tenths % 10}`;
+}
+
 /** Formats tenths of a percentage point, such as `108,3%`. */
 export function percent(tenths: number): string {
-    const absolute = Math.abs(tenths);
-
-    return `${tenths < 0 ? MINUS : ''}${integer(Math.floor(absolute / 10))},${absolute % 10}%`;
+    return `${tenths < 0 ? MINUS : ''}${decimal(Math.abs(tenths))}%`;
 }
 
 /** Formats a date such as `2025-03-04`. */

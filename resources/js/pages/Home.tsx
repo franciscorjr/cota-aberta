@@ -1,26 +1,126 @@
 import { Link } from '@inertiajs/react';
+import { useRef, useState } from 'react';
 
+import { CategoryRows, type CategoryUse } from '../components/CategoryList';
 import Layout from '../components/Layout';
+import SearchField from '../components/SearchField';
+import SearchResults, { type Results } from '../components/SearchResults';
+import { integer, largeMoney, money, monthName } from '../lib/format';
+import { NOT_A_JUDGEMENT } from '../lib/texts';
+import type { Month } from '../lib/types';
 
 interface Props {
-    siteName: string;
+    search: string;
+    results: Results | null;
+    /** Missing until the first month is settled. */
+    overview: { first: Month; last: Month; deputies: number; usedCents: number } | null;
+    categories: CategoryUse[];
+    quota: { lowestCents: number; lowestIn: string; highestCents: number; highestIn: string } | null;
 }
 
-export default function Home({ siteName }: Props) {
+const NO_FIELDS: [string, string][] = [];
+
+const REASONS = [
+    ['Vêm só da Câmara', 'Cada despesa mostra a origem e, quando existe, o link para a nota.'],
+    ['A regra é igual para todos', 'O cálculo é público e não muda por partido ou deputado.'],
+    ['Erros podem ser contestados', 'Qualquer pessoa pode pedir correção, e as mudanças ficam registradas.'],
+];
+
+const monthOf = ([year, month]: Month) => `${monthName(month)} de ${year}`;
+
+export default function Home({ search, results, overview, categories, quota }: Props) {
+    const [text, setText] = useState(search);
+    const answered = useRef<string | null>(null);
+    const pair =
+        'grid gap-7 max-wide:pb-8 wide:grid-cols-2 wide:items-start wide:gap-20 wide:py-14 [&+&]:border-line wide:[&+&]:border-t';
+
     return (
         <Layout>
-            <div className="wrap py-10 wide:py-16">
-                <h1 className="text-[32px] leading-tight font-extrabold tracking-tight wide:text-[44px]">{siteName}</h1>
-                <p className="mt-3 max-w-[34em] text-lg text-tx2">
-                    Veja quanto cada deputado federal usou da cota parlamentar, com dados oficiais da Câmara.
-                </p>
-                <div className="mt-7 grid max-w-[460px] grid-cols-2 gap-2.5">
-                    <Link href="/ranking" className="button-link">
-                        Maior uso
-                    </Link>
-                    <Link href="/ranking?sentido=menor" className="button-link">
-                        Menor uso
-                    </Link>
+            <section className="bg-tint">
+                <div className="wrap pt-8 pb-7 wide:py-16">
+                    <h1 className="max-w-[820px] text-[34px] leading-[1.08] font-extrabold tracking-[-0.035em] wide:text-[56px]">
+                        Veja como cada deputado federal usa a cota parlamentar
+                    </h1>
+                    <p className="mt-3 text-[17px]">Dados oficiais da Câmara, fáceis de entender e de conferir.</p>
+                    <div className="mt-6 max-w-[640px]">
+                        <SearchField
+                            action="/"
+                            field="busca"
+                            label="Busque por nome, estado ou partido"
+                            value={search}
+                            otherFields={NO_FIELDS}
+                            text={text}
+                            onChange={setText}
+                            answered={answered}
+                            large
+                        />
+                        <SearchResults results={results} />
+                    </div>
+                </div>
+            </section>
+            <div className="wrap max-wide:pt-8">
+                <div className={pair}>
+                    <section>
+                        <h2 className="section-title">Veja o ranking</h2>
+                        <p className="mt-1.5 mb-4 text-tx2">
+                            Compare quanto cada deputado usou da cota-base do seu estado.
+                        </p>
+                        <div className="grid grid-cols-2 gap-2.5">
+                            <Link href="/ranking" className="button-link min-h-14">
+                                Maior uso
+                            </Link>
+                            <Link href="/ranking?sentido=menor" className="button-link min-h-14">
+                                Menor uso
+                            </Link>
+                        </div>
+                        <p className="mt-3.5 text-sm text-tx2">{NOT_A_JUDGEMENT}</p>
+                    </section>
+                    {overview && (
+                        <section className="section-line">
+                            <h2 className="section-title">Para onde foi a cota de todos os deputados</h2>
+                            <p className="mt-2.5 mb-5">
+                                De {monthOf(overview.first)} a {monthOf(overview.last)}, {integer(overview.deputies)}{' '}
+                                deputados usaram{' '}
+                                <strong className="whitespace-nowrap">{largeMoney(overview.usedCents)}</strong>.
+                            </p>
+                            <CategoryRows categories={categories} format={largeMoney} />
+                            <p className="mt-4.5 text-sm text-tx3">
+                                Só meses consolidados. Não inclui as lideranças partidárias.
+                            </p>
+                        </section>
+                    )}
+                </div>
+                <div className={pair}>
+                    <section className="section-line">
+                        <h2 className="section-title">O que é a cota parlamentar?</h2>
+                        <p className="mt-2.5">
+                            É o valor que cada deputado pode usar por mês em despesas do mandato, como passagens,
+                            escritório e combustível.
+                        </p>
+                        {quota && (
+                            <p className="mt-2.5">
+                                O valor muda conforme o estado, porque as passagens até Brasília têm preços diferentes.
+                                Hoje vai de <strong className="whitespace-nowrap">{money(quota.lowestCents)}</strong>{' '}
+                                {quota.lowestIn} a{' '}
+                                <strong className="whitespace-nowrap">{money(quota.highestCents)}</strong>{' '}
+                                {quota.highestIn}.
+                            </p>
+                        )}
+                        <p className="mt-2.5">
+                            Salário, verba de gabinete e emendas são outros recursos e não aparecem aqui.
+                        </p>
+                    </section>
+                    <section className="section-line">
+                        <h2 className="section-title">Por que confiar nos números</h2>
+                        <dl className="mt-1.5">
+                            {REASONS.map(([title, text]) => (
+                                <div key={title} className="border-b border-line py-3.5">
+                                    <dt className="font-bold">{title}</dt>
+                                    <dd className="text-tx2">{text}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </section>
                 </div>
             </div>
         </Layout>

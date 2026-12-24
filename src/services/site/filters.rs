@@ -2,7 +2,7 @@ use cota_core::category::Category;
 use cota_core::ranking::{Direction, Measure};
 use cota_core::timeline::{Month, Period, Timeline};
 
-use super::people::plain;
+use super::people::{plain, used_in};
 use super::states;
 use crate::support::encode;
 
@@ -27,6 +27,12 @@ pub struct ExpenseFilter {
     pub code: &'static str,
     pub label: &'static str,
     pub categories: &'static [Category],
+}
+
+impl ExpenseFilter {
+    pub fn used_cents(&self, category_cents: &[i64; Category::ALL.len()]) -> i64 {
+        used_in(self.categories, category_cents)
+    }
 }
 
 pub const EXPENSE_FILTERS: [ExpenseFilter; 6] = [

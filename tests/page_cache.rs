@@ -142,6 +142,8 @@ async fn combinations_of_filters_and_names_are_not_stored() {
         ("/ranking?uf=SP&despesa=outras", None),
         ("/ranking?nome=ana", None),
         ("/ranking?nome=ana&uf=SP", None),
+        ("/?busca=ana", None),
+        ("/?busca=a", Some("HIT")),
     ] {
         app.get(path).await.assert_ok();
         let second = app.get(path).await;

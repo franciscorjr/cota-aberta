@@ -9,7 +9,7 @@ import PeriodPicker from '../components/PeriodPicker';
 import UsageBar from '../components/UsageBar';
 import UsageChart, { type Bar } from '../components/UsageChart';
 import { integer, money, percent, settledText } from '../lib/format';
-import { OVER_QUOTA } from '../lib/texts';
+import { NOT_A_JUDGEMENT, OVER_QUOTA } from '../lib/texts';
 import type { Choice, PeriodChoices } from '../lib/types';
 
 interface Usage {
@@ -147,7 +147,7 @@ function Summary({ usage, period, status, usedCents, ofState, roles, periodsInOf
                     mensal que a Câmara define para cada estado.
                 </p>
                 {usage?.isAboveQuota && <p className="mb-2">{OVER_QUOTA}</p>}
-                <p>Usar menos não significa trabalhar melhor. Usar mais não indica irregularidade.</p>
+                <p>{NOT_A_JUDGEMENT}</p>
             </details>
             {roles.length > 0 && (
                 <div className="flex flex-col gap-2 rounded-md border border-tline bg-card p-3.5 text-sm">

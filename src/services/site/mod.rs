@@ -3,8 +3,10 @@
 pub mod choices;
 pub mod expenses;
 pub mod filters;
+pub mod overview;
 pub mod people;
 pub mod profile;
+pub mod quotas;
 pub mod ranking;
 pub mod search;
 pub mod states;
