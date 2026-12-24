@@ -216,11 +216,11 @@ Use deputados e históricos **inventados**.
 
 ## Pronto quando
 
-- [ ] CI verde.
-- [ ] Os dois comandos de conferência corretos na nuvem.
-- [ ] Cada job em menos de 60 segundos na nuvem.
-- [ ] A segunda execução resulta em `unchanged`.
-- [ ] O cadastro original está no bucket privado.
+- [x] CI verde.
+- [x] Os dois comandos de conferência corretos na nuvem.
+- [x] Cada job em menos de 60 segundos na nuvem.
+- [x] A segunda execução resulta em `unchanged`.
+- [x] O cadastro original está no bucket privado.
 
 ## Pare e me mostre se
 
@@ -265,3 +265,17 @@ Quando a cadeira troca de mãos no mesmo dia, a Câmara dá a cota daquele dia a
 - **Soma diária de deputados em exercício,** sem contar o dia da saída: de 504, em 30/7/2025, a 514, em 31/12/2024.
 - **Banco:** 329 MB, dos quais cerca de 19 MB são das tabelas novas.
 - **Memória:** pico de 109 MiB do processo, com os arquivos de despesas já importados.
+
+### Na nuvem, em 23/12/2026
+
+Commit `3f7924e`. `expenses:verify` e `quota:verify` terminaram com código 0, sem nenhuma diferença.
+
+| Execução | Resultado | Tempo total |
+|---|---|---:|
+| 3 | `published`: versão 2, consolidada até ago/2026 | 61 s |
+| 4 | `unchanged`, com o cadastro reaproveitado | 60 s |
+
+- **Cadastro:** 649 deputados e 2.956 eventos.
+- **Jobs:** a lista, as cinco partes e o fechamento somaram cerca de 55 segundos. Portanto, cada um ficou abaixo de 60 segundos.
+- **Alertas:** um só, o das 10 pessoas com despesa e sem exercício na 57ª.
+- **Arquivo:** o cadastro foi guardado no bucket privado, sem erro.
