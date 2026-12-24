@@ -426,6 +426,7 @@ Regras:
 - O único script embutido é o que escolhe o tema antes de a página aparecer. Ele é liberado pelo hash, e não por nonce, porque o HTML fica em cache e o nonce seria o mesmo para todos. Se o script mudar, um teste falha e mostra o hash novo. `script-src` nunca recebe `'unsafe-inline'`.
 - A única exceção é `style-src-attr 'unsafe-inline'`, porque a largura e a altura das barras dos gráficos vêm no atributo `style`. Ela não libera a tag `<style>`: o estilo da barra de carregamento do Inertia fica em `app.css`.
 - Em desenvolvimento, com o servidor do Vite ligado, a `Content-Security-Policy` não é enviada, porque o Vite embute scripts e estilos que mudam sempre. Os outros cabeçalhos continuam.
+- Na nuvem, a Cloudflare insere em cada página um script de detecção de robôs (`/cdn-cgi/challenge-platform/`). A `Content-Security-Policy` o bloqueia de propósito, e o aviso no console é esperado. Não acrescente exceção para ele.
 - `/up`, que só a hospedagem consulta, é respondida pelo framework antes desses cabeçalhos. Ela não tem dados nem script.
 
 ### Entradas maliciosas
