@@ -248,9 +248,9 @@ Use deputados inventados.
 - [x] Período padrão, janeiro de 2027 em `57` e as duas legislaturas.
 - [ ] Período padrão do perfil de quem só exerceu em 2023, só em 2024, só em 2026 e só em meses não consolidados.
 - [ ] Documento fictício e CPF mascarado nunca juntam fornecedores de nomes diferentes.
-- [ ] URL normalizada, valor inválido e página além da última.
-- [ ] Filtro de estado ou partido mantém a posição; o de despesa muda.
-- [ ] Partido de quem trocou e de quem saiu antes do fim.
+- [x] URL normalizada, valor inválido e página além da última.
+- [x] Filtro de estado ou partido mantém a posição; o de despesa muda.
+- [x] Partido de quem trocou e de quem saiu antes do fim.
 - [ ] Percentual exibido de 100,0% não mostra o aviso; 100,1% mostra.
 - [ ] Todos os casos especiais do perfil.
 - [ ] 301 para o nome certo e 404 para quem não tem mandato, sem guardar no cache.

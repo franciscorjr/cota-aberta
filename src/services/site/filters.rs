@@ -1,0 +1,185 @@
+use cota_core::category::Category;
+use cota_core::ranking::{Direction, Measure};
+use cota_core::timeline::{Period, Timeline};
+
+use super::states;
+use crate::support::encode;
+
+/// The ranking's URL parameters, as the visitor sent them.
+#[laravel::query]
+#[derive(Clone, Debug, Default)]
+pub struct RankingQuery {
+    pub periodo: Option<String>,
+    pub ordem: Option<String>,
+    pub sentido: Option<String>,
+    pub uf: Option<String>,
+    pub partido: Option<String>,
+    pub despesa: Option<String>,
+    pub pagina: Option<String>,
+}
+
+/// The six kinds of expense the ranking can be made of. Flights include the ones of official
+/// missions, which very few deputies have.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExpenseFilter {
+    pub code: &'static str,
+    pub label: &'static str,
+    pub categories: &'static [Category],
+}
+
+pub const EXPENSE_FILTERS: [ExpenseFilter; 6] = [
+    ExpenseFilter {
+        code: "passagens",
+        label: "Passagens aéreas",
+        categories: &[Category::AirTravel, Category::OfficialMissionTravel],
+    },
+    ExpenseFilter {
+        code: "divulgacao",
+        label: "Divulgação do mandato",
+        categories: &[Category::Publicity],
+    },
+    ExpenseFilter {
+        code: "escritorio",
+        label: "Escritório de apoio",
+        categories: &[Category::SupportOffice],
+    },
+    ExpenseFilter {
+        code: "veiculos",
+        label: "Aluguel de veículos",
+        categories: &[Category::VehicleRental],
+    },
+    ExpenseFilter {
+        code: "combustiveis",
+        label: "Combustíveis",
+        categories: &[Category::Fuel],
+    },
+    ExpenseFilter {
+        code: "outras",
+        label: "Outras despesas",
+        categories: &[Category::Other],
+    },
+];
+
+pub const MEASURES: [(&str, &str, Measure); 3] = [
+    ("percentual", "Percentual da cota-base", Measure::QuotaShare),
+    ("total", "Total usado", Measure::TotalUsed),
+    ("media", "Média por mês no cargo", Measure::MonthlyAverage),
+];
+
+pub const DIRECTIONS: [(&str, &str, Direction); 2] = [
+    ("maior", "Maior uso", Direction::HighestUse),
+    ("menor", "Menor uso", Direction::LowestUse),
+];
+
+/// Valid filters. Only the party and the page still depend on the data.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RankingFilters {
+    pub period: Period,
+    pub measure: Measure,
+    pub direction: Direction,
+    pub state: Option<&'static str>,
+    pub party: Option<String>,
+    pub expense: Option<ExpenseFilter>,
+    pub page: usize,
+}
+
+impl RankingFilters {
+    pub fn new(period: Period) -> Self {
+        Self {
+            period,
+            measure: Measure::QuotaShare,
+            direction: Direction::HighestUse,
+            state: None,
+            party: None,
+            expense: None,
+            page: 1,
+        }
+    }
+
+    /// Drops every invalid value, which leaves the default in its place.
+    pub fn read(query: RankingQuery, timeline: &Timeline) -> Self {
+        let of = |value: Option<String>| value.unwrap_or_default();
+        let (measure, direction, state, expense) =
+            (of(query.ordem), of(query.sentido), of(query.uf), of(query.despesa));
+
+        Self {
+            period: read_period(query.periodo.as_deref(), timeline).unwrap_or(timeline.default_period()),
+            measure: MEASURES
+                .iter()
+                .find(|(code, ..)| *code == measure)
+                .map_or(Measure::QuotaShare, |(.., measure)| *measure),
+            direction: DIRECTIONS
+                .iter()
+                .find(|(code, ..)| *code == direction)
+                .map_or(Direction::HighestUse, |(.., direction)| *direction),
+            state: states::STATES.iter().map(|(code, _)| *code).find(|code| *code == state),
+            party: query.partido,
+            expense: EXPENSE_FILTERS.into_iter().find(|filter| filter.code == expense),
+            page: read_page(query.pagina.as_deref()),
+        }
+    }
+
+    /// The only URL of these filters. Values equal to the default are left out.
+    pub fn url(&self, timeline: &Timeline) -> String {
+        let measure = MEASURES.iter().find(|(.., measure)| *measure == self.measure);
+        let direction = DIRECTIONS.iter().find(|(.., direction)| *direction == self.direction);
+
+        url_with(
+            "/ranking",
+            [
+                (
+                    "periodo",
+                    (self.period != timeline.default_period()).then(|| self.period.to_string()),
+                ),
+                (
+                    "ordem",
+                    measure
+                        .filter(|_| self.measure != Measure::QuotaShare)
+                        .map(|(code, ..)| (*code).into()),
+                ),
+                (
+                    "sentido",
+                    direction
+                        .filter(|_| self.direction != Direction::HighestUse)
+                        .map(|(code, ..)| (*code).into()),
+                ),
+                ("uf", self.state.map(Into::into)),
+                ("partido", self.party.clone()),
+                ("despesa", self.expense.map(|filter| filter.code.into())),
+                ("pagina", (self.page > 1).then(|| self.page.to_string())),
+            ],
+        )
+    }
+
+    /// How many of the state, the party and the kind of expense are chosen.
+    pub fn count(&self) -> usize {
+        usize::from(self.state.is_some()) + usize::from(self.party.is_some()) + usize::from(self.expense.is_some())
+    }
+}
+
+/// Reads a period the site has.
+pub fn read_period(value: Option<&str>, timeline: &Timeline) -> Option<Period> {
+    Period::parse(value?).filter(|period| timeline.has(*period))
+}
+
+pub fn read_page(value: Option<&str>) -> usize {
+    value
+        .filter(|text| text.bytes().all(|byte| byte.is_ascii_digit()))
+        .and_then(|text| text.parse().ok())
+        .filter(|page| *page > 0)
+        .unwrap_or(1)
+}
+
+/// A path with the parameters that have a value, in the given order.
+pub fn url_with<const N: usize>(path: &str, parameters: [(&str, Option<String>); N]) -> String {
+    let query: Vec<_> = parameters
+        .into_iter()
+        .filter_map(|(name, value)| Some(format!("{name}={}", encode(&value?))))
+        .collect();
+
+    if query.is_empty() {
+        path.into()
+    } else {
+        format!("{path}?{}", query.join("&"))
+    }
+}

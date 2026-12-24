@@ -1,5 +1,5 @@
 /// How the site groups the Chamber's expense codes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Category {
     Publicity,
     AirTravel,
@@ -37,6 +37,21 @@ pub const ASSIGNED_CODES: [(i32, Category); 22] = [
 ];
 
 impl Category {
+    pub const ALL: [Self; 7] = [
+        Self::Publicity,
+        Self::AirTravel,
+        Self::OfficialMissionTravel,
+        Self::VehicleRental,
+        Self::SupportOffice,
+        Self::Fuel,
+        Self::Other,
+    ];
+
+    #[must_use]
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|category| category.as_str() == code)
+    }
+
     /// The category of a code. The Chamber may create new codes, which count as other expenses.
     #[must_use]
     pub fn of(code: i32) -> Self {
@@ -78,6 +93,15 @@ mod tests {
     fn only_the_listed_codes_are_known() {
         assert!([1, 3, 5, 9, 120, 145, 996, 998, 999].into_iter().all(is_known));
         assert!(![0, 2, 997, 1000].into_iter().any(is_known));
+    }
+
+    #[test]
+    fn stored_codes_are_read_back() {
+        for (index, category) in Category::ALL.into_iter().enumerate() {
+            assert_eq!(Category::from_code(category.as_str()), Some(category));
+            assert_eq!(category as usize, index);
+        }
+        assert_eq!(Category::from_code("travel"), None);
     }
 
     #[test]

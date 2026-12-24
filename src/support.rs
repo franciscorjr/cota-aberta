@@ -12,6 +12,18 @@ pub fn hex(bytes: &[u8]) -> String {
     })
 }
 
+/// Encodes a value of a URL's query string.
+pub fn encode(value: &str) -> String {
+    value.bytes().fold(String::new(), |mut encoded, byte| {
+        if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
+            encoded.push(char::from(byte));
+        } else {
+            let _ = write!(encoded, "%{byte:02X}");
+        }
+        encoded
+    })
+}
+
 /// Compresses into the gzip format (RFC 1952). A ZIP entry holds the same compressed data, so only
 /// the header and the trailer differ. Equal contents give equal files.
 pub fn gzip(content: &[u8]) -> ZipResult<Vec<u8>> {
