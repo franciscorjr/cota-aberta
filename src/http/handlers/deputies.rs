@@ -45,7 +45,9 @@ pub async fn show(Params(deputy): Params<String>, Query(query): Query<ProfileQue
             page_head(&title, &description, &url).await?
         }
     };
-    context::add_hidden(CANONICAL_URL, url);
+    // A shared link keeps its period in the address bar, and has its own entry in the cache...
+    let is_chosen = read_period(query.periodo.as_deref(), &timeline).is_some();
+    context::add_hidden(CANONICAL_URL, if is_chosen { record.shared_url(period) } else { url });
     // Some networks open this address instead of the one that was sent, and the default period changes...
     head::merge(head.meta("og:url", site.absolute(&record.shared_url(period))));
 

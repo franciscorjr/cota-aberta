@@ -176,21 +176,37 @@ async fn only_the_right_address_of_a_deputy_is_stored() {
         for path in [
             "/deputados/900001-x".to_owned(),
             "/deputados/1-x".to_owned(),
-            format!("{address}?periodo=2023"),
+            "/deputados/900001-x?periodo=2023".to_owned(),
             format!("{address}/despesas"),
+            format!("{address}/compartilhar"),
             "/fornecedores/12345678000195".to_owned(),
         ] {
             app.get(&path).await;
             let second = app.get(&path).await;
             assert_ne!(second.header("X-Page-Cache"), Some("HIT"), "{path}");
         }
-        for path in [address.clone(), format!("{address}?periodo=57")] {
+        // The default period has its own entry when it is written, as in every shared link.
+        for path in [
+            address.clone(),
+            format!("{address}?periodo=2023"),
+            format!("{address}?periodo=57"),
+        ] {
             app.get(&path).await.assert_ok().assert_header("X-Page-Cache", "MISS");
-            app.get(format!("{path}{}a=b", if path.contains('?') { '&' } else { '?' }))
-                .await
-                .assert_header("X-Page-Cache", "HIT")
-                .assert_dont_see("a=b");
+            app.get(format!(
+                "{path}{}fbclid=abc&utm_source=rede",
+                if path.contains('?') { '&' } else { '?' }
+            ))
+            .await
+            .assert_header("X-Page-Cache", "HIT")
+            .assert_dont_see("fbclid")
+            .assert_dont_see("utm_source")
+            .assert_see(&format!(r#""url":"{path}""#));
         }
+        // An invalid period is the page without one, and has no entry of its own.
+        app.get(format!("{address}?periodo=1999"))
+            .await
+            .assert_header("X-Page-Cache", "HIT")
+            .assert_see(&format!(r#""url":"{address}""#));
     })
     .await;
 }
