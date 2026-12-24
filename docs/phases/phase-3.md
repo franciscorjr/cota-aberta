@@ -287,14 +287,24 @@ As capturas não vão para o repositório.
 
 Tempos medidos no próprio Mac, com o HTML gerado no servidor.
 
+### Resultado na nuvem em 23/12/2026
+
+Commit `0a1632a`.
+
+| Item | Resultado |
+|---|---|
+| `expenses:verify` e `quota:verify` | Código 0, sem nenhuma diferença |
+| Execução 5 | `published` em 76 segundos, versão 3 |
+| Ranking e perfil | `X-Page-Cache: MISS` na primeira visita e `HIT` na segunda |
+
 ## Pronto quando
 
-- [ ] CI verde.
-- [ ] `expenses:verify` e `quota:verify` corretos na nuvem.
-- [ ] Ranking, perfil e despesas com dados reais, nos dois temas, no celular e no computador.
-- [ ] Todo filtro gera um link que abre a mesma tela.
-- [ ] Segunda visita ao ranking e ao perfil com `X-Page-Cache: HIT`.
-- [ ] Segunda execução da importação resulta em `unchanged`.
+- [x] CI verde.
+- [x] `expenses:verify` e `quota:verify` corretos na nuvem.
+- [x] Ranking, perfil e despesas com dados reais, nos dois temas, no celular e no computador.
+- [x] Todo filtro gera um link que abre a mesma tela.
+- [x] Segunda visita ao ranking e ao perfil com `X-Page-Cache: HIT`.
+- [x] Segunda execução da importação resulta em `unchanged`.
 
 ## Pare e me mostre se
 
