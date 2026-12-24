@@ -1,5 +1,4 @@
 use laravel::console::{Console, command};
-use laravel::time::tz::TimeZone;
 
 use crate::services::ingestion::snapshots;
 use crate::services::reference::{self, Outcome};
@@ -41,9 +40,8 @@ pub async fn quota_verify(console: &mut Console) -> laravel::Result<u8> {
         };
         console.line(format!("[{outcome}] {}", check.text));
     }
-    let published_on = version.published_at.to_zoned_datetime(TimeZone::UTC).date();
     if let Some([(fewest_on, fewest), (most_on, most)]) =
-        reference::seats_range(registry_import_id, published_on).await?
+        reference::seats_range(registry_import_id, version.calculated_on).await?
     {
         console.line(format!(
             "Deputies in office by day: from {fewest} on {fewest_on} to {most} on {most_on}."

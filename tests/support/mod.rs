@@ -22,8 +22,8 @@ pub async fn publish_empty() {
              INSERT INTO registry_imports (sha256, deputy_count, event_count, archive_path, status, collected_at)
              VALUES ('', 0, 0, '', 'ready', '2026-12-24T09:00:00Z') RETURNING id
          )
-         INSERT INTO snapshots (run_id, published_at, registry_import_id, settled_until)
-         SELECT run.id, '2026-12-24T09:01:00Z', registry.id, '2026-08-01' FROM run, registry"
+         INSERT INTO snapshots (run_id, published_at, registry_import_id, settled_until, calculated_on)
+         SELECT run.id, '2026-12-24T09:01:00Z', registry.id, '2026-08-01', '2026-12-24' FROM run, registry"
     )
     .insert()
     .await

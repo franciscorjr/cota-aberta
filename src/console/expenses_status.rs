@@ -48,7 +48,8 @@ pub async fn expenses_status(console: &mut Console) -> laravel::Result<()> {
         return Ok(());
     };
     console.new_line();
-    console.line(format!("Last run: {} ({}).", run.id, run.status.as_str()));
+    let kind = if run.is_rebuild { ", rebuild" } else { "" };
+    console.line(format!("Last run: {} ({}{kind}).", run.id, run.status.as_str()));
     console.line(format!("Started at {}.", run.started_at));
     if let Some(finished_at) = run.finished_at {
         console.line(format!("Finished at {finished_at}."));

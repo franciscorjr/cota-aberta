@@ -4,6 +4,7 @@ pub mod expenses_import;
 pub mod expenses_status;
 pub mod expenses_verify;
 pub mod quota_verify;
+pub mod snapshots_rebuild;
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {

@@ -36,6 +36,8 @@ pub struct Run {
     pub accepted_reason: Option<String>,
     pub accepted_csv_sha256: Option<String>,
     pub registry_import_id: Option<i64>,
+    /// Whether it only calculated the version on the air again, without checking the Chamber.
+    pub is_rebuild: bool,
 }
 
 impl Run {
@@ -209,6 +211,15 @@ pub struct AcceptedVariation {
 
 /// Starts a run and returns its ID, or `None` while another one is active.
 pub async fn start(accepted: Option<AcceptedVariation>) -> laravel::Result<Option<i64>> {
+    begin(accepted, false).await
+}
+
+/// Starts a run that downloads nothing. The rules are the ones of [`start`].
+pub async fn start_rebuild() -> laravel::Result<Option<i64>> {
+    begin(None, true).await
+}
+
+async fn begin(accepted: Option<AcceptedVariation>, is_rebuild: bool) -> laravel::Result<Option<i64>> {
     let now = laravel::now();
     let stale_before = now.minus(STALE_AFTER_MINUTES.minutes()).timestamp();
     let started_at = now.timestamp();
@@ -227,8 +238,9 @@ pub async fn start(accepted: Option<AcceptedVariation>) -> laravel::Result<Optio
         .await?;
 
         db::query!(
-            "INSERT INTO ingestion_runs (status, started_at, accepted_year, accepted_reason, accepted_csv_sha256)
-             VALUES ('running', {started_at}, {year}, {reason}, {csv_sha256})
+            "INSERT INTO ingestion_runs (status, started_at, accepted_year, accepted_reason, accepted_csv_sha256,
+                                         is_rebuild)
+             VALUES ('running', {started_at}, {year}, {reason}, {csv_sha256}, {is_rebuild})
              ON CONFLICT DO NOTHING
              RETURNING id"
         )

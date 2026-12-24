@@ -286,6 +286,8 @@ Roda às 09:00 UTC (5h em Manaus, 6h em Brasília).
 7. **Publicar:** troca `current_snapshot` em uma transação.
 8. **Aquecer:** gera a página inicial, os rankings principais e os perfis mais prováveis.
 
+`snapshots:rebuild` publica uma versão nova com as importações, o cadastro e a data de cálculo da versão no ar, sem baixar nada, quando a regra de cálculo mudou. Segue a regra de uma execução por vez e não muda a data de "verificados em", porque nada foi conferido na Câmara.
+
 Se nada mudou, inclusive o último mês consolidado, nenhuma versão é criada, mas o site registra a data da verificação. Uma regra de cálculo nova conta como mudança.
 
 **Limite importante:** a fila Flex encerra jobs em 90 segundos. Defina o timeout do job explicitamente, pois o padrão é 60. Se um ano não couber, divida em blocos de linhas. Todos os jobs podem ser repetidos sem duplicar dados.

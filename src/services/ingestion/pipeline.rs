@@ -4,7 +4,7 @@ use laravel::{db, storage};
 
 use super::errors::{ImportError, Rule};
 use super::runs::{self, AcceptedVariation, RunNotActive, RunStatus};
-use super::snapshots::{RegistryNotImported, YearNotImported, expected_years};
+use super::snapshots::{self, NothingToRebuild, RegistryNotImported, YearNotImported, expected_years};
 use crate::jobs::import_year::ImportYear;
 use crate::jobs::publish_snapshot::PublishSnapshot;
 use crate::jobs::registry::{CloseRegistry, CollectRoles, ListDeputies};
@@ -78,6 +78,40 @@ pub async fn start(accepted: Option<AcceptedVariation>) -> laravel::Result<i64> 
     Ok(run_id)
 }
 
+/// Calculates the version on the air again, without downloading anything. Returns the run, or `None`
+/// when its rules are already the current ones.
+pub async fn rebuild() -> laravel::Result<Option<i64>> {
+    if !snapshots::is_outdated().await? {
+        return Ok(None);
+    }
+
+    let run_id = runs::start_rebuild().await?.ok_or(StartError::AlreadyRunning)?;
+    if let Err(error) = snapshots::rebuild(run_id).await {
+        runs::finish(run_id, RunStatus::Failed, Some(&reason(&error))).await?;
+        return Err(error);
+    }
+
+    Ok(Some(run_id))
+}
+
+/// Why a run ended. Only these messages are known to carry nothing from the files.
+pub fn reason(error: &laravel::Error) -> String {
+    if error.is::<ImportError>()
+        || error.is::<RegistryError>()
+        || error.is::<YearNotImported>()
+        || error.is::<RegistryNotImported>()
+        || error.is::<NothingToRebuild>()
+        || error.is::<NoBaseQuota>()
+        || error.is::<RunNotActive>()
+        || error.is::<StartError>()
+        || error.is::<JobTimedOut>()
+    {
+        error.to_string()
+    } else {
+        "unexpected error".into()
+    }
+}
+
 /// How long a run can take when every job uses all its attempts.
 pub fn worst_case_seconds(years: usize, registry_parts: usize) -> i64 {
     const LIST_ROLES_CLOSE_AND_PUBLISH: usize = 4;
@@ -102,20 +136,7 @@ impl EndRun {
             _ if matches!(error.downcast_ref(), Some(RegistryError::Rejected(_))) => RunStatus::Rejected,
             _ => RunStatus::Failed,
         };
-        // Only these messages are known to carry nothing from the files...
-        let reason = if error.is::<ImportError>()
-            || error.is::<RegistryError>()
-            || error.is::<YearNotImported>()
-            || error.is::<RegistryNotImported>()
-            || error.is::<NoBaseQuota>()
-            || error.is::<RunNotActive>()
-            || error.is::<JobTimedOut>()
-        {
-            error.to_string()
-        } else {
-            "unexpected error".into()
-        };
-        runs::finish(self.run_id, status, Some(&reason)).await?;
+        runs::finish(self.run_id, status, Some(&reason(error))).await?;
 
         Ok(())
     }

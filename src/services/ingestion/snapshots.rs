@@ -9,7 +9,7 @@ use super::importer::{LOCK_TIMEOUT, partition_name};
 use super::runs::{self, Alert, Run, RunStatus};
 use super::validation::{Content, Totals};
 use crate::services::calculation::{self, BaseQuotas};
-use crate::services::registry::content::civil_date;
+use crate::services::registry::content::{civil_date, date};
 use crate::services::registry::parts::FIRST_LEGISLATURE;
 use crate::services::site::{overview, people, version};
 use crate::services::suppliers;
@@ -30,6 +30,10 @@ pub struct YearNotImported(pub i32);
 #[error("no validated registry to publish")]
 pub struct RegistryNotImported;
 
+#[derive(Debug, thiserror::Error)]
+#[error("there is no version with a registry to rebuild")]
+pub struct NothingToRebuild;
+
 /// What a version is made of, besides its expenses. Versions older than the registry have none.
 #[derive(Debug, Default, PartialEq, db::FromRow)]
 struct Basis {
@@ -38,6 +42,17 @@ struct Basis {
     settled_until: Option<civil::Date>,
     base_quotas_sha256: Option<String>,
     calculation: Option<i32>,
+}
+
+impl Basis {
+    fn new(registry_import_id: i64, quotas: &BaseQuotas, day: Date) -> Self {
+        Self {
+            registry_import_id: Some(registry_import_id),
+            settled_until: settled_until(day).map(civil_date),
+            base_quotas_sha256: Some(quotas.sha256.clone()),
+            calculation: Some(CALCULATION),
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, db::FromRow)]
@@ -52,6 +67,8 @@ pub struct Version {
     pub published_at: Timestamp,
     pub registry_import_id: Option<i64>,
     pub settled_until: Option<civil::Date>,
+    /// The day its rules apply to.
+    pub calculated_on: civil::Date,
 }
 
 #[derive(Debug, db::FromRow)]
@@ -67,7 +84,7 @@ pub struct PublishedImport {
 /// The version on the air.
 pub async fn current() -> laravel::Result<Option<Version>> {
     db::query!(
-        "SELECT id, published_at, registry_import_id, settled_until FROM snapshots
+        "SELECT id, published_at, registry_import_id, settled_until, calculated_on FROM snapshots
          WHERE id = (SELECT snapshot_id FROM current_snapshot)"
     )
     .select_one_as()
@@ -135,14 +152,55 @@ pub async fn publish(run_id: i64) -> laravel::Result<()> {
         RunStatus::Published | RunStatus::Unchanged
     ) {
         let status = switch_version(run_id).await?;
-        tracing::info!(run_id, ?status, "Ingestion run finished");
-        // The version is already on the air, with or without the cache...
-        if let Err(error) = update_cache(status).await {
-            tracing::warn!(run_id, %error, "The cache could not be updated");
-        }
+        announce(run_id, status).await;
     }
 
     prune(run_id).await
+}
+
+/// Whether the version on the air was calculated by older rules.
+pub async fn is_outdated() -> laravel::Result<bool> {
+    let version = current().await?.ok_or(NothingToRebuild)?;
+    if version.registry_import_id.is_none() {
+        return Err(NothingToRebuild.into());
+    }
+
+    Ok(basis_of(Some(version.id)).await?.calculation != Some(CALCULATION))
+}
+
+/// Calculates the version on the air again, from the same imports and registry and for the same day,
+/// so that no month settles without new files.
+pub async fn rebuild(run_id: i64) -> laravel::Result<()> {
+    db::transaction(async |_| {
+        runs::lock_active(run_id).await?;
+        let current = lock_current().await?;
+        let version = self::current().await?.ok_or(NothingToRebuild)?;
+        let registry_import_id = ready_registry(version.registry_import_id).await?;
+        let imports = imports_of(current).await?;
+        let quotas = BaseQuotas::load().await?;
+
+        put_on_air(
+            run_id,
+            &imports,
+            registry_import_id,
+            &quotas,
+            date(version.calculated_on),
+        )
+        .await?;
+        runs::finish(run_id, RunStatus::Published, None).await
+    })
+    .await?;
+    announce(run_id, RunStatus::Published).await;
+
+    prune(run_id).await
+}
+
+async fn announce(run_id: i64, status: RunStatus) {
+    tracing::info!(run_id, ?status, "Ingestion run finished");
+    // The version is already on the air, with or without the cache...
+    if let Err(error) = update_cache(status).await {
+        tracing::warn!(run_id, %error, "The cache could not be updated");
+    }
 }
 
 async fn update_cache(status: RunStatus) -> laravel::Result<()> {
@@ -160,10 +218,7 @@ async fn update_cache(status: RunStatus) -> laravel::Result<()> {
 async fn switch_version(run_id: i64) -> laravel::Result<RunStatus> {
     db::transaction(async |_| {
         let run = runs::lock_active(run_id).await?;
-        let current: Option<i64> = db::query!("SELECT snapshot_id FROM current_snapshot FOR UPDATE")
-            .select_one_as::<Option<i64>>()
-            .await?
-            .flatten();
+        let current = lock_current().await?;
 
         let imports: Vec<YearImport> = db::query!(
             "SELECT chosen.year, chosen.import_id FROM ingestion_run_imports chosen
@@ -180,28 +235,14 @@ async fn switch_version(run_id: i64) -> laravel::Result<RunStatus> {
             }
         }
 
-        let registry_import_id = ready_registry(&run).await?;
+        let registry_import_id = ready_registry(run.registry_import_id).await?;
         let quotas = BaseQuotas::load().await?;
-        let settled_until = settled_until(run.date());
-        let basis = Basis {
-            registry_import_id: Some(registry_import_id),
-            settled_until: settled_until.map(civil_date),
-            base_quotas_sha256: Some(quotas.sha256.clone()),
-            calculation: Some(CALCULATION),
-        };
+        let basis = Basis::new(registry_import_id, &quotas, run.date());
 
         let status = if imports == imports_of(current).await? && basis == basis_of(current).await? {
             RunStatus::Unchanged
         } else {
-            let snapshot_id = create_version(run_id, &imports, &basis).await?;
-            for alert in calculation::calculate(snapshot_id, registry_import_id, &quotas, run.date()).await? {
-                tracing::warn!(run_id, ?alert, "The calculation needs attention");
-                runs::alert(run_id, &alert).await?;
-            }
-            suppliers::calculate(snapshot_id, registry_import_id, settled_until, run.date()).await?;
-            db::query!("UPDATE current_snapshot SET snapshot_id = {snapshot_id}")
-                .update()
-                .await?;
+            put_on_air(run_id, &imports, registry_import_id, &quotas, run.date()).await?;
             RunStatus::Published
         };
         runs::finish(run_id, status, None).await?;
@@ -209,6 +250,35 @@ async fn switch_version(run_id: i64) -> laravel::Result<RunStatus> {
         Ok(status)
     })
     .await
+}
+
+async fn lock_current() -> laravel::Result<Option<i64>> {
+    Ok(db::query!("SELECT snapshot_id FROM current_snapshot FOR UPDATE")
+        .select_one_as::<Option<i64>>()
+        .await?
+        .flatten())
+}
+
+/// Creates and calculates a version by the rules of a day, and makes it the current one.
+async fn put_on_air(
+    run_id: i64,
+    imports: &[YearImport],
+    registry_import_id: i64,
+    quotas: &BaseQuotas,
+    day: Date,
+) -> laravel::Result<()> {
+    let basis = Basis::new(registry_import_id, quotas, day);
+    let snapshot_id = create_version(run_id, imports, &basis, day).await?;
+    for alert in calculation::calculate(snapshot_id, registry_import_id, quotas, day).await? {
+        tracing::warn!(run_id, ?alert, "The calculation needs attention");
+        runs::alert(run_id, &alert).await?;
+    }
+    suppliers::calculate(snapshot_id, registry_import_id, settled_until(day), day).await?;
+    db::query!("UPDATE current_snapshot SET snapshot_id = {snapshot_id}")
+        .update()
+        .await?;
+
+    Ok(())
 }
 
 pub async fn imports_of(snapshot_id: Option<i64>) -> laravel::Result<Vec<YearImport>> {
@@ -225,10 +295,8 @@ fn settled_until(today: Date) -> Option<Date> {
     (month >= legislature_days(FIRST_LEGISLATURE).0).then_some(month)
 }
 
-/// Locks the registry the run validated, so that it can't be removed before the version uses it.
-async fn ready_registry(run: &Run) -> laravel::Result<i64> {
-    let registry_import_id = run.registry_import_id;
-
+/// Locks a validated registry, so that it can't be removed before the version uses it.
+async fn ready_registry(registry_import_id: Option<i64>) -> laravel::Result<i64> {
     db::query!("SELECT id FROM registry_imports WHERE id = {registry_import_id} AND status = 'ready' FOR SHARE")
         .select_one_as::<i64>()
         .await?
@@ -245,13 +313,14 @@ async fn basis_of(snapshot_id: Option<i64>) -> laravel::Result<Basis> {
     Ok(basis.unwrap_or_default())
 }
 
-async fn create_version(run_id: i64, imports: &[YearImport], basis: &Basis) -> laravel::Result<i64> {
+async fn create_version(run_id: i64, imports: &[YearImport], basis: &Basis, day: Date) -> laravel::Result<i64> {
     let published_at = laravel::now().timestamp();
+    let calculated_on = civil_date(day);
     let snapshot_id: i64 = db::query!(
         "INSERT INTO snapshots (run_id, published_at, registry_import_id, settled_until, base_quotas_sha256,
-                                calculation)
+                                calculation, calculated_on)
          VALUES ({run_id}, {published_at}, {basis.registry_import_id}, {basis.settled_until},
-                 {basis.base_quotas_sha256}, {basis.calculation})
+                 {basis.base_quotas_sha256}, {basis.calculation}, {calculated_on})
          RETURNING id"
     )
     .insert_returning_id()

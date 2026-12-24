@@ -237,10 +237,10 @@ pub async fn published(snapshot_id: i64) -> laravel::Result<Published> {
 /// The days with the fewest and the most deputies in office, until the version was published.
 pub async fn seats_range(
     registry_import_id: i64,
-    published_on: laravel::time::civil::Date,
+    until: laravel::time::civil::Date,
 ) -> laravel::Result<Option<[(Date, usize); 2]>> {
     let exercises = stored_exercises(registry_import_id).await?;
-    let days: Vec<_> = seats_held(&exercises, date(published_on)).collect();
+    let days: Vec<_> = seats_held(&exercises, date(until)).collect();
     let fewest = days.iter().min_by_key(|(_, seats)| *seats);
     let most = days.iter().max_by_key(|(_, seats)| *seats);
 

@@ -58,8 +58,8 @@ async fn assert_rejected(app: &Application, registry: &Registry, reason: &str) {
 /// has these days in office.
 async fn publish(run_id: i64, registry_import_id: Option<i64>, april: i16) {
     let snapshot_id: Option<i64> = db::query!(
-        "INSERT INTO snapshots (run_id, published_at, registry_import_id, settled_until)
-         VALUES ({run_id}, now(), {registry_import_id}, '2023-04-01') RETURNING id"
+        "INSERT INTO snapshots (run_id, published_at, registry_import_id, settled_until, calculated_on)
+         VALUES ({run_id}, now(), {registry_import_id}, '2023-04-01', now()::date) RETURNING id"
     )
     .insert_returning_id()
     .await

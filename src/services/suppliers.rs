@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use cota_core::period::{Date, legislature, legislature_days};
 use cota_core::supplier::Document;
 use laravel::db::{self, AssertSqlSafe, values};
-use laravel::time::tz::TimeZone;
 use serde_json::json;
 
 use super::calculation::{BLOCK_ROWS, category_sql};
@@ -97,7 +96,6 @@ pub async fn received(version: &Version, years: (i32, i32), last: (i32, u8)) -> 
     let (Some(registry_import_id), Some(settled_until)) = (version.registry_import_id, version.settled_until) else {
         return Ok(Vec::new());
     };
-    let published_on = date(version.published_at.to_zoned_datetime(TimeZone::UTC).date());
 
     db::default_connection()?
         .query(AssertSqlSafe(format!(
@@ -116,7 +114,7 @@ pub async fn received(version: &Version, years: (i32, i32), last: (i32, u8)) -> 
                    HAVING sum(entries) > 0) deputies
              GROUP BY 1",
             version = version.id,
-            expenses = expenses_sql(version.id, registry_import_id, published_on),
+            expenses = expenses_sql(version.id, registry_import_id, date(version.calculated_on)),
             first = years.0,
             last_year = years.1,
             until_year = last.0,

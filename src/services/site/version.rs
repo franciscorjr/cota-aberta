@@ -15,7 +15,7 @@ use crate::services::registry::parts::FIRST_LEGISLATURE;
 pub struct Version {
     pub snapshot_id: i64,
     pub registry_import_id: i64,
-    /// The last run that published a version or found nothing new.
+    /// The last run that checked the Chamber and published a version or found nothing new.
     pub run_id: i64,
     /// The day of that run, in Brasília.
     pub verified_on: civil::Date,
@@ -29,7 +29,7 @@ struct Row {
     snapshot_id: i64,
     registry_import_id: i64,
     settled_until: Option<civil::Date>,
-    calculated_at: Timestamp,
+    calculated_on: civil::Date,
     run_id: i64,
     verified_at: Timestamp,
 }
@@ -73,12 +73,11 @@ pub async fn refresh() -> laravel::Result<Option<Version>> {
 /// Versions older than the registry can't fill the pages, so they count as none.
 async fn find() -> laravel::Result<Option<Version>> {
     let row: Option<Row> = db::query!(
-        "SELECT snapshots.id AS snapshot_id, snapshots.registry_import_id, settled_until,
-                calculated.started_at AS calculated_at, verified.id AS run_id, verified.finished_at AS verified_at
+        "SELECT snapshots.id AS snapshot_id, snapshots.registry_import_id, settled_until, calculated_on,
+                verified.id AS run_id, verified.finished_at AS verified_at
          FROM snapshots
-         JOIN ingestion_runs calculated ON calculated.id = snapshots.run_id
          JOIN ingestion_runs verified ON verified.id =
-              (SELECT max(id) FROM ingestion_runs WHERE status IN ('published', 'unchanged'))
+              (SELECT max(id) FROM ingestion_runs WHERE status IN ('published', 'unchanged') AND NOT is_rebuild)
          WHERE snapshots.id = (SELECT snapshot_id FROM current_snapshot)
            AND snapshots.registry_import_id IS NOT NULL"
     )
@@ -90,7 +89,7 @@ async fn find() -> laravel::Result<Option<Version>> {
         registry_import_id: row.registry_import_id,
         run_id: row.run_id,
         verified_on: day_in_brasilia(row.verified_at),
-        calculated_on: row.calculated_at.to_zoned_datetime(TimeZone::UTC).date(),
+        calculated_on: row.calculated_on,
         settled_until: row.settled_until,
     }))
 }
