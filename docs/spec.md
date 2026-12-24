@@ -1,6 +1,6 @@
 # Cota Aberta: especificação
 
-Versão 1.3, 24/12/2026. "Cota Aberta" é nome provisório.
+Versão 1.4, 24/12/2026. "Cota Aberta" é nome provisório.
 
 Site gratuito e sem anúncios que mostra quanto cada deputado federal usou da cota parlamentar (CEAP), só com dados oficiais da Câmara e as mesmas regras para todos.
 
@@ -329,9 +329,11 @@ Três regras:
 | Versão no ar | `snapshot:current` | 5 minutos, atualizada na publicação |
 | Dados da página | `v{versao}:{pagina}:{parametros}` | 3 dias |
 | HTML pronto | `html:{build}:v{versao}:c{execucao}:{url}` | 1 dia |
+| Imagem do cartão | A URL, com `{marca}` | 1 ano, no navegador e na borda |
 
 - Requisição com `X-Inertia` recebe JSON e nunca usa o cache de HTML.
-- `{build}` evita HTML que aponta para arquivos de um deploy antigo.
+- `{build}` evita HTML que aponta para arquivos de um deploy antigo. Inclui `APP_URL`, que aparece nos metadados.
+- O perfil com `periodo` válido na URL tem entrada própria, mesmo no período padrão. O Inertia mostra na barra a URL gravada no HTML; com uma entrada só, o `periodo` do link compartilhado sumiria.
 - `{execucao}` é a última que terminou como `published` ou `unchanged`. Assim, a data da última verificação nunca fica velha.
 - São guardados a página inicial sem busca, a metodologia, o perfil e o ranking com no máximo um filtro. O ranking com nome nunca é guardado. A página de despesas, a busca, o comparador, o fornecedor e as combinações de filtros são gerados a cada visita.
 - A URL é normalizada: só parâmetros conhecidos, em ordem fixa. Parâmetro desconhecido é descartado, para ninguém encher o cache.
@@ -352,7 +354,8 @@ Três regras:
 | `/fornecedores/{cnpj}` | Só CNPJ, nunca um documento fictício da seção 5.8, com `periodo` e `pagina` |
 | `/metodologia` | Regras, cota-base e pedido de correção |
 | `/deputados/{id}-{nome}/compartilhar` | Cartão e botões |
-| `/cartoes/{versao}/{id}/{periodo}.png` | Imagem do cartão |
+| `/cartoes/{marca}/{id}/{periodo}/{formato}.png` | Imagem do cartão, nos formatos `cartao` (1080 × 1350) e `previa` (1200 × 630) |
+| `/cartoes/{marca}/site.png` | Imagem das outras páginas, 1200 × 630 |
 | `/up` | Verificação de saúde |
 
 - Toda combinação de filtros tem URL própria, que pode ser compartilhada.
@@ -362,7 +365,11 @@ Três regras:
 - A busca ignora acentos e maiúsculas. Aceita nome, estado e partido. Uma palavra igual a uma sigla de estado ou partido procura só a sigla, ou um nome que tenha essa palavra inteira.
 - Fornecedor é somado pelo CNPJ, mesmo com nomes diferentes. Os outros nomes aparecem na página.
 - Despesa sem nota publicada mostra essa informação, sem link.
-- O cartão é sempre claro. Traz deputado, medida, período, situação, data da coleta, fonte e link. Se mostrar posição, mostra também o total de comparados.
+- **Cartão:** é sempre claro. Traz deputado, partido e estado do período, percentual, valores, período, situação, data da verificação, fonte e endereço do site. Não traz foto, porque ela e o número grande juntos lembram cartaz de acusação, nem posição no ranking, porque não há espaço para explicar os adicionais de cargo.
+- Todo cartão traz um aviso contra a leitura errada. Acima de 100,0% exibido, traz a explicação da seção 5.5. Com menos de 90 dias no cargo, mostra os dias.
+- **Não há cartão** sem mês consolidado, sem exercício no período ou com total negativo. Total zero tem cartão, com 0,0%.
+- `{marca}` muda com a versão, a execução, o build e `APP_URL`. Uma marca antiga redireciona para a atual; portanto, um link antigo nunca mostra número velho. As imagens não são guardadas no banco nem no bucket.
+- O link compartilhado sempre leva `periodo`, e `og:url` também. O `canonical` é o endereço normalizado.
 - As páginas têm título, descrição e imagem próprios para redes sociais.
 
 ### Tema
@@ -411,7 +418,7 @@ O botão fica em todas as páginas e a escolha vai para o `localStorage`. Na pri
 | Banco | 0,25 CU, com hibernação | Mais CU, sem hibernar |
 | Cache | Postgres | Valkey |
 | Fila | Gerenciada Flex | Igual |
-| Bucket | Privado | Igual, mais um público para cartões, se necessário |
+| Bucket | Privado | Igual |
 
 - Recursos do `Cargo.toml`: `database-postgres`, `redis` e `sqs`.
 - Build: `npm ci`, `npm run build:ssr`, `cargo build --release`.
@@ -518,6 +525,7 @@ Pronto quando a imagem do cartão é gerada, a prévia aparece no WhatsApp e os 
 | Virada para a 58ª: casos que ainda bloqueiam a publicação, listados em `phases/phase-2.md` | 1º/2/2027 |
 | Limite de 90 minutos por execução: cabem 23 jobs no pior caso. São 13 hoje, e 16 em 2027 com até 1.050 deputados. Rever se a cadeia passar de 20 | A cada ano novo |
 | Deputado que sumir da lista bloqueia a publicação: criar um comando para aceitar o caso após conferência manual | Lançamento |
+| Domínio definitivo antes de divulgar os cartões: cada imagem mostra o endereço do site | Lançamento |
 | Avisar o responsável quando uma importação for rejeitada | Lançamento |
 | CSVs da Câmara sem os tipos 998 e 996 em 24/12/2026: importar de novo quando voltarem, sem aceitar a variação | Dados novos |
 | Prazo de 5 dias úteis para correções | Lançamento |
