@@ -330,14 +330,27 @@ As capturas não vão para o repositório.
 
 Tempos medidos no próprio Mac. As conferências finais foram feitas na versão criada pelo `snapshots:rebuild`.
 
+### Resultado na nuvem em 24/12/2026
+
+Commit `f859864`.
+
+| Item | Resultado |
+|---|---|
+| `snapshots:rebuild` | Execução 7, versão 4, em 6 segundos. Repetido, informou que a versão já segue a regra atual |
+| `expenses:verify` e `quota:verify` | Código 0, sem nenhuma diferença |
+| Maior fornecedor | De 0,14 a 0,25 segundo |
+| Início e metodologia | `X-Page-Cache: MISS` na primeira visita e `HIT` na segunda |
+| Tamanho do banco | Não medido na nuvem |
+| Importação normal | Falta terminar como `unchanged`. Depende de a Câmara corrigir os arquivos. A execução 6, de 24/12, foi rejeitada |
+
 ## Pronto quando
 
-- [ ] CI verde.
-- [ ] Os dois comandos de conferência corretos na nuvem.
-- [ ] Publicação em menos de 60 segundos na nuvem.
-- [ ] Maior fornecedor em menos de 300 ms na nuvem.
+- [x] CI verde.
+- [x] Os dois comandos de conferência corretos na nuvem.
+- [x] Publicação em menos de 60 segundos na nuvem.
+- [x] Maior fornecedor em menos de 300 ms na nuvem.
 - [x] Todas as páginas ligadas entre si, sem link quebrado.
-- [ ] Segunda execução da importação resulta em `unchanged`.
+- [ ] Segunda execução da importação resulta em `unchanged`. Conferido no Mac; na nuvem, depende de a Câmara corrigir os arquivos.
 
 ## Pare e me mostre se
 
