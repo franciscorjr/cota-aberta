@@ -116,7 +116,7 @@ Um módulo que recebe os dados prontos e devolve o SVG, sem acessar banco nem re
 - "Enviar cartão" só aparece quando o navegador tem esse recurso. Cancelar o envio não é erro.
 - A imagem é baixada antes do toque, porque o Safari exige que o menu abra logo após o toque.
 - **Texto enviado:** "Uso da cota parlamentar de Marina Exemplo em 2025: 75,4% da cota-base de Goiás. Dados da Câmara, verificados em 23/12/2026." e, em outra linha, o link. Acima de 100,0%, acrescentar "Passar de 100% não indica irregularidade." Com menos de 90 dias, acrescentar "Ficou 13 dias no cargo."
-- **O link é o do perfil,** e não o desta tela
+- **O link é o do perfil,** e não o desta tela.
 - **O link sempre leva `periodo`,** mesmo quando for o padrão. O padrão muda com o tempo, e o link precisa continuar mostrando o que foi compartilhado.
 - Sem cartão no período: explicar o motivo e mostrar só "Copiar link". Com total negativo: "Não há cartão para este período, porque os créditos foram maiores que as despesas."
 - A tela responde com `noindex` e não entra no cache de HTML.

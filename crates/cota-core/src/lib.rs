@@ -1,5 +1,6 @@
 //! The project's pure rules: no database, HTTP or framework.
 
+pub mod card;
 pub mod category;
 pub mod exercise;
 pub mod money;
