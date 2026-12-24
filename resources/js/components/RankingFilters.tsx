@@ -1,11 +1,12 @@
 import { Link } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { Choice } from '../lib/types';
 import ChoiceSelect from './ChoiceSelect';
 import { Chevron } from './Explanation';
+import NameSearch, { type NameFilter } from './NameSearch';
 
-export interface Filters {
+export interface Filters extends NameFilter {
     measures: Choice[];
     states: Choice[];
     parties: Choice[];
@@ -17,12 +18,15 @@ export interface Filters {
 export default function RankingFilters({ filters }: { filters: Filters }) {
     const [isOpen, setIsOpen] = useState(false);
     const { filterCount, clearUrl } = filters;
+    const [name, setName] = useState(filters.name);
+    const answeredName = useRef<string | null>(null);
 
     return (
         <section
             aria-label="Filtros"
             className="flex flex-col gap-3.5 bg-tint px-5 py-5 max-wide:-mx-5 wide:rounded-lg wide:p-7"
         >
+            <NameSearch filter={filters} text={name} onChange={setName} answered={answeredName} />
             <ChoiceSelect label="Ordenar por" choices={filters.measures} />
             <button
                 type="button"
@@ -44,6 +48,10 @@ export default function RankingFilters({ filters }: { filters: Filters }) {
             {clearUrl && (
                 <Link
                     href={clearUrl}
+                    onClick={() => {
+                        answeredName.current = '';
+                        setName('');
+                    }}
                     preserveScroll
                     preserveState
                     className="flex min-h-11 items-center self-start font-bold"

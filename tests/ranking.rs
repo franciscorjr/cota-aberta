@@ -32,6 +32,7 @@ fn read(query: &str) -> RankingFilters {
             "uf" => values.uf = value,
             "partido" => values.partido = value,
             "despesa" => values.despesa = value,
+            "nome" => values.nome = value,
             "pagina" => values.pagina = value,
             _ => {}
         }
@@ -80,8 +81,8 @@ fn each_choice_has_a_single_url() {
         ("periodo=2025&ordem=percentual&sentido=maior&pagina=1", "/ranking"),
         ("sentido=menor&periodo=57", "/ranking?periodo=57&sentido=menor"),
         (
-            "pagina=3&despesa=combustiveis&partido=UNIÃO&uf=SP&sentido=menor&ordem=media&periodo=2026",
-            "/ranking?periodo=2026&ordem=media&sentido=menor&uf=SP&partido=UNI%C3%83O&despesa=combustiveis&pagina=3",
+            "pagina=3&nome= Ana  Inventada &despesa=combustiveis&partido=UNIÃO&uf=SP&sentido=menor&ordem=media&periodo=2026",
+            "/ranking?periodo=2026&ordem=media&sentido=menor&uf=SP&partido=UNI%C3%83O&despesa=combustiveis&nome=Ana%20Inventada&pagina=3",
         ),
         ("ordem=total&partido=S.PART.", "/ranking?ordem=total&partido=S.PART."),
     ] {
@@ -107,6 +108,12 @@ fn invalid_values_leave_the_defaults() {
         "pagina=+2",
         "pagina=99999999999999999999999",
         "outro=1",
+        "nome=A",
+        "nome=  A  ",
+        "nome=<>",
+        "nome=@@",
+        "nome=---",
+        "nome=🙂🙂",
     ] {
         assert_eq!(read(query), RankingFilters::new(Period::Year(2025)), "{query}");
     }
@@ -157,6 +164,119 @@ fn the_kind_of_expense_changes_the_position() {
     assert_eq!(lines(&ranking), [(2, "Caio", 100), (3, "Bia", 0)]);
     assert_eq!(ranking.lines[0].used_cents, 10_000);
     assert_eq!(ranking.lines[0].average_cents, 833);
+}
+
+/// The names that this search finds, in the order of the ranking.
+fn found(people: &[Person], query: &str) -> Vec<String> {
+    build(people, read(query))
+        .lines
+        .into_iter()
+        .map(|line| line.name)
+        .collect()
+}
+
+#[test]
+fn names_are_compared_without_accents_capitals_or_punctuation() {
+    let people: Vec<_> = ["Ágata D'Ávila", "José Inventado-Silva", "Zé Inventado"]
+        .into_iter()
+        .zip(1..)
+        .map(|(name, id)| person(id, name, "SP", "AAA", [0; 7]))
+        .collect();
+
+    for (name, expected) in [
+        ("agata", vec!["Ágata D'Ávila"]),
+        ("ÁGATA", vec!["Ágata D'Ávila"]),
+        ("A\u{301}gata", vec!["Ágata D'Ávila"]),
+        ("d'avila", vec!["Ágata D'Ávila"]),
+        ("D’Ávila", vec!["Ágata D'Ávila"]),
+        ("davila", vec!["Ágata D'Ávila"]),
+        ("avila agata", vec!["Ágata D'Ávila"]),
+        ("inventado silva", vec!["José Inventado-Silva"]),
+        ("silva, jose", vec!["José Inventado-Silva"]),
+        ("inventado-silva", vec!["José Inventado-Silva"]),
+        ("inven", vec!["José Inventado-Silva", "Zé Inventado"]),
+        ("jose agata", vec![]),
+        ("<script>alert(1)</script>", vec![]),
+        ("%'; --a", vec!["Ágata D'Ávila", "José Inventado-Silva", "Zé Inventado"]),
+    ] {
+        assert_eq!(found(&people, &format!("nome={name}")), expected, "{name}");
+    }
+}
+
+#[test]
+fn a_name_has_from_two_to_sixty_characters() {
+    for (length, is_kept) in [(1, false), (2, true), (60, true), (61, false)] {
+        let name = "ã".repeat(length);
+
+        assert_eq!(read(&format!("nome={name}")).name, is_kept.then_some(name), "{length}");
+    }
+}
+
+#[test]
+fn the_name_keeps_the_position() {
+    let people = four();
+
+    let ranking = build(&people, read("nome=caio"));
+    assert_eq!(lines(&ranking), [(4, "Caio", 100)]);
+    assert_eq!((ranking.shown, ranking.compared), (1, 4));
+    // With each of the other filters...
+    assert_eq!(lines(&build(&people, read("nome=ia&uf=RJ"))), [(1, "Bia", 900)]);
+    assert_eq!(lines(&build(&people, read("nome=ia&uf=SP"))), [(2, "Zélia", 500)]);
+    assert_eq!(lines(&build(&people, read("nome=ia&partido=BBB"))), []);
+    assert_eq!(
+        lines(&build(&people, read("nome=caio&despesa=divulgacao"))),
+        [(2, "Caio", 100)]
+    );
+    assert_eq!(
+        lines(&build(&people, read("nome=caio&sentido=menor"))),
+        [(1, "Caio", 100)]
+    );
+}
+
+#[test]
+fn the_pages_of_a_name_are_its_own() {
+    let people: Vec<_> = (0..120)
+        .map(|id| {
+            person(
+                id,
+                &format!("{} {id:03}", if id < 60 { "Ana" } else { "Bia" }),
+                "SP",
+                "AAA",
+                [0; 7],
+            )
+        })
+        .collect();
+
+    let ranking = build(&people, read("nome=bia&pagina=2"));
+    assert_eq!((ranking.pages, ranking.shown, ranking.lines.len()), (2, 60, 10));
+    assert_eq!(ranking.lines[0].name, "Bia 110");
+    assert_eq!(build(&people, read("nome=bia&pagina=3")).filters.page, 1);
+}
+
+#[test]
+fn a_name_also_finds_who_has_no_position() {
+    let mut people = four();
+    people.extend((10..17).map(|id| Person {
+        exercise_days: if id == 10 { 90 } else { 89 },
+        ..person(
+            id,
+            &format!("Bia {id}"),
+            if id == 11 { "SP" } else { "RJ" },
+            "AAA",
+            [0; 7],
+        )
+    }));
+
+    let ranking = build(&people, read("nome=bia&periodo=2026"));
+    assert_eq!(ranking.lines.len(), 2);
+    let names: Vec<_> = ranking.unranked.iter().map(|person| person.name.as_str()).collect();
+    assert_eq!(names, ["Bia 11", "Bia 12", "Bia 13", "Bia 14", "Bia 15"]);
+    assert_eq!(ranking.unranked[0].days, 89);
+    assert_eq!(ranking.unranked[0].url, "/deputados/11-bia-11?periodo=2026");
+
+    assert_eq!(build(&people, read("nome=bia&uf=SP")).unranked.len(), 1);
+    assert!(build(&people, read("nome=bia&partido=BBB")).unranked.is_empty());
+    assert!(build(&people, read("uf=SP")).unranked.is_empty());
 }
 
 #[test]

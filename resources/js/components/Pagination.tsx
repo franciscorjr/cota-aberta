@@ -21,11 +21,17 @@ export default function Pagination({ page, pages, previousUrl, nextUrl, headingI
     };
     const link = (href: string | null, label: string) =>
         href ? (
-            <Link href={href} preserveScroll preserveState onSuccess={goToList} className="button-link min-w-28">
+            <Link
+                href={href}
+                preserveScroll
+                preserveState
+                onSuccess={goToList}
+                className="button-link min-w-24 min-[360px]:min-w-28"
+            >
                 {label}
             </Link>
         ) : (
-            <span className="min-w-28" />
+            <span className="min-w-24 min-[360px]:min-w-28" />
         );
 
     return (

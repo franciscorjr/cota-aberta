@@ -4,7 +4,7 @@ use cota_core::ranking::{self, PeriodUse};
 use serde::Serialize;
 
 use super::filters::RankingFilters;
-use super::people::{Person, plain};
+use super::people::{NameSearch, Person, plain};
 use super::states;
 
 pub const PER_PAGE: usize = 50;
@@ -23,24 +23,44 @@ pub struct Line {
     pub average_cents: i64,
 }
 
+/// Someone with too few days in office to have a position.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Unranked {
+    pub name: String,
+    pub days: i64,
+    pub url: String,
+}
+
+/// How many people without a position a search shows.
+const MAX_UNRANKED: usize = 5;
+
 #[derive(Debug)]
 pub struct Ranking {
     /// The filters, now without a party or a page that don't exist.
     pub filters: RankingFilters,
     pub parties: Vec<String>,
-    /// How many deputies are compared, whatever the state and the party.
+    /// How many deputies are compared, whatever the state, the party and the name.
     pub compared: usize,
     /// How many of them the filters show.
     pub shown: usize,
     pub pages: usize,
     pub lines: Vec<Line>,
+    /// Who the name matches, but has no position. Without a name, nobody.
+    pub unranked: Vec<Unranked>,
 }
 
-/// Ranks everyone, and only then applies the state and the party, so the position is always the one
+/// Ranks everyone, and only then applies the state, the party and the name, so the position is always the one
 /// in the whole country.
 pub fn build(people: &[Person], mut filters: RankingFilters) -> Ranking {
     let parties: BTreeSet<&str> = people.iter().map(|person| person.party.as_str()).collect();
     filters.party = filters.party.filter(|party| parties.contains(party.as_str()));
+
+    let search = filters.name.as_deref().map(NameSearch::new);
+    let is_chosen = |person: &Person| {
+        filters.state.is_none_or(|state| person.state == state)
+            && filters.party.as_ref().is_none_or(|party| person.party == *party)
+            && search.as_ref().is_none_or(|search| search.matches(&person.name))
+    };
 
     let categories = filters.expense.map(|filter| filter.categories);
     let uses: Vec<PeriodUse> = people.iter().map(|person| person.period_use(categories)).collect();
@@ -59,13 +79,27 @@ pub fn build(people: &[Person], mut filters: RankingFilters) -> Ranking {
 
             (position.position, person, period_use)
         })
-        .filter(|(_, person, _)| {
-            filters.state.is_none_or(|state| person.state == state)
-                && filters.party.as_ref().is_none_or(|party| person.party == *party)
-        })
+        .filter(|(_, person, _)| is_chosen(person))
         .collect();
     // People in the same position are listed by name, without accents...
     shown.sort_by_cached_key(|(position, person, _)| (*position, plain(&person.name), person.id));
+
+    let mut unranked: Vec<_> = people
+        .iter()
+        .zip(&uses)
+        .filter(|(person, period_use)| search.is_some() && !period_use.is_eligible() && is_chosen(person))
+        .map(|(person, _)| person)
+        .collect();
+    unranked.sort_by_cached_key(|person| (plain(&person.name), person.id));
+    let unranked = unranked
+        .into_iter()
+        .take(MAX_UNRANKED)
+        .map(|person| Unranked {
+            name: person.name.clone(),
+            days: person.exercise_days,
+            url: person.url(filters.period),
+        })
+        .collect();
 
     let pages = shown.len().div_ceil(PER_PAGE).max(1);
     if filters.page > pages {
@@ -94,6 +128,7 @@ pub fn build(people: &[Person], mut filters: RankingFilters) -> Ranking {
         shown: shown.len(),
         pages,
         lines,
+        unranked,
         filters,
     }
 }

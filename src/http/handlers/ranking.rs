@@ -1,3 +1,4 @@
+use cota_core::ranking::MIN_EXERCISE_DAYS;
 use laravel::context;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
@@ -13,7 +14,10 @@ pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
     let version = version::current().await?.ok_or_else(|| laravel::abort(503))?;
     let timeline = version.timeline();
     let filters = RankingFilters::read(query, &timeline);
-    let people = people::in_office(&version, filters.period).await?;
+    let mut people = people::in_office(&version, filters.period).await?;
+    if filters.name.is_some() {
+        people.extend(people::newcomers(&version, filters.period).await?);
+    }
     let ranking = ranking::build(&people, filters);
     let filters = &ranking.filters;
 
@@ -79,10 +83,12 @@ pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
             ),
             expense => filters.expense.map(|expense| expense.label),
             filterCount => filters.count(),
-            clearUrl => (filters.count() > 0).then(|| url(&|filters| {
-                (filters.state, filters.party, filters.expense) = (None, None, None);
+            name => filters.name.as_deref().unwrap_or_default(),
+            otherFields => filters.fields_without_name(&timeline),
+            clearUrl => (filters.count() > 0 || filters.name.is_some()).then(|| url(&|filters| {
+                (filters.state, filters.party, filters.expense, filters.name) = (None, None, None, None);
             })),
-            isScoped => filters.state.is_some() || filters.party.is_some(),
+            isScoped => filters.state.is_some() || filters.party.is_some() || filters.name.is_some(),
             compared => ranking.compared,
             shown => ranking.shown,
             page => filters.page,
@@ -90,6 +96,8 @@ pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
             previousUrl => page_url(filters.page - 1),
             nextUrl => page_url(filters.page + 1),
             deputies => &ranking.lines,
+            unranked => &ranking.unranked,
+            minExerciseDays => MIN_EXERCISE_DAYS,
         },
     ))
 }

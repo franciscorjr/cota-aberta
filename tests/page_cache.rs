@@ -132,7 +132,7 @@ async fn addresses_the_page_corrects_are_not_stored() {
 }
 
 #[tokio::test]
-async fn combinations_of_filters_are_not_stored() {
+async fn combinations_of_filters_and_names_are_not_stored() {
     let ssr = FakeSsr::start().await;
     let app = published(&ssr).await;
 
@@ -140,6 +140,8 @@ async fn combinations_of_filters_are_not_stored() {
         ("/ranking?uf=SP", Some("HIT")),
         ("/ranking?despesa=outras&periodo=57", Some("HIT")),
         ("/ranking?uf=SP&despesa=outras", None),
+        ("/ranking?nome=ana", None),
+        ("/ranking?nome=ana&uf=SP", None),
     ] {
         app.get(path).await.assert_ok();
         let second = app.get(path).await;

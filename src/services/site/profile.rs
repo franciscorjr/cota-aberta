@@ -99,6 +99,8 @@ pub enum Status {
 #[serde(rename_all = "camelCase")]
 pub struct Usage {
     pub share: i64,
+    /// Whether the share, as shown, is above 100.0%.
+    pub is_above_quota: bool,
     pub used_cents: i64,
     pub base_quota_cents: i64,
     pub average_cents: i64,
@@ -458,9 +460,11 @@ async fn usage(version: &Version, period: Period, settled_use: &PeriodUse) -> la
         .map(|person| person.period_use(None))
         .collect();
     let positions = rank(&everyone, Measure::QuotaShare, Direction::HighestUse);
+    let share = settled_use.share_tenths().unwrap_or_default();
 
     Ok(Usage {
-        share: settled_use.share_tenths().unwrap_or_default(),
+        share,
+        is_above_quota: share > 1000,
         used_cents: settled_use.used_cents,
         base_quota_cents: settled_use.base_quota_cents,
         average_cents: settled_use.monthly_average_cents().unwrap_or_default(),

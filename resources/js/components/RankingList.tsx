@@ -101,10 +101,12 @@ function List({ deputies, measure, expense }: Props) {
     return (
         <ul className="mt-2.5 wide:hidden">
             {deputies.map((deputy) => (
-                <li key={deputy.url} className="grid grid-cols-[38px_minmax(0,1fr)] gap-1.5 border-b border-line py-4">
+                <li key={deputy.url} className="grid grid-cols-[46px_minmax(0,1fr)] gap-1.5 border-b border-line py-4">
                     <div className="text-[17px] font-bold">{deputy.position}º</div>
                     <div>
-                        <div className="flex items-baseline justify-between gap-2.5">
+                        <div
+                            className={`flex items-baseline justify-between gap-x-2.5 ${measure === 'percentual' ? '' : 'max-[379px]:flex-col'}`}
+                        >
                             <Link href={deputy.url} className="text-[17px] leading-snug font-bold">
                                 {deputy.name}
                             </Link>

@@ -114,8 +114,11 @@ async fn every_choice_of_the_ranking_opens_the_same_screen(app: Application) -> 
     let _disk = storage::fake("local")?;
     publish_three(&app).await;
 
-    let page = app.get("/ranking?periodo=57&ordem=media&uf=SP").await.assert_inertia();
-    page.url("/ranking?periodo=57&ordem=media&uf=SP");
+    let page = app
+        .get("/ranking?periodo=57&ordem=media&uf=SP&nome=inventad")
+        .await
+        .assert_inertia();
+    page.url("/ranking?periodo=57&ordem=media&uf=SP&nome=inventad");
     for group in ["directions", "measures", "states", "parties", "expenses"] {
         let mut choices = Vec::new();
         page.satisfies(group, |values: Vec<Value>| {
@@ -167,6 +170,108 @@ async fn without_a_version_there_are_no_pages(app: Application) {
     }
 }
 
+#[laravel::test]
+async fn the_ranking_searches_for_a_name(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    // Bruno has 89 days in 2023. Carla entered in a month that isn't settled.
+    let registry = registry(&[
+        (ANA, deputy(ANA, "Ana Quimera", "SP", &[(FEBRUARY, "Exercício", "AAA")])),
+        (
+            BRUNO,
+            deputy(
+                BRUNO,
+                "Bruno Quimera",
+                "SP",
+                &[(FEBRUARY, "Exercício", "AAA"), ("2023-04-30T10:00", "Licença", "AAA")],
+            ),
+        ),
+        (
+            CARLA,
+            deputy(
+                CARLA,
+                "Carla Quimera",
+                "AC",
+                &[("2024-10-01T10:00", "Exercício", "BBB")],
+            ),
+        ),
+    ]);
+    publish(&app, &registry, &[expense(ANA, "2023-05", "100.00", &[])]).await;
+
+    let page = app.get("/ranking?nome=++QUIMERA++&uf=SP&ordem=total").await;
+    page.assert_ok()
+        .assert_inertia()
+        .url("/ranking?ordem=total&uf=SP&nome=QUIMERA")
+        .equals("name", "QUIMERA")
+        .equals("otherFields", json!([["ordem", "total"], ["uf", "SP"]]))
+        .equals("clearUrl", "/ranking?ordem=total")
+        .equals("filterCount", 1)
+        .equals("isScoped", true)
+        .equals("shown", 1)
+        .equals("deputies.0.position", 1)
+        .equals("minExerciseDays", 90)
+        .equals(
+            "unranked",
+            json!([{
+                "name": "Bruno Quimera",
+                "days": 89,
+                "url": format!("/deputados/{BRUNO}-bruno-quimera"),
+            }]),
+        )
+        .equals(
+            "period.periods.0.url",
+            "/ranking?periodo=57&ordem=total&uf=SP&nome=QUIMERA",
+        )
+        .equals(
+            "directions.1.url",
+            "/ranking?ordem=total&sentido=menor&uf=SP&nome=QUIMERA",
+        )
+        .equals("states.0.url", "/ranking?ordem=total&nome=QUIMERA");
+
+    app.get("/ranking?periodo=2024&nome=carla")
+        .await
+        .assert_inertia()
+        .equals("shown", 0)
+        .equals("unranked.0.name", "Carla Quimera")
+        .equals("unranked.0.days", 0)
+        .equals("unranked.0.url", format!("/deputados/{CARLA}-carla-quimera"));
+    app.get("/ranking?periodo=2024&nome=carla&uf=SP")
+        .await
+        .assert_inertia()
+        .has_count("unranked", 0);
+    app.get("/ranking?nome=a")
+        .await
+        .assert_inertia()
+        .url("/ranking")
+        .equals("name", "");
+    app.get("/ranking?nome=%3Cscript%3Ealert(1)%3C/script%3E")
+        .await
+        .assert_ok()
+        .assert_dont_see("<script>alert")
+        .assert_inertia()
+        .equals("shown", 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_a_share_above_the_quota_is_explained(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_three(&app).await;
+
+    for (address, share, is_above_quota) in [
+        (format!("{ANA}-ana-inventada"), 1000, false),
+        (format!("{BRUNO}-bruno-inventado"), 1001, true),
+    ] {
+        app.get(format!("/deputados/{address}"))
+            .await
+            .assert_inertia()
+            .equals("usage.share", share)
+            .equals("usage.isAboveQuota", is_above_quota);
+    }
+
+    Ok(())
+}
+
 /// Every address inside the site that the page's props have.
 fn links(value: &Value, found: &mut BTreeSet<String>) {
     match value {
@@ -189,6 +294,7 @@ async fn no_link_of_the_site_is_broken(app: Application) -> laravel::Result<()> 
     for path in [
         "/ranking?periodo=57".to_owned(),
         "/ranking?uf=AC".to_owned(),
+        "/ranking?nome=inventad".to_owned(),
         profile.clone(),
         format!("{profile}/despesas?periodo=2024"),
     ] {

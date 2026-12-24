@@ -2,6 +2,7 @@ use cota_core::category::Category;
 use cota_core::ranking::{Direction, Measure};
 use cota_core::timeline::{Month, Period, Timeline};
 
+use super::people::plain;
 use super::states;
 use crate::support::encode;
 
@@ -15,6 +16,7 @@ pub struct RankingQuery {
     pub uf: Option<String>,
     pub partido: Option<String>,
     pub despesa: Option<String>,
+    pub nome: Option<String>,
     pub pagina: Option<String>,
 }
 
@@ -80,6 +82,8 @@ pub struct RankingFilters {
     pub state: Option<&'static str>,
     pub party: Option<String>,
     pub expense: Option<ExpenseFilter>,
+    /// As the visitor typed it, without repeated spaces.
+    pub name: Option<String>,
     pub page: usize,
 }
 
@@ -92,6 +96,7 @@ impl RankingFilters {
             state: None,
             party: None,
             expense: None,
+            name: None,
             page: 1,
         }
     }
@@ -118,40 +123,58 @@ impl RankingFilters {
                 .find(|code| *code == state),
             party: query.partido,
             expense: EXPENSE_FILTERS.into_iter().find(|filter| filter.code == expense),
+            name: query.nome.as_deref().and_then(read_name),
             page: read_page(query.pagina.as_deref()),
         }
     }
 
     /// The only URL of these filters. Values equal to the default are left out.
     pub fn url(&self, timeline: &Timeline) -> String {
+        url_with("/ranking", self.parameters(timeline))
+    }
+
+    /// What a form that searches for a name sends with it to keep the other filters.
+    pub fn fields_without_name(&self, timeline: &Timeline) -> Vec<(&'static str, String)> {
+        let filters = Self {
+            name: None,
+            page: 1,
+            ..self.clone()
+        };
+
+        filters
+            .parameters(timeline)
+            .into_iter()
+            .filter_map(|(name, value)| Some((name, value?)))
+            .collect()
+    }
+
+    fn parameters(&self, timeline: &Timeline) -> [(&'static str, Option<String>); 8] {
         let measure = MEASURES.iter().find(|(.., measure)| *measure == self.measure);
         let direction = DIRECTIONS.iter().find(|(.., direction)| *direction == self.direction);
 
-        url_with(
-            "/ranking",
-            [
-                (
-                    "periodo",
-                    (self.period != timeline.default_period()).then(|| self.period.to_string()),
-                ),
-                (
-                    "ordem",
-                    measure
-                        .filter(|_| self.measure != Measure::QuotaShare)
-                        .map(|(code, ..)| (*code).into()),
-                ),
-                (
-                    "sentido",
-                    direction
-                        .filter(|_| self.direction != Direction::HighestUse)
-                        .map(|(code, ..)| (*code).into()),
-                ),
-                ("uf", self.state.map(Into::into)),
-                ("partido", self.party.clone()),
-                ("despesa", self.expense.map(|filter| filter.code.into())),
-                ("pagina", (self.page > 1).then(|| self.page.to_string())),
-            ],
-        )
+        [
+            (
+                "periodo",
+                (self.period != timeline.default_period()).then(|| self.period.to_string()),
+            ),
+            (
+                "ordem",
+                measure
+                    .filter(|_| self.measure != Measure::QuotaShare)
+                    .map(|(code, ..)| (*code).into()),
+            ),
+            (
+                "sentido",
+                direction
+                    .filter(|_| self.direction != Direction::HighestUse)
+                    .map(|(code, ..)| (*code).into()),
+            ),
+            ("uf", self.state.map(Into::into)),
+            ("partido", self.party.clone()),
+            ("despesa", self.expense.map(|filter| filter.code.into())),
+            ("nome", self.name.clone()),
+            ("pagina", (self.page > 1).then(|| self.page.to_string())),
+        ]
     }
 
     /// How many of the state, the party and the kind of expense are chosen.
@@ -209,6 +232,15 @@ pub fn month_code((year, month): Month) -> String {
 /// Reads a period the site has.
 pub fn read_period(value: Option<&str>, timeline: &Timeline) -> Option<Period> {
     Period::parse(value?).filter(|period| timeline.has(*period))
+}
+
+/// Reads a name to search for, which needs from 2 to 60 characters and something besides symbols.
+fn read_name(value: &str) -> Option<String> {
+    let name = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    let is_valid =
+        (2..=60).contains(&name.chars().count()) && name.contains(char::is_alphanumeric) && !plain(&name).is_empty();
+
+    is_valid.then_some(name)
 }
 
 pub fn read_page(value: Option<&str>) -> usize {

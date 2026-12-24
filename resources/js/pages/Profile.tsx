@@ -15,6 +15,7 @@ import type { Choice, PeriodChoices } from '../lib/types';
 interface Usage {
     /** In tenths of a percentage point. */
     share: number;
+    isAboveQuota: boolean;
     usedCents: number;
     baseQuotaCents: number;
     averageCents: number;
@@ -145,7 +146,7 @@ function Summary({ usage, period, status, usedCents, ofState, roles, periodsInOf
                     A cota paga despesas do mandato, como passagens, combustível e escritório. A cota-base é o valor
                     mensal que a Câmara define para cada estado.
                 </p>
-                {usage && usage.share > 1000 && <p className="mb-2">{OVER_QUOTA}</p>}
+                {usage?.isAboveQuota && <p className="mb-2">{OVER_QUOTA}</p>}
                 <p>Usar menos não significa trabalhar melhor. Usar mais não indica irregularidade.</p>
             </details>
             {roles.length > 0 && (

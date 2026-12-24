@@ -96,13 +96,17 @@ export default function DeputyExpenses(props: Props) {
                             {hasSettled && (
                                 <p className={row}>
                                     <span>Total dos meses consolidados</span>
-                                    <strong className="text-xl whitespace-nowrap">{money(props.settledCents)}</strong>
+                                    <strong className="text-lg whitespace-nowrap min-[360px]:text-xl">
+                                        {money(props.settledCents)}
+                                    </strong>
                                 </p>
                             )}
                             {hasPartial && (
                                 <p className={row}>
                                     <span>Total dos meses parciais</span>
-                                    <strong className="text-xl whitespace-nowrap">{money(props.partialCents)}</strong>
+                                    <strong className="text-lg whitespace-nowrap min-[360px]:text-xl">
+                                        {money(props.partialCents)}
+                                    </strong>
                                 </p>
                             )}
                         </div>

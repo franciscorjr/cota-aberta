@@ -6,6 +6,7 @@ import Pagination from '../components/Pagination';
 import PeriodPicker from '../components/PeriodPicker';
 import RankingFilters, { type Filters } from '../components/RankingFilters';
 import RankingList, { type Measure, type RankedDeputy } from '../components/RankingList';
+import UnrankedList, { type Unranked } from '../components/UnrankedList';
 import { integer, settledText } from '../lib/format';
 import { OVER_QUOTA } from '../lib/texts';
 import type { Choice, PeriodChoices } from '../lib/types';
@@ -23,6 +24,9 @@ interface Props extends Filters {
     previousUrl: string | null;
     nextUrl: string | null;
     deputies: RankedDeputy[];
+    /** Who the name matches, but was in office for too few days. */
+    unranked: Unranked[];
+    minExerciseDays: number;
 }
 
 function deputies(count: number): string {
@@ -90,12 +94,15 @@ export default function Ranking(props: Props) {
                         {props.deputies.length > 0 ? (
                             <RankingList deputies={props.deputies} measure={props.measure} expense={expense} />
                         ) : (
-                            compared > 0 && (
+                            (compared > 0 || props.name) &&
+                            props.unranked.length === 0 && (
                                 <p className="mt-5 rounded-md bg-soft p-5">
                                     Nenhum deputado combina com esses filtros.
+                                    {props.name && ' Confira o nome ou mude os outros filtros.'}
                                 </p>
                             )
                         )}
+                        <UnrankedList people={props.unranked} minDays={props.minExerciseDays} />
                         <Pagination {...props} headingId="resultado" />
                     </section>
                     <section className="section-line">

@@ -1,6 +1,6 @@
 //! Who was a deputy in a period, and what each one used in its settled months.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::Duration;
 
 use cota_core::category::Category;
@@ -66,6 +66,22 @@ impl Person {
     }
 }
 
+/// The words of a name to search for, compared without accents, capitals or punctuation.
+pub struct NameSearch(String);
+
+impl NameSearch {
+    pub fn new(name: &str) -> Self {
+        Self(plain(name))
+    }
+
+    /// Whether every word is somewhere in the name, in any order.
+    pub fn matches(&self, name: &str) -> bool {
+        let name = plain(name);
+
+        self.0.split('-').all(|word| name.contains(word))
+    }
+}
+
 /// The only address of a deputy's page.
 pub fn path(id: i32, name: &str) -> String {
     format!("/deputados/{id}-{}", plain(name))
@@ -81,6 +97,37 @@ const LIFETIME: Duration = Duration::from_secs(3 * 24 * 60 * 60);
 /// Everyone in office in the settled months of a period. Nobody, if it has none.
 pub async fn in_office(version: &Version, period: Period) -> laravel::Result<Vec<Person>> {
     stored::remember(&key(version, period), LIFETIME, async || find(version, period).await).await
+}
+
+/// Who was only in office in the months of a period that aren't settled yet, so without any day that
+/// counts.
+pub async fn newcomers(version: &Version, period: Period) -> laravel::Result<Vec<Person>> {
+    let timeline = version.timeline();
+    if timeline.is_closed(period) {
+        return Ok(Vec::new());
+    }
+
+    let key = format!("v{}:newcomers:{period}", version.snapshot_id);
+    stored::remember(&key, LIFETIME, async || {
+        let (first, last) = timeline.started(period);
+        let settled = match timeline.settled(period) {
+            Some((first, last)) => periods::deputies(&periods::uses(version.snapshot_id, first, last).await?),
+            None => BTreeSet::new(),
+        };
+        let uses = periods::uses(version.snapshot_id, first, last)
+            .await?
+            .into_iter()
+            .filter(|person| person.is_deputy() && !settled.contains(&person.deputy_id))
+            .collect();
+        let mut people = with_registry(version, period, last, uses, &HashMap::new()).await?;
+        for person in &mut people {
+            (person.exercise_days, person.month_units) = (0, 0);
+            (person.base_quota_cents, person.used_cents) = (0, 0);
+        }
+
+        Ok(people)
+    })
+    .await
 }
 
 /// Stores the periods of the current legislature before anyone asks for them.
@@ -108,13 +155,25 @@ async fn find(version: &Version, period: Period) -> laravel::Result<Vec<Person>>
         return Ok(Vec::new());
     };
     let uses = periods::uses(version.snapshot_id, first, last).await?;
+    let uses = uses.into_iter().filter(PeriodUse::is_deputy).collect();
     let categories = categories(version.snapshot_id, first, last).await?;
+
+    with_registry(version, period, last, uses, &categories).await
+}
+
+/// Adds the names, the states and the parties to what each person used until the last month.
+async fn with_registry(
+    version: &Version,
+    period: Period,
+    last: Month,
+    uses: Vec<PeriodUse>,
+    categories: &HashMap<i32, [i64; 7]>,
+) -> laravel::Result<Vec<Person>> {
     let mandates = mandates(version.registry_import_id, period, last).await?;
     let mut names = names(version.registry_import_id).await?;
     let defaults = default_periods(version).await?;
 
     uses.into_iter()
-        .filter(PeriodUse::is_deputy)
         .map(|person| {
             let id = person.deputy_id;
             let incomplete = || laravel::Error::msg(format!("deputy {id} is not complete in the registry"));

@@ -105,10 +105,12 @@ Parâmetros de `/ranking`, nesta ordem na URL normalizada. O valor padrão é om
 | `uf` | 27 siglas | Todos |
 | `partido` | Partidos existentes no período | Todos |
 | `despesa` | `passagens`, `divulgacao`, `escritorio`, `veiculos`, `combustiveis`, `outras` | Todas |
+| `nome` | De 2 a 60 caracteres, sem espaços repetidos | Vazio |
 | `pagina` | 1 até a última | 1 |
 
 - Valor inválido é descartado e vale o padrão.
 - **Estado e partido não mudam a posição:** ela é sempre a do país inteiro.
+- **O nome também não muda a posição.** Regras na tarefa 3.10.
 - **Tipo de despesa muda a posição.** O valor é só o daquele tipo, e o percentual é esse valor dividido pela cota-base inteira. A tela deve dizer isso.
 - O partido é o do último dia consolidado do período ou, para quem saiu antes, o do último dia de exercício no período.
 - Desempate visual pelo nome, com a mesma posição.
@@ -159,7 +161,7 @@ Fonte Public Sans, já instalada. Cores em variáveis CSS, uma vez só:
 1. Título e a frase "Compara quanto cada deputado usou. Não avalia a qualidade do mandato."
 2. O texto fixo sobre 100%, sempre visível.
 3. Período; botões "Maior uso" e "Menor uso", iguais; ordenar por; filtros; limpar filtros.
-4. Título do resultado e resumo: "528 deputados comparados. Dados consolidados." Com filtro de estado ou partido: "Mostrando 71 de 528 deputados. A posição é a do país inteiro."
+4. Título do resultado e resumo: "528 deputados comparados. Dados consolidados." Com filtro de nome, estado ou partido: "Mostrando 71 de 528 deputados. A posição é a do país inteiro."
 5. Lista com posição, nome com link para o perfil, partido, estado e as três medidas. A medida escolhida tem destaque. Tabela no computador e lista no celular.
 6. Páginas anterior e próxima, como links.
 7. "Como ler o ranking": por que o percentual, como alguém passa de 100%, quem fica fora.
@@ -169,7 +171,7 @@ A barra vai de 0% a 100%. Acima disso fica cheia, e o número mostra o valor rea
 
 "Acima de 100%: entenda por quê" aparece quando o percentual **exibido**, com uma casa, passa de 100,0%.
 
-Filtro sem resultado mostra "Nenhum deputado combina com esses filtros."
+Filtro sem resultado mostra "Nenhum deputado combina com esses filtros." Com nome, a frase continua: "Confira o nome ou mude os outros filtros."
 
 ### 3.7 Tela do perfil
 
@@ -225,11 +227,31 @@ A foto é carregada do endereço da Câmara, com `referrerpolicy="no-referrer"`.
 
 - `snapshot:current` guarda a versão e a execução por 5 minutos, e é atualizada no fim da ingestão.
 - As somas de cada período ficam em `v{versao}:uses:{periodo}`. A publicação já grava as da legislatura em curso. Se essa gravação falhar, a versão continua publicada e o erro vai para o log.
+- Quem só tem exercício em meses não consolidados fica em `v{versao}:newcomers:{periodo}`, usado pelo filtro por nome.
+- O ranking com `nome` nunca é guardado.
 - O HTML guardado inclui `/`, o perfil e o ranking com **no máximo um** filtro entre estado, partido e despesa. Combinações maiores e a página de despesas são geradas a cada visita, para ninguém encher o banco.
 - As linhas vencidas do cache no Postgres são apagadas pelo próprio framework, no máximo uma vez por hora, quando o cache é usado. Não é preciso agendar a limpeza. Nunca use `flush`.
 - Partido inexistente, página além da última ou nome trocado nunca criam uma entrada: só é guardada a página cuja URL é a normalizada.
 - Sem versão publicada, as páginas mostram "Os dados ainda não foram carregados", com código 503 e sem cache.
 - Página de erro e redirecionamento nunca são guardados.
+
+### 3.10 Filtro por nome no ranking
+
+**Servidor**
+
+- `nome` vem depois de `despesa` e antes de `pagina`. Espaços das pontas e repetidos saem. Fora de 2 a 60 caracteres, ou só com símbolos, é descartado.
+- A comparação usa a função `plain`, a mesma das URLs: sem acentos, maiúsculas ou pontuação. Todas as palavras digitadas precisam aparecer no nome, inteiras ou em parte, em qualquer ordem.
+- É aplicado depois das posições, como o estado e o partido, e combina com todos os outros filtros.
+- **Fora do ranking:** até cinco pessoas que o nome achou, com exercício no período e menos de 90 dias consolidados, em ordem alfabética. Respeita estado e partido. Quem só tem exercício em meses ainda não consolidados aparece com 0 dias.
+
+**Tela**
+
+- Campo "Nome do deputado" no topo dos filtros, sempre visível no celular.
+- Filtra 300 ms depois da última tecla e troca a URL atual, sem criar entradas no histórico. O foco e a rolagem ficam onde estão. Apagar o texto remove o filtro.
+- O campo fica em um formulário GET com os outros filtros. A tecla Enter funciona antes de o JavaScript carregar.
+- Trocar período, ordem ou outro filtro mantém o nome. "Limpar filtros" também limpa o nome. Voltar no navegador atualiza o campo.
+- Ranking, perfil e despesas sem rolagem horizontal nem texto cortado a partir de 320 px. Até 379 px, no ranking por total ou por média, o valor fica embaixo do nome.
+- "Fora do ranking: Fulano ficou N dias no cargo em meses consolidados. O mínimo é 90.", com link para o perfil.
 
 ## Formatação
 
@@ -258,6 +280,11 @@ Use deputados inventados.
 - [x] Publicar uma versão troca o HTML. Execução `unchanged` atualiza a data exibida.
 - [x] Nenhuma página, dado do Inertia ou log contém CPF completo, e-mail ou nome de passageiro.
 - [x] Nenhum link interno das páginas dá 404.
+- [x] Nome: acento, maiúscula, ordem das palavras, hífen e apóstrofo.
+- [x] Nome: posição igual com e sem o filtro, e combinação com estado, partido, despesa e página.
+- [x] Nome: 1 e 61 caracteres descartados, e símbolos ou HTML sem efeito.
+- [x] Nome: página fora do cache, e pessoa com 89 dias fora do ranking.
+- [x] Perfil acima de 100,0% mostra a explicação; em 100,0%, não.
 
 ## Conferência no Mac
 

@@ -167,9 +167,10 @@ Um mês é consolidado quando já passaram 90 dias do seu último dia. Em 23/12/
 - Entra quem tem pelo menos 90 dias de exercício no período consolidado. Quem não usou nada entra com 0%.
 - Ordem padrão: percentual da cota-base. Alternativas: total usado e média por mês.
 - Valores iguais recebem a mesma posição.
-- Filtros: estado, partido no fim do período e tipo de despesa. O filtro de despesa tem seis opções: "Passagens aéreas" soma as de missão oficial.
+- Filtros: nome, estado, partido no fim do período e tipo de despesa. O filtro de despesa tem seis opções: "Passagens aéreas" soma as de missão oficial.
 - Texto fixo no topo: "Passar de 100% não indica irregularidade. Alguns cargos dão direito a um valor adicional, que não está nesta conta. O gasto também pode passar do limite, e o excedente é descontado da remuneração do deputado." No perfil com percentual exibido acima de 100,0%, a mesma explicação aparece dentro de "Entenda este número".
 - São 50 deputados por página, com `pagina` na URL.
+- **Nome:** ignora acentos, maiúsculas e pontuação. Todas as palavras digitadas precisam aparecer no nome, inteiras ou em parte, em qualquer ordem. Como o estado e o partido, não muda a posição. Se achar quem ficou menos de 90 dias, a tela mostra até cinco pessoas fora do ranking, com os dias.
 - Quem não entra continua no perfil e na busca, com o motivo.
 
 ### 5.6 Categorias
@@ -326,7 +327,7 @@ Três regras:
 - Requisição com `X-Inertia` recebe JSON e nunca usa o cache de HTML.
 - `{build}` evita HTML que aponta para arquivos de um deploy antigo.
 - `{execucao}` é a última que terminou como `published` ou `unchanged`. Assim, a data da última verificação nunca fica velha.
-- São guardados a página inicial, o perfil e o ranking com no máximo um filtro. A página de despesas e as combinações de filtros são geradas a cada visita.
+- São guardados a página inicial, o perfil e o ranking com no máximo um filtro. O ranking com nome nunca é guardado. A página de despesas e as combinações de filtros são geradas a cada visita.
 - A URL é normalizada: só parâmetros conhecidos, em ordem fixa. Parâmetro desconhecido é descartado, para ninguém encher o cache.
 - Página sem HTML do SSR **não é guardada**. Isso acontece quando o SSR falha.
 - Uma trava por chave impede que muitas visitas gerem a mesma página juntas.
@@ -340,7 +341,7 @@ Três regras:
 | `/` | Busca, botões de ranking e comparador, totais gerais. **Sem nomes de deputados** |
 | `/deputados/{id}-{nome}` | Perfil, com `?periodo=` |
 | `/deputados/{id}-{nome}/despesas` | `periodo`, `mes`, `despesa`, `pagina` |
-| `/ranking` | `periodo`, `ordem`, `sentido`, `uf`, `partido`, `despesa`, `pagina` |
+| `/ranking` | `periodo`, `ordem`, `sentido`, `uf`, `partido`, `despesa`, `nome`, `pagina` |
 | `/comparar` | Dois ou três deputados, com `ids` e `periodo` |
 | `/fornecedores/{cnpj}` | Só CNPJ, nunca um documento fictício da seção 5.8 |
 | `/metodologia` | Regras, cota-base e pedido de correção |
