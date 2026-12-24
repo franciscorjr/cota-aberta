@@ -325,6 +325,7 @@ async fn cleanup_keeps_the_registries_of_three_versions(app: Application) -> lar
     app.assert_database_count("deputy_parties", 3 * 513).await;
     app.assert_database_count("deputy_roles", 3).await;
     app.assert_database_count("category_months", 3).await;
+    app.assert_database_count("suppliers", 3).await;
     // Five months, and the first deputy left in May.
     app.assert_database_count("deputy_months", 3 * (513 * 5 - 1)).await;
     app.assert_database_empty("registry_parts").await;
@@ -351,12 +352,151 @@ async fn personal_data_never_reaches_the_calculation(app: Application) -> larave
         "SELECT string_agg(t::text, ' ') FROM deputy_events t
          UNION ALL SELECT string_agg(t::text, ' ') FROM deputies t
          UNION ALL SELECT string_agg(t::text, ' ') FROM deputy_months t
+         UNION ALL SELECT string_agg(t::text, ' ') FROM suppliers t
          UNION ALL SELECT string_agg(t::text, ' ') FROM ingestion_runs t",
     )
     .await
     {
         assert!(!text.contains("12345678909") && !text.contains(EMAIL));
     }
+
+    Ok(())
+}
+
+/// An expense of 2023 paid to this supplier.
+fn paid(deputy_id: i32, month: &str, amount: &str, document: &str, name: &str) -> Row {
+    let mut row = expense(deputy_id, month, amount, "3");
+    for (column, value) in [("txtCNPJCPF", document), ("txtFornecedor", name)] {
+        row.iter_mut().find(|(other, _)| *other == column).unwrap().1 = value.to_owned();
+    }
+
+    row
+}
+
+const COMPANY: &str = "11.222.333/0001-81";
+
+#[laravel::test]
+async fn suppliers_are_the_companies_that_deputies_paid(app: Application) -> laravel::Result<()> {
+    at(&app, "2023-12-01T09:00:00Z");
+    let _disk = storage::fake("local")?;
+    let rows = [
+        paid(FIRST_DEPUTY, "3", "10.00", COMPANY, "LOJA ANTIGA"),
+        paid(FIRST_DEPUTY, "4", "5.00", COMPANY, "LOJA NOVA"),
+        paid(FIRST_DEPUTY + 1, "4", "-2.00", COMPANY, "Loja Nova."),
+        // October isn't settled, so it only gives the name...
+        paid(FIRST_DEPUTY, "10", "70.00", COMPANY, "FULANA INVENTADA 12345678909"),
+        paid(FIRST_DEPUTY, "10", "1.00", "12.abc.345/01DE-35", "SÓ PARCIAL"),
+        // ...and none of these is a company that a deputy paid.
+        paid(FIRST_DEPUTY, "3", "20.00", "123.456.789-09", "PESSOA INVENTADA"),
+        paid(FIRST_DEPUTY, "3", "20.00", "00000000000006", "ESTRANGEIRA INVENTADA"),
+        paid(FORMER_DEPUTY, "3", "20.00", "44555666000181", "SEM MANDATO"),
+        paid(FIRST_DEPUTY, "1", "20.00", "55666777000181", "LEGISLATURA ANTERIOR"),
+        row(&[
+            ("numAno", "2023"),
+            ("ideCadastro", ""),
+            ("txtCNPJCPF", "66777888000181"),
+        ]),
+    ];
+
+    assert_eq!(ingest(&rows, &Registry::default()).await.status, RunStatus::Published);
+
+    assert_eq!(
+        texts("SELECT concat_ws('|', cnpj, name, other_names, other_name_count) FROM suppliers ORDER BY cnpj").await,
+        [
+            r#"11222333000181|FULANA INVENTADA ***.456.789-**|["LOJA NOVA", "LOJA ANTIGA"]|2"#,
+            "12ABC34501DE35|SÓ PARCIAL|[]|0",
+        ]
+    );
+    assert_eq!(
+        texts(
+            "SELECT concat_ws(' ', cnpj, legislature, year, deputy_id, category, used_cents, entry_count)
+             FROM supplier_totals ORDER BY deputy_id"
+        )
+        .await,
+        [
+            "11222333000181 57 2023 900001 fuel 1500 2",
+            "11222333000181 57 2023 900002 fuel -200 1",
+        ]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_version_without_suppliers_is_replaced_once(app: Application) -> laravel::Result<()> {
+    at(&app, "2023-06-01T09:00:00Z");
+    let _disk = storage::fake("local")?;
+    let rows = [expense(FIRST_DEPUTY, "3", "10.00", "3")];
+    ingest(&rows, &Registry::default()).await;
+    // As the third phase published it...
+    for sql in [
+        "DELETE FROM supplier_totals",
+        "DELETE FROM suppliers",
+        "UPDATE snapshots SET calculation = NULL",
+    ] {
+        db::default_connection()?.query(sql).statement().await?;
+    }
+
+    assert_eq!(ingest(&rows, &Registry::default()).await.status, RunStatus::Published);
+    app.assert_database_count("suppliers", 1).await;
+    assert_eq!(ingest(&rows, &Registry::default()).await.status, RunStatus::Unchanged);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_failure_in_the_suppliers_leaves_nothing_behind(app: Application) -> laravel::Result<()> {
+    at(&app, "2023-12-01T09:00:00Z");
+    let _disk = storage::fake("local")?;
+    ingest(&[expense(FIRST_DEPUTY, "3", "10.00", "3")], &Registry::default()).await;
+    let version = on_air().await;
+    // The names are stored before the totals, which is where it fails...
+    db::query!("ALTER TABLE supplier_totals ADD CONSTRAINT few_entries CHECK (entry_count < 2)")
+        .statement()
+        .await?;
+
+    let rows = [
+        expense(FIRST_DEPUTY, "3", "10.00", "3"),
+        expense(FIRST_DEPUTY, "3", "20.00", "3"),
+        paid(FIRST_DEPUTY, "3", "10.00", COMPANY, "LOJA NOVA"),
+    ];
+    let run = ingest(&rows, &Registry::default()).await;
+
+    assert_eq!(run.status, RunStatus::Failed);
+    assert_eq!(on_air().await, version);
+    app.assert_database_count("snapshots", 1).await;
+    app.assert_database_count("suppliers", 1).await;
+    app.assert_database_count("supplier_totals", 1).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn attaching_a_year_never_builds_an_index(app: Application) -> laravel::Result<()> {
+    at(&app, "2023-06-01T09:00:00Z");
+    let _disk = storage::fake("local")?;
+    ingest(&[expense(FIRST_DEPUTY, "3", "10.00", "3")], &Registry::default()).await;
+
+    // An index of the parent that the new table didn't have would have been added to it...
+    let count = |table: &'static str| async move {
+        let sql = format!("SELECT count(*) FROM pg_indexes WHERE schemaname = current_schema() AND tablename {table}");
+        db::default_connection()
+            .unwrap()
+            .query(db::AssertSqlSafe(sql))
+            .select_one_as::<i64>()
+            .await
+            .unwrap()
+    };
+    assert_eq!(count("= 'expenses'").await, Some(3));
+    assert_eq!(count("LIKE 'expenses\\_%'").await, Some(3));
+    // ...and the importer's three would stay detached from the parent's.
+    let attached: Vec<String> = texts(
+        "SELECT child.relname::text FROM pg_inherits
+         JOIN pg_class child ON child.oid = inhrelid AND child.relkind = 'i'
+         JOIN pg_class parent ON parent.oid = inhparent AND parent.relname LIKE 'expenses%'",
+    )
+    .await;
+    assert_eq!(attached.len(), 3, "{attached:?}");
 
     Ok(())
 }

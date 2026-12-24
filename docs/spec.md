@@ -195,6 +195,7 @@ Suas despesas não são atribuídas a nenhum deputado e ficam fora do ranking e 
 
 - São somados pelo documento, mesmo com nomes diferentes.
 - **Documento fictício:** todo documento que começa com doze zeros. A Câmara os usa quando não há CNPJ, e um deles, terminado em 10, cobre 660 nomes. A soma usa documento e nome, e a tela mostra "Sem CNPJ informado". **Esses documentos nunca terão página de fornecedor.**
+- **Página de fornecedor:** só CNPJ, com as despesas de quem teve mandato na legislatura. Os totais usam meses consolidados. Toda página responde com `X-Robots-Tag: noindex`, inclusive depois do lançamento, porque muitos CNPJs levam o nome de uma pessoa. O site não tem busca nem ranking de fornecedores, nem página com todos os pagamentos de um deles.
 - **CPF mascarado:** pessoas diferentes podem ter a mesma máscara, então a soma usa máscara e nome.
 
 ### 5.9 Pessoas sem mandato na legislatura
@@ -244,7 +245,7 @@ Dinheiro sempre em centavos, `BIGINT`. Datas em UTC, exibidas no horário de Bra
 | `ingestion_runs` | situação, início, fim, motivo, alertas e variação aceita de cada execução |
 | `imports` | ano, SHA-256, tamanho, linhas, caminho do original, situação (`ready`, `rejected`, `pruned`), data da coleta |
 | `ingestion_run_imports` | qual importação de cada ano a execução validou |
-| `snapshots` | número, execução, data de publicação, cadastro, último mês consolidado e SHA-256 da tabela da cota-base |
+| `snapshots` | número, execução, data de publicação, cadastro, último mês consolidado, SHA-256 da tabela da cota-base e número da regra de cálculo |
 | `registry_imports` | SHA-256, contagens, caminho do original e situação de cada cadastro |
 | `registry_parts` | partes do cadastro, temporárias, de uma execução |
 | `snapshot_imports` | qual importação de cada ano compõe a versão |
@@ -258,7 +259,8 @@ Dinheiro sempre em centavos, `BIGINT`. Datas em UTC, exibidas no horário de Bra
 | `base_quotas` | UF, valor, início e fim da vigência |
 | `deputy_months` | por versão: dias de exercício, cota-base e total de cada mês |
 | `category_months` | por versão: uso por mês e categoria |
-| `supplier_totals` | por versão: valor por CNPJ, deputado e ano |
+| `suppliers` | por versão: CNPJ, nome mais recente e outros nomes |
+| `supplier_totals` | por versão: valor por CNPJ, deputado, legislatura, ano e categoria |
 | `changes` | valores que mudaram entre duas versões |
 
 Decisões:
@@ -284,7 +286,7 @@ Roda às 09:00 UTC (5h em Manaus, 6h em Brasília).
 7. **Publicar:** troca `current_snapshot` em uma transação.
 8. **Aquecer:** gera a página inicial, os rankings principais e os perfis mais prováveis.
 
-Se nada mudou, inclusive o último mês consolidado, nenhuma versão é criada, mas o site registra a data da verificação.
+Se nada mudou, inclusive o último mês consolidado, nenhuma versão é criada, mas o site registra a data da verificação. Uma regra de cálculo nova conta como mudança.
 
 **Limite importante:** a fila Flex encerra jobs em 90 segundos. Defina o timeout do job explicitamente, pois o padrão é 60. Se um ano não couber, divida em blocos de linhas. Todos os jobs podem ser repetidos sem duplicar dados.
 
@@ -327,7 +329,7 @@ Três regras:
 - Requisição com `X-Inertia` recebe JSON e nunca usa o cache de HTML.
 - `{build}` evita HTML que aponta para arquivos de um deploy antigo.
 - `{execucao}` é a última que terminou como `published` ou `unchanged`. Assim, a data da última verificação nunca fica velha.
-- São guardados a página inicial, o perfil e o ranking com no máximo um filtro. O ranking com nome nunca é guardado. A página de despesas e as combinações de filtros são geradas a cada visita.
+- São guardados a página inicial sem busca, a metodologia, o perfil e o ranking com no máximo um filtro. O ranking com nome nunca é guardado. A página de despesas, a busca, o comparador, o fornecedor e as combinações de filtros são gerados a cada visita.
 - A URL é normalizada: só parâmetros conhecidos, em ordem fixa. Parâmetro desconhecido é descartado, para ninguém encher o cache.
 - Página sem HTML do SSR **não é guardada**. Isso acontece quando o SSR falha.
 - Uma trava por chave impede que muitas visitas gerem a mesma página juntas.
@@ -338,12 +340,12 @@ Três regras:
 
 | Rota | Conteúdo |
 |---|---|
-| `/` | Busca, botões de ranking e comparador, totais gerais. **Sem nomes de deputados** |
+| `/` | `busca`, botões de ranking e comparador, totais gerais. **Sem nomes de deputados antes de uma busca** |
 | `/deputados/{id}-{nome}` | Perfil, com `?periodo=` |
-| `/deputados/{id}-{nome}/despesas` | `periodo`, `mes`, `despesa`, `pagina` |
+| `/deputados/{id}-{nome}/despesas` | `periodo`, `mes`, `despesa`, `fornecedor`, `pagina` |
 | `/ranking` | `periodo`, `ordem`, `sentido`, `uf`, `partido`, `despesa`, `nome`, `pagina` |
-| `/comparar` | Dois ou três deputados, com `ids` e `periodo` |
-| `/fornecedores/{cnpj}` | Só CNPJ, nunca um documento fictício da seção 5.8 |
+| `/comparar` | Dois ou três deputados, com `ids`, `periodo` e `busca`. Responde com `noindex` |
+| `/fornecedores/{cnpj}` | Só CNPJ, nunca um documento fictício da seção 5.8, com `periodo` e `pagina` |
 | `/metodologia` | Regras, cota-base e pedido de correção |
 | `/deputados/{id}-{nome}/compartilhar` | Cartão e botões |
 | `/cartoes/{versao}/{id}/{periodo}.png` | Imagem do cartão |
@@ -353,7 +355,7 @@ Três regras:
 - **Período padrão do ranking:** o ano mais recente com todos os meses consolidados.
 - **Período padrão do perfil:** o mais recente desses anos em que o deputado teve exercício. Se não houver, o ano mais recente em que teve exercício, mesmo parcial.
 - "Menor uso" na página inicial abre o ranking já nesse sentido.
-- A busca ignora acentos e maiúsculas. Aceita nome, estado e partido.
+- A busca ignora acentos e maiúsculas. Aceita nome, estado e partido. Uma palavra igual a uma sigla de estado ou partido procura só a sigla, ou um nome que tenha essa palavra inteira.
 - Fornecedor é somado pelo CNPJ, mesmo com nomes diferentes. Os outros nomes aparecem na página.
 - Despesa sem nota publicada mostra essa informação, sem link.
 - O cartão é sempre claro. Traz deputado, medida, período, situação, data da coleta, fonte e link. Se mostrar posição, mostra também o total de comparados.
@@ -392,6 +394,8 @@ O botão fica em todas as páginas e a escolha vai para o `localStorage`. Na pri
 - Notas fiscais são só links para a Câmara. O site não guarda cópia.
 - Antes do lançamento, o site fica sem senha no endereço `*.laravel.cloud`, que não será divulgado. O Laravel Cloud já envia `noindex` nesse endereço.
 - Um domínio próprio não recebe esse `noindex`. Só o conecte na fase 6.
+- A aplicação não grava cookies. A hospedagem pode gravar `__cf_bm` e `_cfuvid`, técnicos, de segurança.
+- O responsável e o e-mail de contato vêm de `SITE_OWNER` e `CONTACT_EMAIL`, que podem ficar vazios até o lançamento.
 - Segredos ficam nas variáveis do Laravel Cloud, nunca no Git.
 
 ## 12. Infraestrutura

@@ -12,10 +12,15 @@ use crate::services::calculation::{self, BaseQuotas};
 use crate::services::registry::content::civil_date;
 use crate::services::registry::parts::FIRST_LEGISLATURE;
 use crate::services::site::{people, version};
+use crate::services::suppliers;
 
 const FIRST_YEAR: i32 = 2023;
 /// Published versions whose rows stay in the database.
 const KEPT_VERSIONS: i64 = 3;
+
+/// Must grow whenever the same data would give other results, so that the next run replaces the version
+/// on the air.
+const CALCULATION: i32 = 1;
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0}: no validated import to publish")]
@@ -32,6 +37,7 @@ struct Basis {
     /// The first day of the last settled month, which changes as days go by.
     settled_until: Option<civil::Date>,
     base_quotas_sha256: Option<String>,
+    calculation: Option<i32>,
 }
 
 #[derive(Debug, PartialEq, db::FromRow)]
@@ -155,10 +161,12 @@ async fn switch_version(run_id: i64) -> laravel::Result<RunStatus> {
 
         let registry_import_id = ready_registry(&run).await?;
         let quotas = BaseQuotas::load().await?;
+        let settled_until = settled_until(run.date());
         let basis = Basis {
             registry_import_id: Some(registry_import_id),
-            settled_until: settled_until(run.date()).map(civil_date),
+            settled_until: settled_until.map(civil_date),
             base_quotas_sha256: Some(quotas.sha256.clone()),
+            calculation: Some(CALCULATION),
         };
 
         let status = if imports == imports_of(current).await? && basis == basis_of(current).await? {
@@ -169,6 +177,7 @@ async fn switch_version(run_id: i64) -> laravel::Result<RunStatus> {
                 tracing::warn!(run_id, ?alert, "The calculation needs attention");
                 runs::alert(run_id, &alert).await?;
             }
+            suppliers::calculate(snapshot_id, registry_import_id, settled_until, run.date()).await?;
             db::query!("UPDATE current_snapshot SET snapshot_id = {snapshot_id}")
                 .update()
                 .await?;
@@ -207,7 +216,7 @@ async fn ready_registry(run: &Run) -> laravel::Result<i64> {
 
 async fn basis_of(snapshot_id: Option<i64>) -> laravel::Result<Basis> {
     let basis = db::query!(
-        "SELECT registry_import_id, settled_until, base_quotas_sha256 FROM snapshots WHERE id = {snapshot_id}"
+        "SELECT registry_import_id, settled_until, base_quotas_sha256, calculation FROM snapshots WHERE id = {snapshot_id}"
     )
     .select_one_as()
     .await?;
@@ -218,9 +227,10 @@ async fn basis_of(snapshot_id: Option<i64>) -> laravel::Result<Basis> {
 async fn create_version(run_id: i64, imports: &[YearImport], basis: &Basis) -> laravel::Result<i64> {
     let published_at = laravel::now().timestamp();
     let snapshot_id: i64 = db::query!(
-        "INSERT INTO snapshots (run_id, published_at, registry_import_id, settled_until, base_quotas_sha256)
+        "INSERT INTO snapshots (run_id, published_at, registry_import_id, settled_until, base_quotas_sha256,
+                                calculation)
          VALUES ({run_id}, {published_at}, {basis.registry_import_id}, {basis.settled_until},
-                 {basis.base_quotas_sha256})
+                 {basis.base_quotas_sha256}, {basis.calculation})
          RETURNING id"
     )
     .insert_returning_id()
@@ -274,18 +284,15 @@ async fn remove_old_registries() -> laravel::Result<()> {
         )
         .delete()
         .await?;
-        db::query!(
-            "DELETE FROM deputy_months WHERE snapshot_id NOT IN
-                 (SELECT id FROM snapshots ORDER BY id DESC LIMIT {KEPT_VERSIONS})"
-        )
-        .delete()
-        .await?;
-        db::query!(
-            "DELETE FROM category_months WHERE snapshot_id NOT IN
-                 (SELECT id FROM snapshots ORDER BY id DESC LIMIT {KEPT_VERSIONS})"
-        )
-        .delete()
-        .await?;
+        for table in ["deputy_months", "category_months", "supplier_totals", "suppliers"] {
+            db::default_connection()?
+                .query(AssertSqlSafe(format!(
+                    "DELETE FROM {table} WHERE snapshot_id NOT IN
+                         (SELECT id FROM snapshots ORDER BY id DESC LIMIT {KEPT_VERSIONS})"
+                )))
+                .delete()
+                .await?;
+        }
 
         let old: Vec<i64> = db::query!(
             "UPDATE registry_imports SET status = 'pruned'

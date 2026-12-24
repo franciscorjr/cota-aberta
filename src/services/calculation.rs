@@ -15,7 +15,7 @@ use crate::services::registry::content::date;
 use crate::services::registry::parts::FIRST_LEGISLATURE;
 use crate::support::hex;
 
-const BLOCK_ROWS: usize = 1_000;
+pub const BLOCK_ROWS: usize = 1_000;
 
 #[derive(Debug, thiserror::Error)]
 #[error("{state} has no base quota for {year}-{month:02}")]
@@ -136,23 +136,19 @@ pub async fn calculate(
 
 async fn store_category_months(snapshot_id: i64) -> laravel::Result<()> {
     let first = legislature_days(FIRST_LEGISLATURE).0;
-    let cases: String = ASSIGNED_CODES
-        .iter()
-        .map(|(code, category)| format!("WHEN {code} THEN '{}' ", category.as_str()))
-        .collect();
 
     // Built only from numbers and constants...
     db::default_connection()?
         .query(AssertSqlSafe(format!(
             "INSERT INTO category_months (snapshot_id, deputy_id, year, month, category, used_cents)
              SELECT {snapshot_id}, deputy_id, year, month,
-                    CASE category_code {cases} ELSE '{other}' END AS category, sum(used_cents)
+                    {category} AS category, sum(used_cents)
              FROM expenses
              WHERE import_id IN (SELECT import_id FROM snapshot_imports WHERE snapshot_id = {snapshot_id})
                AND deputy_id IS NOT NULL
                AND (year, month) >= ({first_year}, {first_month})
              GROUP BY deputy_id, year, month, 5",
-            other = Category::Other.as_str(),
+            category = category_sql(),
             first_year = first.year,
             first_month = first.month,
         )))
@@ -160,6 +156,16 @@ async fn store_category_months(snapshot_id: i64) -> laravel::Result<()> {
         .await?;
 
     Ok(())
+}
+
+/// The category of an expense, from the Chamber's code.
+pub fn category_sql() -> String {
+    let cases: String = ASSIGNED_CODES
+        .iter()
+        .map(|(code, category)| format!("WHEN {code} THEN '{}' ", category.as_str()))
+        .collect();
+
+    format!("CASE category_code {cases}ELSE '{}' END", Category::Other.as_str())
 }
 
 async fn used_by_month(snapshot_id: i64) -> laravel::Result<BTreeMap<(i32, i32, u8), i64>> {

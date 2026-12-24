@@ -184,7 +184,7 @@ async fn load(run: &Run, file: &SourceFile) -> laravel::Result<Totals> {
         for statement in [
             format!("ALTER TABLE {table} ADD PRIMARY KEY (import_id, row_number)"),
             format!("CREATE INDEX ON {table} (deputy_id, year, month)"),
-            format!("CREATE INDEX ON {table} (supplier_document)"),
+            format!("CREATE INDEX ON {table} (supplier_document, year DESC, month DESC, issued_at DESC NULLS LAST)"),
         ] {
             execute(tx, statement).await.map_err(failed("creating the indexes"))?;
         }
