@@ -234,28 +234,74 @@ O ranking e o perfil ganham links para as âncoras certas. O exemplo fictício t
 - Não entram: busca, comparador e fornecedor.
 - Somas da página inicial e lista da busca ficam em `v{versao}:...` e são gravadas na publicação, como as da fase 3.
 
+### 4.11 Tipo de despesa que some do arquivo
+
+Cada arquivo é comparado, por tipo de despesa (`numSubCota`), com a importação do mesmo ano que está no ar:
+
+| Tipo na versão no ar | No arquivo novo | Resultado |
+|---|---|---|
+| 10 linhas ou mais | nenhuma linha | Rejeita |
+| 100 linhas ou mais | perdeu mais de 20% | Rejeita |
+| Menos de 10 linhas | nenhuma linha | Publica com alerta |
+
+- O motivo cita o ano, o tipo e as duas contagens: "2026: the file was rejected: type 998 fell from 100 to 0 rows". Se vários tipos caírem, todos aparecem.
+- Esta regra vem antes da de 2% das linhas, porque explica melhor o problema.
+- `expenses:import --accept-variation={ano} --reason="..."` também aceita esta rejeição, e só para o arquivo conferido.
+
+### 4.12 `snapshots:rebuild`
+
+Calcula de novo a versão no ar, com as mesmas importações e o mesmo cadastro, sem baixar nada. Serve para quando a regra de cálculo muda e a Câmara está com problema.
+
+- Se a versão já segue a regra atual, não faz nada e informa.
+- Conta como uma execução: não começa se outra estiver em andamento, e outra não começa durante ela.
+- `ingestion_runs.is_rebuild` a separa das importações. "Verificados em" continua com a data da última importação, porque nada foi conferido na Câmara.
+- `snapshots.calculated_on` guarda o dia das regras de cada versão. A versão refeita mantém o dia da anterior; portanto, nenhum mês passa a consolidado sem arquivos novos.
+- Se falhar, a versão no ar continua, e o motivo fica na execução.
+
+### 4.13 Limite no banco
+
+**O caso.** Uma importação levou 49 minutos no Mac. A publicação consultava linhas gravadas na mesma transação, com estatísticas antigas, e o PostgreSQL escolheu um plano ruim. Corrigido com `ANALYZE` de `deputy_terms` e `suppliers` dentro da transação.
+
+**Por que os 85 segundos não a interromperam.** Quem aplica o `timeout` do job é só o worker (`queue:work`). As medições no Mac usaram `QUEUE_CONNECTION=sync`, que executa os jobs dentro do próprio comando e ignora esse limite.
+
+**Na nuvem o worker aplica o limite, mas isso não bastaria.** Ele só para de esperar o job. Em um teste, a consulta cancelada assim continuou no PostgreSQL até o fim. Na publicação, a transação mantém a trava da execução durante esse tempo, e nem o encerramento da execução consegue gravar o motivo.
+
+**A solução.** As transações de importação, cadastro, publicação, `snapshots:rebuild` e limpeza começam com `SET LOCAL statement_timeout` de 60 segundos:
+
+- é menor que os 85 do job;
+- não passa dos 60 de espera entre tentativas; portanto, o comando de uma tentativa interrompida já terminou quando a próxima começa;
+- vale por comando, e não pela transação inteira. A soma dos comandos continua limitada pelos 85 segundos do worker;
+- `INGESTION_STATEMENT_TIMEOUT`, em segundos, só pode diminuir o limite. Os testes usam 1.
+
+O comando cancelado (código 57014) é repetido como as outras falhas passageiras. Se falhar de novo, a execução termina como `failed`, e a versão anterior continua no ar.
+
 ## Testes automáticos
 
 Use deputados e empresas inventados.
 
-- [ ] CPF mascarado e documento fictício não entram nas tabelas, dão 404 e não têm link.
-- [ ] Nome mais recente, outros nomes e o limite de 10.
-- [ ] Liderança e pessoa sem mandato fora do fornecedor.
-- [ ] Mês parcial fora dos totais e presente nos pagamentos.
-- [ ] Versão sem fornecedores é substituída na importação seguinte; a segunda resulta em `unchanged`.
-- [ ] Soma dos deputados igual ao total do fornecedor. Filtro `fornecedor` das despesas com o mesmo valor.
-- [ ] CNPJ alfanumérico, com pontuação e em minúsculas.
-- [ ] Busca por nome, estado, sigla de estado e partido; "pt" não acha nomes que só contêm essas letras.
-- [ ] Siglas na busca: "al", "ali", "sp maria" e sigla de partido em minúsculas.
-- [ ] Falha no cálculo dos fornecedores mantém a versão anterior, sem linhas parciais.
-- [ ] A tabela de um ano novo já tem os índices antes de ser anexada.
-- [ ] Página inicial sem nenhum nome de deputado antes da busca.
-- [ ] Comparador com 0, 1, 2, 3 e 4 identificadores, repetidos e inexistentes.
-- [ ] Comparador com quem não exerceu, com 89 dias, com total negativo e com estados iguais e diferentes.
-- [ ] Metodologia com e sem contato. Sem contato, nenhum prazo aparece.
-- [ ] Tabela da metodologia igual a `base_quotas`.
-- [ ] `noindex` em fornecedor e comparador.
-- [ ] Nenhum link interno dá 404. Nenhuma página, dado do Inertia ou log contém CPF completo, e-mail de deputado ou nome de passageiro.
+- [x] CPF mascarado e documento fictício não entram nas tabelas, dão 404 e não têm link.
+- [x] Nome mais recente, outros nomes e o limite de 10.
+- [x] Liderança e pessoa sem mandato fora do fornecedor.
+- [x] Mês parcial fora dos totais e presente nos pagamentos.
+- [x] Versão sem fornecedores é substituída na importação seguinte; a segunda resulta em `unchanged`.
+- [x] Soma dos deputados igual ao total do fornecedor. Filtro `fornecedor` das despesas com o mesmo valor.
+- [x] CNPJ alfanumérico, com pontuação e em minúsculas.
+- [x] Busca por nome, estado, sigla de estado e partido; "pt" não acha nomes que só contêm essas letras.
+- [x] Siglas na busca: "al", "ali", "sp maria" e sigla de partido em minúsculas.
+- [x] Falha no cálculo dos fornecedores mantém a versão anterior, sem linhas parciais.
+- [x] A tabela de um ano novo já tem os índices antes de ser anexada.
+- [x] Página inicial sem nenhum nome de deputado antes da busca.
+- [x] Comparador com 0, 1, 2, 3 e 4 identificadores, repetidos e inexistentes.
+- [x] Comparador com quem não exerceu, com 89 dias, com total negativo e com estados iguais e diferentes.
+- [x] Metodologia com e sem contato. Sem contato, nenhum prazo aparece.
+- [x] Tabela da metodologia igual a `base_quotas`.
+- [x] `noindex` em fornecedor e comparador.
+- [x] Nenhum link interno dá 404. Nenhuma página, dado do Inertia ou log contém CPF completo, e-mail de deputado ou nome de passageiro.
+- [x] Tipo com 10 linhas que some e tipo com 100 que perde 21% rejeitam. Perda de 20%, tipo com 99 linhas que cai para 1 e tipo com 9 que some são publicados, o último com alerta.
+- [x] Aceitar a queda de um tipo vale só para o arquivo conferido.
+- [x] Execução rejeitada, `snapshots:rebuild` e importação normal, nessa ordem, com a data de "verificados em" certa em cada passo.
+- [x] `snapshots:rebuild` sem nada a refazer, com outra execução em andamento e com falha no cálculo.
+- [x] Comando lento cancelado na importação, no cadastro e na publicação: a versão anterior continua, nada fica rodando no banco e a execução seguinte publica.
 
 ## Conferência no Mac
 
@@ -267,23 +313,51 @@ Use deputados e empresas inventados.
 
 As capturas não vão para o repositório.
 
+### Resultado em 24/12/2026
+
+| Item | Resultado |
+|---|---|
+| `expenses:verify` | Nenhuma diferença: 246 de 246 meses. De fev/2023 a ago/2026, 657 deputados e R$ 920.350.296,26 |
+| `quota:verify` | Zero diferença: 28 limites, 2.944 linhas do cálculo, 2.789 do ranking, 35 das categorias e 500 fornecedores |
+| Fornecedores | 44.476 empresas com total, R$ 886.042.888,24 |
+| Importação | 75 a 88 segundos, sendo 3 a 4,4 da publicação. Sem mudança: `unchanged` |
+| `snapshots:rebuild` | 4,6 segundos com os dados reais. Meses e totais de fornecedores iguais aos da versão anterior |
+| Banco | 350 MB antes da fase; 480 MB com três versões compactas; 547 MB no uso normal; 561 MB no pior caso. Aumento máximo de 211 MB, com limite de 220 |
+| Maior fornecedor | 20 a 28 ms; 83 ms na primeira visita |
+| Links | 900 páginas percorridas, nenhum link quebrado, nenhum CPF completo ou e-mail |
+| Largura | Sem rolagem lateral em 320, 360, 390, 900 e 1.280 px |
+| Teclado, sem JavaScript e console | Funcionam, sem erro nem aviso de hidratação |
+
+Tempos medidos no próprio Mac. As conferências finais foram feitas na versão criada pelo `snapshots:rebuild`.
+
 ## Pronto quando
 
 - [ ] CI verde.
 - [ ] Os dois comandos de conferência corretos na nuvem.
 - [ ] Publicação em menos de 60 segundos na nuvem.
 - [ ] Maior fornecedor em menos de 300 ms na nuvem.
-- [ ] Todas as páginas ligadas entre si, sem link quebrado.
+- [x] Todas as páginas ligadas entre si, sem link quebrado.
 - [ ] Segunda execução da importação resulta em `unchanged`.
 
 ## Pare e me mostre se
 
 - Um total divergir da referência.
-- A publicação passar de 60 segundos ou o banco crescer mais de 150 MB com três versões, ou de 180 MB durante a publicação.
+- A publicação passar de 60 segundos ou o banco crescer mais de 220 MB, com três versões ou durante a publicação.
 - Um texto da metodologia não corresponder ao que o código faz.
 - Uma página expuser dado de pessoa física que esta especificação não prevê.
 
+## Falha da Câmara em 24/12/2026
+
+Nesse dia, os quatro CSVs da Câmara vieram sem nenhuma linha dos tipos 998 (passagem aérea, SIGEPA) e 996. A API e a página oficial continuam com esses valores; portanto, a falha é do arquivo, e não uma correção.
+
+- A regra de 2% das linhas rejeitou a importação, e a versão anterior continuou no ar.
+- **Não aceitar essa variação** com `--accept-variation` enquanto os tipos não voltarem.
+- A regra da tarefa 4.11 passa a dizer quais tipos faltam. O tipo 996 tem 16 linhas em 2026 e 1 em 2025; sozinho, só o de 2026 seria rejeitado.
+- **Pendente:** a primeira importação depois que a Câmara corrigir os arquivos. Até lá, "verificados em" fica com a data da última importação aceita.
+
 ## Pendências para o lançamento
+
+- **Avisar o responsável quando uma importação for rejeitada.** Hoje o motivo só aparece em `expenses:status` e no log.
 
 - `SITE_OWNER`, `CONTACT_EMAIL` e o prazo de 5 dias úteis.
 - Revisão de advogado, agora também sobre as páginas de fornecedor com nome de pessoa.

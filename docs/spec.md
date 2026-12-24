@@ -518,6 +518,8 @@ Pronto quando a imagem do cartão é gerada, a prévia aparece no WhatsApp e os 
 | Virada para a 58ª: casos que ainda bloqueiam a publicação, listados em `phases/phase-2.md` | 1º/2/2027 |
 | Limite de 90 minutos por execução: cabem 23 jobs no pior caso. São 13 hoje, e 16 em 2027 com até 1.050 deputados. Rever se a cadeia passar de 20 | A cada ano novo |
 | Deputado que sumir da lista bloqueia a publicação: criar um comando para aceitar o caso após conferência manual | Lançamento |
+| Avisar o responsável quando uma importação for rejeitada | Lançamento |
+| CSVs da Câmara sem os tipos 998 e 996 em 24/12/2026: importar de novo quando voltarem, sem aceitar a variação | Dados novos |
 | Prazo de 5 dias úteis para correções | Lançamento |
 | Revisão de advogado: LGPD, direito de resposta e linguagem | Lançamento |
 | Conferir automaticamente todos os deputados com a página oficial | Lançamento |
