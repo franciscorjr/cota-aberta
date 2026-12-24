@@ -253,11 +253,11 @@ Use deputados inventados.
 - [x] Partido de quem trocou e de quem saiu antes do fim.
 - [x] Percentual exibido de 100,0% não mostra o aviso; 100,1% mostra.
 - [x] Todos os casos especiais do perfil.
-- [ ] 301 para o nome certo e 404 para quem não tem mandato, sem guardar no cache.
+- [x] 301 para o nome certo e 404 para quem não tem mandato, sem guardar no cache.
 - [x] Total da página de despesas igual ao do perfil.
-- [ ] Publicar uma versão troca o HTML. Execução `unchanged` atualiza a data exibida.
-- [ ] Nenhuma página, dado do Inertia ou log contém CPF completo, e-mail ou nome de passageiro.
-- [ ] Nenhum link interno das páginas dá 404.
+- [x] Publicar uma versão troca o HTML. Execução `unchanged` atualiza a data exibida.
+- [x] Nenhuma página, dado do Inertia ou log contém CPF completo, e-mail ou nome de passageiro.
+- [x] Nenhum link interno das páginas dá 404.
 
 ## Conferência no Mac
 

@@ -7,4 +7,5 @@ pub mod people;
 pub mod profile;
 pub mod ranking;
 pub mod states;
+mod stored;
 pub mod version;

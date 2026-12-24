@@ -7,8 +7,9 @@ use laravel::context;
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 
+use crate::http::handlers::deputies::ProfileQuery;
 use crate::services::build::Build;
-use crate::services::site::filters::{RankingFilters, RankingQuery};
+use crate::services::site::filters::{RankingFilters, RankingQuery, read_period, url_with};
 use crate::services::site::version::{self, Version};
 
 pub const CANONICAL_URL: &str = "canonical_url";
@@ -93,10 +94,31 @@ async fn cacheable_url(request: &Request, timeline: &Timeline) -> laravel::Resul
         "/ranking" => {
             let filters = RankingFilters::read(request.query::<RankingQuery>().await?, timeline);
 
-            Some(filters.url(timeline))
+            // Every combination of filters would be more pages than the cache should hold...
+            (filters.count() <= 1).then(|| filters.url(timeline))
         }
-        _ => None,
+        path => match path
+            .strip_prefix("/deputados/")
+            .filter(|address| may_be_a_deputy(address))
+        {
+            Some(address) => {
+                let period = request.query::<ProfileQuery>().await?.periodo;
+                let period = read_period(period.as_deref(), timeline).map(|period| period.to_string());
+
+                Some(url_with(&format!("/deputados/{address}"), [("periodo", period)]))
+            }
+            None => None,
+        },
     })
+}
+
+/// Whether this has the form of a deputy's address, such as `123-ana-inventada`.
+fn may_be_a_deputy(address: &str) -> bool {
+    address.len() <= 100
+        && address.starts_with(|first: char| first.is_ascii_digit())
+        && address
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || byte.is_ascii_lowercase() || byte == b'-')
 }
 
 /// Stores the page only when its handler agrees with the URL. It is the one that knows if a party or

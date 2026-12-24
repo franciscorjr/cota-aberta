@@ -11,6 +11,7 @@ use super::validation::Totals;
 use crate::services::calculation::{self, BaseQuotas};
 use crate::services::registry::content::civil_date;
 use crate::services::registry::parts::FIRST_LEGISLATURE;
+use crate::services::site::{people, version};
 
 const FIRST_YEAR: i32 = 2023;
 /// Published versions whose rows stay in the database.
@@ -109,9 +110,24 @@ pub async fn publish(run_id: i64) -> laravel::Result<()> {
     ) {
         let status = switch_version(run_id).await?;
         tracing::info!(run_id, ?status, "Ingestion run finished");
+        // The version is already on the air, with or without the cache...
+        if let Err(error) = update_cache(status).await {
+            tracing::warn!(run_id, %error, "The cache could not be updated");
+        }
     }
 
     prune(run_id).await
+}
+
+async fn update_cache(status: RunStatus) -> laravel::Result<()> {
+    let version = version::refresh().await?;
+    if status == RunStatus::Published
+        && let Some(version) = version
+    {
+        people::warm(&version).await?;
+    }
+
+    Ok(())
 }
 
 async fn switch_version(run_id: i64) -> laravel::Result<RunStatus> {

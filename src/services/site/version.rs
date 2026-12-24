@@ -1,8 +1,10 @@
+use std::time::Duration;
+
 use cota_core::timeline::{Month, Timeline};
-use laravel::db;
 use laravel::time::Timestamp;
 use laravel::time::civil;
 use laravel::time::tz::{self, TimeZone};
+use laravel::{cache, context, db};
 use serde::{Deserialize, Serialize};
 
 use crate::services::registry::content::date;
@@ -32,9 +34,44 @@ struct Row {
     verified_at: Timestamp,
 }
 
-/// The version on the air. Versions older than the registry can't fill the pages, so they count as
-/// none.
+const KEY: &str = "snapshot:current";
+const LIFETIME: Duration = Duration::from_secs(5 * 60);
+
+/// The version on the air, which is the same during the whole request.
 pub async fn current() -> laravel::Result<Option<Version>> {
+    if let Some(version) = context::get_hidden(KEY) {
+        return Ok(Some(version));
+    }
+
+    let version = match cache::get(KEY).await {
+        Ok(Some(version)) => Some(version),
+        Ok(None) => refresh().await?,
+        Err(error) => {
+            laravel::report(error);
+            find().await?
+        }
+    };
+    if let Some(version) = &version {
+        context::add_hidden(KEY, version);
+    }
+
+    Ok(version)
+}
+
+/// Replaces the version in the cache. The absence of one is never stored.
+pub async fn refresh() -> laravel::Result<Option<Version>> {
+    let version = find().await?;
+    if let Some(version) = &version
+        && let Err(error) = cache::put(KEY, version, LIFETIME).await
+    {
+        laravel::report(error);
+    }
+
+    Ok(version)
+}
+
+/// Versions older than the registry can't fill the pages, so they count as none.
+async fn find() -> laravel::Result<Option<Version>> {
     let row: Option<Row> = db::query!(
         "SELECT snapshots.id AS snapshot_id, snapshots.registry_import_id, settled_until,
                 calculated.started_at AS calculated_at, verified.id AS run_id, verified.finished_at AS verified_at

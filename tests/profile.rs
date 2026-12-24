@@ -3,7 +3,7 @@ mod chamber;
 #[path = "support/site.rs"]
 mod site;
 
-use chamber::{COMMITTEE, Registry, SUPPLIER_CPF, leader, member};
+use chamber::{BIRTH, CARD, COMMITTEE, DEPUTY_CPF, EMAIL, PASSENGER, Registry, SUPPLIER_CPF, leader, member};
 use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -362,6 +362,28 @@ async fn each_deputy_has_a_single_address(app: Application) -> laravel::Result<(
         format!("/deputados/{NEVER}-nunca-inventada"),
     ] {
         app.get(&path).await.assert_not_found();
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn no_page_has_personal_data(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let name = format!("FULANA INVENTADA {SUPPLIER_CPF}");
+    let personal = [("txtFornecedor", name.as_str()), ("txtCNPJCPF", SUPPLIER_CPF)];
+    publish(&app, &people(), &[expense(ANA, "2023-05", "100.00", &personal)]).await;
+
+    for path in [
+        "/ranking".to_owned(),
+        ANA_PAGE.to_owned(),
+        format!("{ANA_PAGE}/despesas"),
+    ] {
+        let page = app.get(&path).await.assert_ok().text();
+        assert_eq!(page.contains("FULANA INVENTADA ***.456.789-**"), path != "/ranking");
+        for secret in [SUPPLIER_CPF, "123.456.789", DEPUTY_CPF, PASSENGER, CARD, EMAIL, BIRTH] {
+            assert!(!page.contains(secret), "{path} contains {secret}");
+        }
     }
 
     Ok(())

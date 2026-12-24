@@ -1,16 +1,18 @@
 //! Who was a deputy in a period, and what each one used in its settled months.
 
 use std::collections::{BTreeMap, HashMap};
+use std::time::Duration;
 
 use cota_core::category::Category;
 use cota_core::period::Date;
 use cota_core::ranking::PeriodUse;
 use cota_core::timeline::{Month, Period};
-use laravel::db;
 use laravel::prelude::*;
 use laravel::time::civil;
+use laravel::{cache, db};
 use serde::{Deserialize, Serialize};
 
+use super::stored;
 use super::version::Version;
 use crate::services::periods;
 use crate::services::registry::content::date;
@@ -74,8 +76,34 @@ pub fn plain(name: &str) -> String {
     name.ascii().slug()
 }
 
+const LIFETIME: Duration = Duration::from_secs(3 * 24 * 60 * 60);
+
 /// Everyone in office in the settled months of a period. Nobody, if it has none.
 pub async fn in_office(version: &Version, period: Period) -> laravel::Result<Vec<Person>> {
+    stored::remember(&key(version, period), LIFETIME, async || find(version, period).await).await
+}
+
+/// Stores the periods of the current legislature before anyone asks for them.
+pub async fn warm(version: &Version) -> laravel::Result<()> {
+    let timeline = version.timeline();
+    let Some(legislature) = timeline.legislatures().pop() else {
+        return Ok(());
+    };
+    for period in [Period::Legislature(legislature)]
+        .into_iter()
+        .chain(timeline.years(legislature))
+    {
+        cache::put(&key(version, period), find(version, period).await?, LIFETIME).await?;
+    }
+
+    Ok(())
+}
+
+fn key(version: &Version, period: Period) -> String {
+    format!("v{}:uses:{period}", version.snapshot_id)
+}
+
+async fn find(version: &Version, period: Period) -> laravel::Result<Vec<Person>> {
     let Some((first, last)) = version.timeline().settled(period) else {
         return Ok(Vec::new());
     };

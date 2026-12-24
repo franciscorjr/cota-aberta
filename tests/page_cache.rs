@@ -1,3 +1,7 @@
+#[path = "support/chamber.rs"]
+mod chamber;
+#[path = "support/site.rs"]
+mod site;
 mod support;
 
 use std::fs;
@@ -5,11 +9,14 @@ use std::path::PathBuf;
 
 use app::http::middleware::cache_key;
 use app::services::build::Build;
+use app::services::ingestion::runs::RunStatus;
 use app::services::site::version::{self, Version};
-use laravel::cache;
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
+use laravel::{cache, storage};
 
+use chamber::Registry;
+use site::{ANA, expense, ingest, publish};
 use support::{FakeSsr, publish_empty};
 
 /// An application with a version on the air, whose pages this server renders.
@@ -122,6 +129,99 @@ async fn addresses_the_page_corrects_are_not_stored() {
         }
     }
     assert_eq!(ssr.renders(), 4);
+}
+
+#[tokio::test]
+async fn combinations_of_filters_are_not_stored() {
+    let ssr = FakeSsr::start().await;
+    let app = published(&ssr).await;
+
+    for (path, outcome) in [
+        ("/ranking?uf=SP", Some("HIT")),
+        ("/ranking?despesa=outras&periodo=57", Some("HIT")),
+        ("/ranking?uf=SP&despesa=outras", None),
+    ] {
+        app.get(path).await.assert_ok();
+        let second = app.get(path).await;
+        assert_eq!(second.header("X-Page-Cache"), outcome, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn only_the_right_address_of_a_deputy_is_stored() {
+    let ssr = FakeSsr::start().await;
+    let app = ssr.app().create();
+    app.scope(async || {
+        let _disk = storage::fake("local").unwrap();
+        publish(&app, &Registry::default(), &[]).await;
+        let address = format!("/deputados/{ANA}-deputada-inventada");
+        let version = version::current().await.unwrap().unwrap();
+        for period in ["57", "2023", "2024"] {
+            let key = format!("v{}:uses:{period}", version.snapshot_id);
+            assert!(
+                cache::has(&key).await.unwrap(),
+                "{key} must be ready before the first visit"
+            );
+        }
+
+        for path in [
+            "/deputados/900001-x".to_owned(),
+            "/deputados/1-x".to_owned(),
+            format!("{address}?periodo=2023"),
+            format!("{address}/despesas"),
+        ] {
+            app.get(&path).await;
+            let second = app.get(&path).await;
+            assert_ne!(second.header("X-Page-Cache"), Some("HIT"), "{path}");
+        }
+        for path in [address.clone(), format!("{address}?periodo=57")] {
+            app.get(&path).await.assert_ok().assert_header("X-Page-Cache", "MISS");
+            app.get(format!("{path}{}a=b", if path.contains('?') { '&' } else { '?' }))
+                .await
+                .assert_header("X-Page-Cache", "HIT")
+                .assert_dont_see("a=b");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_new_version_replaces_the_pages_and_an_unchanged_one_the_date() {
+    let ssr = FakeSsr::start().await;
+    let app = ssr.app().create();
+    app.scope(async || {
+        let _disk = storage::fake("local").unwrap();
+        let registry = Registry::default();
+        let address = format!("/deputados/{ANA}-deputada-inventada");
+        let expenses = [expense(ANA, "2023-05", "1000.00", &[])];
+        publish(&app, &registry, &expenses).await;
+        app.get(&address)
+            .await
+            .assert_header("X-Page-Cache", "MISS")
+            .assert_see("100000");
+        app.get(&address)
+            .await
+            .assert_header("X-Page-Cache", "HIT")
+            .assert_see(r#""verifiedOn":"2024-12-24""#);
+
+        let run = ingest(&app, "2024-12-25T09:00:00Z", &registry, &expenses).await;
+        assert_eq!(run.status, RunStatus::Unchanged);
+        app.get(&address)
+            .await
+            .assert_header("X-Page-Cache", "MISS")
+            .assert_see(r#""verifiedOn":"2024-12-25""#);
+        app.get(&address).await.assert_header("X-Page-Cache", "HIT");
+
+        let expenses = [expense(ANA, "2023-05", "1000.01", &[])];
+        let run = ingest(&app, "2024-12-26T09:00:00Z", &registry, &expenses).await;
+        assert_eq!(run.status, RunStatus::Published);
+        app.get(&address)
+            .await
+            .assert_header("X-Page-Cache", "MISS")
+            .assert_see("100001")
+            .assert_dont_see("100000");
+    })
+    .await;
 }
 
 #[tokio::test]

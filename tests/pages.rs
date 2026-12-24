@@ -4,6 +4,8 @@ mod chamber;
 mod site;
 mod support;
 
+use std::collections::BTreeSet;
+
 use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -11,19 +13,19 @@ use site::{ANA, BRUNO, CARLA, FEBRUARY, deputy, expense, publish, registry};
 
 #[laravel::test]
 async fn the_home_page_renders(app: Application) {
+    support::publish_empty().await;
+
     app.get("/")
         .await
         .assert_ok()
         .assert_inertia()
         .component("Home")
-        .equals("verifiedOn", json!(null));
-
-    support::publish_empty().await;
-    app.get("/").await.assert_inertia().equals("verifiedOn", "2026-12-24");
+        .equals("verifiedOn", "2026-12-24");
 }
 
 #[laravel::test]
 async fn the_theme_is_chosen_before_the_first_paint(app: Application) {
+    support::publish_empty().await;
     let page = app.get("/").await;
     let html = page.text();
     let script = html.find("localStorage.getItem(\"cota-tema\")").unwrap();
@@ -156,9 +158,50 @@ async fn the_address_of_an_invalid_filter_is_corrected(app: Application) -> lara
 }
 
 #[laravel::test]
-async fn without_a_version_there_is_no_ranking(app: Application) {
-    app.get("/ranking")
-        .await
-        .assert_status(503)
-        .assert_header_missing("X-Page-Cache");
+async fn without_a_version_there_are_no_pages(app: Application) {
+    for path in ["/", "/ranking", "/deputados/1-ninguem", "/deputados/1-ninguem/despesas"] {
+        app.get(path)
+            .await
+            .assert_status(503)
+            .assert_header_missing("X-Page-Cache");
+    }
+}
+
+/// Every address inside the site that the page's props have.
+fn links(value: &Value, found: &mut BTreeSet<String>) {
+    match value {
+        Value::String(text) if text.starts_with('/') => {
+            found.insert(text.clone());
+        }
+        Value::Array(values) => values.iter().for_each(|value| links(value, found)),
+        Value::Object(values) => values.values().for_each(|value| links(value, found)),
+        _ => {}
+    }
+}
+
+#[laravel::test]
+async fn no_link_of_the_site_is_broken(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_three(&app).await;
+
+    let profile = format!("/deputados/{ANA}-ana-inventada");
+    let mut found = BTreeSet::new();
+    for path in [
+        "/ranking?periodo=57".to_owned(),
+        "/ranking?uf=AC".to_owned(),
+        profile.clone(),
+        format!("{profile}/despesas?periodo=2024"),
+    ] {
+        let html = app.get(path).await.assert_ok().text();
+        let (_, page) = html.split_once(r#"type="application/json">"#).unwrap();
+        let page: Value = serde_json::from_str(page.split_once("</script>").unwrap().0)?;
+        links(&page["props"], &mut found);
+    }
+
+    assert!(found.len() > 100, "{found:?}");
+    for path in &found {
+        app.get(path).await.assert_ok().assert_inertia().url(path);
+    }
+
+    Ok(())
 }
