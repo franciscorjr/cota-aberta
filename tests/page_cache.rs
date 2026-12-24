@@ -372,12 +372,16 @@ fn a_new_version_and_a_new_run_change_the_key() {
 #[tokio::test]
 async fn settings_in_the_pages_change_the_key() {
     async fn key(changes: &[(&str, &str)]) -> String {
-        let app = app::testing::configure().with_envs(changes.iter().copied()).create();
+        // Never the ones of a local .env...
+        let app = app::testing::configure()
+            .with_envs([("APP_NAME", "Cota Aberta"), ("APP_LOCALE", "pt_BR")])
+            .with_envs(changes.iter().copied())
+            .create();
         let build = app.resolve::<Build>().await;
 
         cache_key(&build, &version(1, 1), RANKING)
     }
-    let original = key(&[("APP_NAME", "Cota Aberta"), ("APP_LOCALE", "pt_BR")]).await;
+    let original = key(&[]).await;
 
     // An empty setting is the same as none...
     assert_eq!(key(&[("SITE_OWNER", ""), ("CONTACT_EMAIL", " ")]).await, original);
