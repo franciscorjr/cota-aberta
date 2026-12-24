@@ -270,6 +270,23 @@ Use deputados inventados.
 
 As capturas não vão para o repositório.
 
+### Resultado em 23/12/2026
+
+| Item | Resultado |
+|---|---|
+| `expenses:verify` | Nenhuma diferença |
+| `quota:verify` | Zero diferença nos quatro arquivos: 28 limites, 2.944 linhas do cálculo, 2.789 do ranking e 35 das categorias |
+| Importação | Duas seguidas, as duas `unchanged`, em 74 e 67 segundos |
+| Job de cargos | 4,8 segundos |
+| Ranking | 115 KB, ou 13 KB com gzip. 39 ms sem cache e 5 ms com cache |
+| Ranking do mandato | 125 ms sem cache e 6 ms com cache |
+| Perfil | 33 KB, ou 6 KB com gzip. 24 ms sem cache e 2 ms com cache |
+| Despesas, sem cache | 58 KB, 10 ms |
+| Console e hidratação | Nenhum erro ou aviso |
+| Largura | Sem rolagem lateral em 320, 390 e 1.280 px |
+
+Tempos medidos no próprio Mac, com o HTML gerado no servidor.
+
 ## Pronto quando
 
 - [ ] CI verde.
