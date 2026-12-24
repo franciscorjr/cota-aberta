@@ -4,9 +4,11 @@ mod chamber;
 use std::collections::HashMap;
 
 use app::services::reference::{
-    Check, LimitStatus, Outcome, PERIODS, Published, compare, official_limits, reference_rows,
+    CategoryRow, Check, LimitStatus, Outcome, PERIODS, Published, RankingRow, category_rows, compare,
+    compare_categories, compare_ranking, official_limits, ranking_rows, reference_rows,
 };
 use chamber::{rows, serve};
+use cota_core::quota::MONTH_UNITS;
 use cota_core::ranking::PeriodUse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -37,7 +39,98 @@ fn reference_version() -> Published {
                 .collect()
             })
             .collect(),
+        categories: vec![Vec::new(); PERIODS.len()],
     }
+}
+
+/// Two invented deputies in 2023, and nobody in the other periods.
+fn two_deputies() -> Published {
+    let person = |deputy_id, used_cents| PeriodUse {
+        deputy_id,
+        exercise_days: 334,
+        month_units: 11 * MONTH_UNITS,
+        base_quota_cents: 1_100_000,
+        used_cents,
+    };
+    let mut periods = vec![Vec::new(); PERIODS.len()];
+    periods[0] = vec![person(1, 1100), person(2, 3300)];
+    periods[4] = periods[0].clone();
+    let mut categories = vec![Vec::new(); PERIODS.len()];
+    categories[0] = vec![
+        (1, "fuel".into(), 1100),
+        (2, "fuel".into(), 3000),
+        (2, "other".into(), 300),
+        // Someone without a mandate, who is never in the totals.
+        (3, "fuel".into(), 77),
+    ];
+    categories[4] = categories[0].clone();
+
+    Published {
+        quotas: HashMap::new(),
+        periods,
+        categories,
+    }
+}
+
+fn texts(checks: &[Check]) -> Vec<&str> {
+    checks.iter().map(|check| check.text.as_str()).collect()
+}
+
+#[test]
+fn positions_and_averages_are_compared() {
+    let row = |deputy_id, position, reverse, monthly_average_cents| RankingRow {
+        period: "2023".into(),
+        deputy_id,
+        highest_share: position,
+        lowest_share: reverse,
+        highest_total: position,
+        highest_average: position,
+        monthly_average_cents,
+    };
+    let mut published = two_deputies();
+    published.periods[4].clear();
+
+    let checks = compare_ranking(&[row(1, 2, 1, 100), row(2, 1, 2, 300)], &published);
+    assert_eq!(texts(&checks), ["reference ranking: 2 rows, 0 differences"]);
+    assert_eq!(checks[0].outcome, Outcome::Passed);
+
+    let checks = compare_ranking(&[row(1, 2, 1, 101), row(9, 1, 2, 300)], &published);
+    assert_eq!(
+        texts(&checks),
+        [
+            "reference ranking: 2 rows, 3 differences",
+            "deputy 1, 2023: expected positions 2, 1, 2 and 2, average R$ 1.01, \
+             found positions 2, 1, 2 and 2, average R$ 1.00",
+            "deputy 9, 2023: expected positions 1, 2, 1 and 1, average R$ 3.00, found no position",
+            "deputy 2, 2023: not in the reference ranking",
+        ]
+    );
+    assert!(checks.iter().all(|check| check.outcome == Outcome::Different));
+}
+
+#[test]
+fn categories_are_compared_and_added_up() {
+    let row = |category: &str, used_cents| CategoryRow {
+        period: "2023".into(),
+        category: category.into(),
+        used_cents,
+    };
+    let mut published = two_deputies();
+
+    let checks = compare_categories(&[row("fuel", 4100), row("other", 300)], &published);
+    assert_eq!(texts(&checks), ["reference categories: 2 rows, 0 differences"]);
+
+    published.categories[0].pop();
+    published.categories[0].pop();
+    let checks = compare_categories(&[row("fuel", 4100), row("other", 300)], &published);
+    assert_eq!(
+        texts(&checks),
+        [
+            "reference categories: 2 rows, 2 differences",
+            "other, 2023: expected R$ 3.00, found R$ 0.00",
+            "2023: the categories add up to R$ 41.00, not to R$ 44.00",
+        ]
+    );
 }
 
 #[test]
@@ -66,6 +159,8 @@ fn the_references_are_embedded() {
     assert_eq!(count(LimitStatus::OfficialAbove), 14);
     assert_eq!(count(LimitStatus::HandoverDay), 1);
     assert_eq!(reference_rows().unwrap().len(), 2944);
+    assert_eq!(ranking_rows().unwrap().len(), 2789);
+    assert_eq!(category_rows().unwrap().len(), 35);
 }
 
 #[test]

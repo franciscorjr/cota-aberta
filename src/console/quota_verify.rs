@@ -16,11 +16,14 @@ pub async fn quota_verify(console: &mut Console) -> laravel::Result<u8> {
         return Ok(1);
     };
 
-    let checks = reference::compare(
+    let published = reference::published(version.id).await?;
+    let mut checks = reference::compare(
         &reference::official_limits()?,
         &reference::reference_rows()?,
-        &reference::published(version.id).await?,
+        &published,
     );
+    checks.extend(reference::compare_ranking(&reference::ranking_rows()?, &published));
+    checks.extend(reference::compare_categories(&reference::category_rows()?, &published));
     console.line(format!(
         "Version {}, published at {}.",
         version.id, version.published_at

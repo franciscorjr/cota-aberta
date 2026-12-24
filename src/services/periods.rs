@@ -34,6 +34,25 @@ pub async fn uses(snapshot_id: i64, first: (i32, u8), last: (i32, u8)) -> larave
     Ok(uses.into_values().collect())
 }
 
+/// The use of each person and category from the first to the last month, both included.
+pub async fn categories(
+    snapshot_id: i64,
+    first: (i32, u8),
+    last: (i32, u8),
+) -> laravel::Result<Vec<(i32, String, i64)>> {
+    let ((first_year, first_month), (last_year, last_month)) = (first, last);
+    let (first_month, last_month) = (i32::from(first_month), i32::from(last_month));
+
+    db::query!(
+        "SELECT deputy_id, category, sum(used_cents)::bigint FROM category_months
+         WHERE snapshot_id = {snapshot_id}
+           AND (year, month) BETWEEN ({first_year}, {first_month}) AND ({last_year}, {last_month})
+         GROUP BY deputy_id, category"
+    )
+    .select_as()
+    .await
+}
+
 /// Who was a deputy in the period.
 pub fn deputies(uses: &[PeriodUse]) -> BTreeSet<i32> {
     uses.iter()

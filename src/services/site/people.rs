@@ -118,19 +118,8 @@ async fn names(registry_import_id: i64) -> laravel::Result<HashMap<i32, String>>
 }
 
 async fn categories(snapshot_id: i64, first: Month, last: Month) -> laravel::Result<HashMap<i32, [i64; 7]>> {
-    let ((first_year, first_month), (last_year, last_month)) = (first, last);
-    let (first_month, last_month) = (i32::from(first_month), i32::from(last_month));
-    let rows: Vec<(i32, String, i64)> = db::query!(
-        "SELECT deputy_id, category, sum(used_cents)::bigint FROM category_months
-         WHERE snapshot_id = {snapshot_id}
-           AND (year, month) BETWEEN ({first_year}, {first_month}) AND ({last_year}, {last_month})
-         GROUP BY deputy_id, category"
-    )
-    .select_as()
-    .await?;
-
     let mut categories: HashMap<i32, [i64; 7]> = HashMap::new();
-    for (deputy_id, code, used_cents) in rows {
+    for (deputy_id, code, used_cents) in periods::categories(snapshot_id, first, last).await? {
         let category =
             Category::from_code(&code).ok_or_else(|| laravel::Error::msg(format!("unknown category {code}")))?;
         categories.entry(deputy_id).or_default()[category as usize] = used_cents;

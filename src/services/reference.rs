@@ -1,11 +1,12 @@
 //! Compares the published calculation with the limits the Chamber publishes, and with the same
 //! calculation done outside this project.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use cota_core::category::Category;
 use cota_core::money::format_cents;
 use cota_core::period::Date;
-use cota_core::ranking::PeriodUse;
+use cota_core::ranking::{Direction, Measure, PeriodUse, rank};
 use laravel::db;
 use serde::Deserialize;
 
@@ -15,6 +16,8 @@ use super::registry::validation::{seats_held, stored_exercises};
 
 const LIMITS: &str = include_str!("../../tests/fixtures/official_quota_limits.csv");
 const CALCULATION: &str = include_str!("../../tests/fixtures/reference_quota.csv");
+const RANKING: &str = include_str!("../../tests/fixtures/reference_ranking.csv");
+const CATEGORIES: &str = include_str!("../../tests/fixtures/reference_categories.csv");
 
 /// The year of 2026 wasn't over when the limits were collected, so the ones that reach its last
 /// month may still change.
@@ -101,12 +104,34 @@ pub struct ReferenceRow {
     pub used_cents: i64,
 }
 
+/// The positions of a deputy in a period, and the monthly average.
+#[derive(Clone, Debug, Deserialize)]
+pub struct RankingRow {
+    pub period: String,
+    pub deputy_id: i32,
+    pub highest_share: usize,
+    pub lowest_share: usize,
+    pub highest_total: usize,
+    pub highest_average: usize,
+    pub monthly_average_cents: i64,
+}
+
+/// The total of a category in a period, of the legislature's deputies.
+#[derive(Clone, Debug, Deserialize)]
+pub struct CategoryRow {
+    pub period: String,
+    pub category: String,
+    pub used_cents: i64,
+}
+
 /// What the published version holds, in the terms of the references.
 pub struct Published {
     /// Base quota by deputy, year and month.
     pub quotas: HashMap<(i32, i32, u8), i64>,
     /// In the order of [`PERIODS`], which ends with the whole legislature.
     pub periods: Vec<Vec<PeriodUse>>,
+    /// The use by person and category, in the order of [`PERIODS`].
+    pub categories: Vec<Vec<(i32, String, i64)>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,15 +162,28 @@ pub fn reference_rows() -> laravel::Result<Vec<ReferenceRow>> {
         .collect::<Result<_, _>>()?)
 }
 
+pub fn ranking_rows() -> laravel::Result<Vec<RankingRow>> {
+    Ok(csv::Reader::from_reader(RANKING.as_bytes())
+        .deserialize()
+        .collect::<Result<_, _>>()?)
+}
+
+pub fn category_rows() -> laravel::Result<Vec<CategoryRow>> {
+    Ok(csv::Reader::from_reader(CATEGORIES.as_bytes())
+        .deserialize()
+        .collect::<Result<_, _>>()?)
+}
+
 pub async fn published(snapshot_id: i64) -> laravel::Result<Published> {
     let quotas: Vec<(i32, i16, i16, i64)> = db::query!(
         "SELECT deputy_id, year, month, base_quota_cents FROM deputy_months WHERE snapshot_id = {snapshot_id}"
     )
     .select_as()
     .await?;
-    let mut uses = Vec::new();
+    let (mut uses, mut categories) = (Vec::new(), Vec::new());
     for period in &PERIODS {
         uses.push(periods::uses(snapshot_id, period.first, period.last).await?);
+        categories.push(periods::categories(snapshot_id, period.first, period.last).await?);
     }
 
     Ok(Published {
@@ -154,6 +192,7 @@ pub async fn published(snapshot_id: i64) -> laravel::Result<Published> {
             .map(|(deputy_id, year, month, cents)| ((deputy_id, i32::from(year), month as u8), cents))
             .collect(),
         periods: uses,
+        categories,
     })
 }
 
@@ -271,24 +310,125 @@ fn compare_calculation(rows: &[ReferenceRow], published: &Published) -> Vec<Chec
         }
     }
 
-    let mut checks = vec![Check {
-        outcome: if differences.is_empty() {
-            Outcome::Passed
-        } else {
-            Outcome::Different
-        },
-        text: format!(
-            "reference calculation: {} rows, {} differences",
-            rows.len(),
-            differences.len()
-        ),
-    }];
-    checks.extend(differences.into_iter().map(|text| Check {
-        outcome: Outcome::Different,
-        text,
-    }));
+    with_differences("reference calculation", rows.len(), differences)
+}
 
-    checks
+/// Compares the positions and the averages, which come from the same rules the pages use.
+pub fn compare_ranking(rows: &[RankingRow], published: &Published) -> Vec<Check> {
+    const RANKINGS: [(Measure, Direction); 4] = [
+        (Measure::QuotaShare, Direction::HighestUse),
+        (Measure::QuotaShare, Direction::LowestUse),
+        (Measure::TotalUsed, Direction::HighestUse),
+        (Measure::MonthlyAverage, Direction::HighestUse),
+    ];
+
+    let mut differences = Vec::new();
+    for (period, uses) in PERIODS.iter().zip(&published.periods) {
+        let mut found: BTreeMap<i32, ([usize; 4], i64)> = BTreeMap::new();
+        for (index, (measure, direction)) in RANKINGS.into_iter().enumerate() {
+            for position in rank(uses, measure, direction) {
+                found.entry(position.deputy_id).or_default().0[index] = position.position;
+            }
+        }
+        for person in uses.iter().filter(|person| person.is_eligible()) {
+            found.entry(person.deputy_id).or_default().1 = person.monthly_average_cents().unwrap_or_default();
+        }
+
+        for row in rows.iter().filter(|row| row.period == period.name) {
+            let positions = [
+                row.highest_share,
+                row.lowest_share,
+                row.highest_total,
+                row.highest_average,
+            ];
+            let expected = (positions, row.monthly_average_cents);
+            let found = found.remove(&row.deputy_id);
+            if found != Some(expected) {
+                differences.push(format!(
+                    "deputy {}, {}: expected {}, found {}",
+                    row.deputy_id,
+                    period.name,
+                    describe_position(expected),
+                    found.map_or("no position".into(), describe_position)
+                ));
+            }
+        }
+        differences.extend(
+            found
+                .into_keys()
+                .map(|deputy_id| format!("deputy {deputy_id}, {}: not in the reference ranking", period.name)),
+        );
+    }
+
+    with_differences("reference ranking", rows.len(), differences)
+}
+
+fn describe_position((positions, average): ([usize; 4], i64)) -> String {
+    let [highest, lowest, total, by_average] = positions;
+
+    format!(
+        "positions {highest}, {lowest}, {total} and {by_average}, average R$ {}",
+        format_cents(average)
+    )
+}
+
+/// Compares the total of each category, and checks that they add up to the total of the period.
+pub fn compare_categories(rows: &[CategoryRow], published: &Published) -> Vec<Check> {
+    let deputies = published
+        .periods
+        .last()
+        .map(|uses| periods::deputies(uses))
+        .unwrap_or_default();
+    let mut differences = Vec::new();
+    for ((period, uses), categories) in PERIODS.iter().zip(&published.periods).zip(&published.categories) {
+        let total = |category: &str| -> i64 {
+            categories
+                .iter()
+                .filter(|(deputy_id, code, _)| code == category && deputies.contains(deputy_id))
+                .map(|(.., used_cents)| used_cents)
+                .sum()
+        };
+        for row in rows.iter().filter(|row| row.period == period.name) {
+            let found = total(&row.category);
+            if found != row.used_cents {
+                differences.push(format!(
+                    "{}, {}: expected R$ {}, found R$ {}",
+                    row.category,
+                    period.name,
+                    format_cents(row.used_cents),
+                    format_cents(found)
+                ));
+            }
+        }
+
+        let sum: i64 = Category::ALL.iter().map(|category| total(category.as_str())).sum();
+        let used_cents = periods::total_used_cents(uses, &deputies);
+        if sum != used_cents {
+            differences.push(format!(
+                "{}: the categories add up to R$ {}, not to R$ {}",
+                period.name,
+                format_cents(sum),
+                format_cents(used_cents)
+            ));
+        }
+    }
+
+    with_differences("reference categories", rows.len(), differences)
+}
+
+/// One line with the counts, and one more for each difference.
+fn with_differences(name: &str, rows: usize, differences: Vec<String>) -> Vec<Check> {
+    let outcome = if differences.is_empty() {
+        Outcome::Passed
+    } else {
+        Outcome::Different
+    };
+    let summary = format!("{name}: {rows} rows, {} differences", differences.len());
+
+    std::iter::once((outcome, summary))
+        .chain(differences.into_iter().map(|text| (Outcome::Different, text)))
+        .map(|(outcome, text)| Check { outcome, text })
+        .collect()
 }
 
 fn describe((days, base_quota_cents, used_cents): (i64, i64, i64)) -> String {
