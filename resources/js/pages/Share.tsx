@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 
 import CopyLink from '../components/CopyLink';
+import ExternalLink from '../components/ExternalLink';
 import Layout from '../components/Layout';
 import PeriodPicker from '../components/PeriodPicker';
 import ShareCard, { type SharedCard } from '../components/ShareCard';
@@ -58,9 +59,9 @@ export default function Share({ name, profileUrl, period, card, reason, link }: 
                                     O cartão leva sempre o período, a fonte e a data, para continuar claro fora do site.
                                 </p>
                                 <ShareCard key={card.imageUrl} card={card} link={link} />
-                                <a href={card.whatsappUrl} rel="noreferrer" className="button-link">
+                                <ExternalLink href={card.whatsappUrl} className="button-link">
                                     Enviar pelo WhatsApp
-                                </a>
+                                </ExternalLink>
                                 <a href={card.imageUrl} download={card.fileName} className="button-link">
                                     Salvar imagem
                                 </a>

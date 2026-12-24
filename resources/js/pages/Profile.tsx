@@ -4,6 +4,7 @@ import CategoryList, { type CategoryUse } from '../components/CategoryList';
 import DaysList, { type Days } from '../components/DaysList';
 import DeputyPhoto from '../components/DeputyPhoto';
 import ExpenseRow, { documentText, SupplierName, type Expense } from '../components/ExpenseRow';
+import ExternalLink from '../components/ExternalLink';
 import Layout from '../components/Layout';
 import PeriodPicker from '../components/PeriodPicker';
 import UsageBar from '../components/UsageBar';
@@ -277,13 +278,12 @@ export default function Profile(props: Props) {
                             </section>
                         )}
                         <p className="section-line">
-                            <a
+                            <ExternalLink
                                 href={props.chamberUrl}
-                                rel="noreferrer"
                                 className="inline-flex min-h-11 items-center font-bold"
                             >
                                 Conferir na página da Câmara
-                            </a>
+                            </ExternalLink>
                         </p>
                     </div>
                 </div>

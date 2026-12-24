@@ -1,5 +1,7 @@
 #[path = "support/chamber.rs"]
 mod chamber;
+#[path = "support/scripts.rs"]
+mod scripts;
 #[path = "support/site.rs"]
 mod site;
 
@@ -8,6 +10,7 @@ use std::collections::BTreeSet;
 use chamber::{BIRTH, CARD, DEPUTY_CPF, EMAIL, PASSENGER, SUPPLIER_CPF};
 use laravel::storage;
 use laravel::testing::prelude::*;
+use scripts::EXTERNAL_PROPERTIES;
 use serde_json::Value;
 use site::{ANA, BRUNO, FEBRUARY, deputy, expense, publish, registry};
 
@@ -30,6 +33,24 @@ fn addresses(value: &Value, found: &mut BTreeSet<String>) {
         }
         Value::Array(values) => values.iter().for_each(|value| addresses(value, found)),
         Value::Object(fields) => fields.values().for_each(|value| addresses(value, found)),
+        _ => {}
+    }
+}
+
+/// The properties with addresses of other sites. The photo is an image, and never a link.
+fn external(value: &Value, found: &mut BTreeSet<String>) {
+    match value {
+        Value::Array(values) => values.iter().for_each(|value| external(value, found)),
+        Value::Object(fields) => {
+            for (name, value) in fields {
+                match value {
+                    Value::String(text) if text.starts_with("http") && !text.starts_with("http://localhost") => {
+                        found.insert(name.clone());
+                    }
+                    _ => external(value, found),
+                }
+            }
+        }
         _ => {}
     }
 }
@@ -65,6 +86,7 @@ async fn every_link_opens_a_page_without_personal_data(app: Application) -> lara
     // From the closest pages to the farthest. The filters combine in thousands of ways...
     let mut found: Vec<String> = FIXED.map(Into::into).into();
     let mut index = 0;
+    let mut others = BTreeSet::new();
     while index < found.len().min(500) {
         let address = found[index].clone();
         let page = app.get(&address).await;
@@ -77,7 +99,9 @@ async fn every_link_opens_a_page_without_personal_data(app: Application) -> lara
         let (_, data) = text.split_once(r#"type="application/json">"#).unwrap();
         let (data, _) = data.split_once("</script>").unwrap();
         let mut links = BTreeSet::new();
-        addresses(&serde_json::from_str(data)?, &mut links);
+        let data = serde_json::from_str(data)?;
+        addresses(&data, &mut links);
+        external(&data, &mut others);
         for link in links {
             if is_worth_visiting(&link) && !found.contains(&link) {
                 found.push(link);
@@ -85,6 +109,15 @@ async fn every_link_opens_a_page_without_personal_data(app: Application) -> lara
         }
         index += 1;
     }
+
+    // A new one must be in the list, which another test uses to find links without the component.
+    assert!(
+        others
+            .iter()
+            .all(|name| name == "photoUrl" || EXTERNAL_PROPERTIES.contains(&name.as_str())),
+        "{others:?}"
+    );
+    assert!(others.contains("chamberUrl") && others.contains("whatsappUrl"));
 
     for start in [
         "/fornecedores/11222333000181",

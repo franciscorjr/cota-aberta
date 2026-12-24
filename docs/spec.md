@@ -396,6 +396,7 @@ O botão fica em todas as páginas e a escolha vai para o `localStorage`. Na pri
 - Contraste mínimo de 4,5:1 nos textos, nos dois temas.
 - Navegação completa por teclado, com foco visível.
 - Gráficos também têm os valores em texto.
+- Todo link para fora do site abre em nova guia, com `rel="noopener noreferrer"`, um ícone discreto e o texto "(abre em nova guia)" para leitores de tela. Só o componente `ExternalLink` cria esses links, e um teste falha se aparecer outro. Links internos, âncoras, `mailto` e o download da imagem abrem na mesma guia.
 
 ## 11. Privacidade e segurança
 

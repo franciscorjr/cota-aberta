@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 
+import ExternalLink from './ExternalLink';
 import { date, money } from '../lib/format';
 
 export interface Expense {
@@ -46,13 +47,9 @@ export default function ExpenseRow({ expense, showPartial = false }: { expense: 
                 {showPartial && expense.isPartial && <div className="text-sm text-tx2">Mês parcial</div>}
                 {usedCents < 0 && <div className="text-sm text-tx2">Crédito ou estorno, reduz o total</div>}
                 {invoiceUrl ? (
-                    <a
-                        href={invoiceUrl}
-                        rel="noreferrer"
-                        className="inline-flex min-h-11 items-center text-sm font-semibold"
-                    >
+                    <ExternalLink href={invoiceUrl} className="inline-flex min-h-11 items-center text-sm font-semibold">
                         Ver nota na Câmara
-                    </a>
+                    </ExternalLink>
                 ) : (
                     <div className="flex min-h-11 items-center text-sm text-tx3">Sem nota publicada</div>
                 )}

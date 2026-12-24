@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import Explanation from '../components/Explanation';
+import ExternalLink from '../components/ExternalLink';
 import Layout from '../components/Layout';
 import { integer, money, monthName, percent } from '../lib/format';
 import { OVER_QUOTA } from '../lib/texts';
@@ -328,13 +329,9 @@ export default function Methodology(props: Props) {
                         <ul>
                             {SOURCES.map(([title, url]) => (
                                 <li key={url}>
-                                    <a
-                                        href={url}
-                                        rel="noreferrer"
-                                        className="inline-flex min-h-11 items-center font-bold"
-                                    >
+                                    <ExternalLink href={url} className="inline-flex min-h-11 items-center font-bold">
                                         {title}
-                                    </a>
+                                    </ExternalLink>
                                 </li>
                             ))}
                         </ul>

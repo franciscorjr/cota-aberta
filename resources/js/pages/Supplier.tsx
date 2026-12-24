@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 
+import ExternalLink from '../components/ExternalLink';
 import Layout from '../components/Layout';
 import Pagination from '../components/Pagination';
 import PeriodPicker from '../components/PeriodPicker';
@@ -218,13 +219,12 @@ function Payments({ payments }: { payments: Payment[] }) {
                                 <div className="text-sm text-tx2">Crédito ou estorno, reduz o total</div>
                             )}
                             {payment.invoiceUrl ? (
-                                <a
+                                <ExternalLink
                                     href={payment.invoiceUrl}
-                                    rel="noreferrer"
                                     className="inline-flex min-h-11 items-center text-sm font-semibold"
                                 >
                                     Ver nota na Câmara
-                                </a>
+                                </ExternalLink>
                             ) : (
                                 <div className="flex min-h-11 items-center text-sm text-tx3">Sem nota publicada</div>
                             )}
