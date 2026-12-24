@@ -169,8 +169,8 @@ As imagens e capturas não vão para o repositório.
 
 - [x] CI verde. O job Rust não passa do dobro do tempo de antes da `resvg`.
 - [x] Imagem em menos de 300 ms na nuvem.
-- [ ] Prévia correta no WhatsApp, com imagem, título e descrição.
-- [ ] Enviar, salvar e copiar funcionam em um iPhone.
+- [x] Prévia correta no WhatsApp, com imagem, título e descrição.
+- [x] Enviar, salvar e copiar funcionam em um iPhone.
 - [x] Um link com marca antiga abre a imagem atual.
 
 ## Pare e me mostre se
@@ -210,7 +210,7 @@ Com a versão local 12, em um Mac M2 e na compilação final.
 | Sem JavaScript | WhatsApp e salvar aparecem como links comuns, e o endereço aparece em um campo |
 | `expenses:verify` e `quota:verify` | Sem divergência |
 
-O menu de envio foi testado com uma simulação do navegador: com imagem, sem suporte a arquivos, cancelado e com erro. O envio real falta conferir em um iPhone.
+O menu de envio foi testado com uma simulação do navegador: com imagem, sem suporte a arquivos, cancelado e com erro. O envio real foi conferido depois, em um iPhone.
 
 ## Resultado na nuvem em 24/12/2026
 
@@ -225,4 +225,6 @@ Commit `a9f107f`.
 | `APP_URL` | Certo |
 | `expenses:verify` e `quota:verify` | Sem diferença |
 
-**Ainda falta conferir:** o envio por um iPhone e a prévia no WhatsApp.
+**Conferido em uso real:** o envio por um iPhone e a prévia no WhatsApp, sem problemas.
+
+**Fase 5 concluída em 24/12/2026.** Continua valendo a pendência para o lançamento: só divulgar os cartões depois do domínio definitivo.
