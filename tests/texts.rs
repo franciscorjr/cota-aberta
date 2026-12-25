@@ -1,6 +1,7 @@
 use std::fs;
 
 use app::services::card::svg::SITE_LINES;
+use app::services::site::error_titles::{ERROR_TITLES, OTHER_ERROR_TITLE};
 use cota_core::card::{
     LESS_IS_NOT_BETTER, MONTHS, MORE_IS_NOT_WRONG, ONLY_SETTLED, OVER_QUOTA, OVER_QUOTA_SHORT, SETTLED, SUBJECT,
 };
@@ -19,6 +20,12 @@ fn sentences_in_both_languages_are_the_same() {
     let format = script("lib/format.ts");
     assert!(format.contains(&format!("'{SETTLED}'")));
     assert!(format.contains(&MONTHS.map(|month| format!("    '{month}',\n")).concat()));
+
+    let error = script("pages/Error.tsx");
+    for (status, title) in ERROR_TITLES {
+        assert!(error.contains(&format!("    {status}: '{title}',\n")));
+    }
+    assert!(error.contains(&format!("?? '{OTHER_ERROR_TITLE}'")));
 
     let home = script("pages/Home.tsx");
     assert!(home.contains(&SITE_LINES.join(" ")));

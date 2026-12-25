@@ -2,8 +2,8 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Once};
 use std::time::Duration;
 
 use laravel::Application;
@@ -38,7 +38,9 @@ pub async fn publish_empty() {
 /// An application whose pages are the ones of production, even while a developer runs Vite.
 pub fn without_vite_server() -> Application {
     let base_path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("without-vite-server");
-    copy_view(&base_path);
+    // The tests of a file run together, and none may read a view while another writes it...
+    static COPY: Once = Once::new();
+    COPY.call_once(|| copy_views(&base_path));
 
     app::testing::configure()
         .with_env("APP_BASE_PATH", base_path.to_string_lossy())
@@ -46,14 +48,23 @@ pub fn without_vite_server() -> Application {
         .create()
 }
 
-fn copy_view(base_path: &Path) {
+fn copy_views(base_path: &Path) {
     fs::create_dir_all(base_path.join("public")).unwrap();
-    fs::create_dir_all(base_path.join("resources/views")).unwrap();
-    fs::write(
-        base_path.join("resources/views/app.html"),
-        include_str!("../../resources/views/app.html"),
-    )
-    .unwrap();
+    let views = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/views");
+    copy_directory(&views, &base_path.join("resources/views"));
+}
+
+fn copy_directory(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_directory(&entry.path(), &target);
+        } else {
+            fs::write(target, fs::read(entry.path()).unwrap()).unwrap();
+        }
+    }
 }
 
 /// Stands in for the Inertia SSR server, on its own port and application directory.
@@ -82,7 +93,7 @@ impl FakeSsr {
 
         let base_path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("ssr-{port}"));
         let _ = fs::remove_dir_all(&base_path);
-        copy_view(&base_path);
+        copy_views(&base_path);
         fs::write(base_path.join("public/hot"), format!("http://127.0.0.1:{port}")).unwrap();
 
         Self { base_path, renders }

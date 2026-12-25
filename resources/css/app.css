@@ -2,6 +2,7 @@
 @import '@fontsource-variable/public-sans';
 
 @source '../js';
+@source '../views';
 
 @source not '../../src';
 @source not '../../storage';

@@ -8,6 +8,7 @@ use laravel::{Application, inertia};
 use crate::http::middleware::{HandleInertiaRequests, page_cache, plain_addresses, secure_pages, with_page_limits};
 use crate::routes;
 use crate::services::build::Build;
+use crate::services::site::error_titles::{ERROR_TITLES, OTHER_ERROR_TITLE, error_title};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -30,6 +31,15 @@ pub fn configure() -> ApplicationBuilder {
                     .og_locale("pt_BR")
                     .twitter_card(TwitterCard::SummaryLargeImage),
             );
+            // The networks already show the name of the site...
+            let error = |title| Head::new().title(title).og_title(title);
+            head.errors(error(OTHER_ERROR_TITLE));
+            for (status, title) in ERROR_TITLES {
+                head.error(status, error(title));
+            }
+        })
+        .with_views(|views, _| {
+            views.minijinja(|environment| environment.add_function("error_title", error_title));
         })
         .with_middleware(|middleware, _| {
             middleware

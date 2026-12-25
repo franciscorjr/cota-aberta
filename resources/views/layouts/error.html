@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        {% include "theme" %}
+
+        {{ vite("resources/css/app.css") }}
+        {{ head() }}
+    </head>
+    <body class="antialiased">
+        <main class="wrap py-12 wide:py-20">
+            <p class="font-semibold text-tx3">Erro {{ status }}</p>
+            <h1 class="mt-1 text-[27px] leading-tight font-extrabold tracking-tight wide:text-4xl">{{ error_title(status) }}</h1>
+            <p class="mt-5"><a href="/">Voltar ao início</a></p>
+        </main>
+    </body>
+</html>

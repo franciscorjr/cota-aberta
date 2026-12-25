@@ -371,6 +371,7 @@ Três regras:
 - `{marca}` muda com a versão, a execução, o build e `APP_URL`. Uma marca antiga redireciona para a atual; portanto, um link antigo nunca mostra número velho. As imagens não são guardadas no banco nem no bucket.
 - O link compartilhado sempre leva `periodo`, e `og:url` também. O `canonical` é o endereço normalizado.
 - As páginas têm título, descrição e imagem próprios para redes sociais.
+- **Páginas de erro:** o título da aba, o `h1` e o das redes sociais têm a mesma frase em português, sem descrição nem imagem. O erro que acontece antes do Inertia, como endereço ou método recusado e banco fora do ar, usa as telas de `resources/views/errors`, que não têm JavaScript além do tema. Os outros usam `Error.tsx`.
 
 ### Tema
 

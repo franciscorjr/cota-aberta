@@ -2,6 +2,7 @@
 
 pub mod choices;
 pub mod comparison;
+pub mod error_titles;
 pub mod expenses;
 pub mod filters;
 pub mod methodology;

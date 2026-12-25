@@ -98,7 +98,7 @@ async fn every_page_says_what_it_may_load(app: Application) -> laravel::Result<(
     }
     let response = app.post("/").header("Accept", "text/html").await;
     response.assert_status(405);
-    assert_headers(&response, "POST /");
+    assert_secure(&response, "POST /");
 
     Ok(())
 }

@@ -17,7 +17,8 @@ export default defineConfig(({ isSsrBuild }) => ({
     },
     plugins: lazyPlugins(() => [
         laravel({
-            input: 'resources/js/app.tsx',
+            // The style is also alone, for the error pages that don't use Inertia.
+            input: ['resources/js/app.tsx', 'resources/css/app.css'],
             refresh: ['resources/views/**'],
             detectTls: false,
         }),
