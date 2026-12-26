@@ -17,10 +17,11 @@ pub fn configure() -> ApplicationBuilder {
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
         .with_routing(|routing, _| {
-            // The images have no session, cookie, Inertia or cached HTML...
+            // The images and the MCP server have no session, cookie, Inertia or cached HTML...
             routing
                 .web(routes::web::routes)
                 .routes(routes::cards::routes)
+                .routes(routes::mcp::routes)
                 .health("/up");
         })
         .with_head(|head, config| {

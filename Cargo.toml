@@ -18,6 +18,8 @@ cota-core = { path = "crates/cota-core" }
 csv = "1"
 laravel-rust = { version = "0.5", features = ["database-postgres", "redis", "sqs"] }
 mimalloc = "0.1"
+# The MCP server. Only the server and its HTTP transport, which runs inside of the site's own routes.
+rmcp = { version = "3.16", default-features = false, features = ["server", "transport-streamable-http-server"] }
 resvg = { version = "0.51", default-features = false, features = ["text"] }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }

@@ -2,6 +2,7 @@ pub mod build;
 pub mod calculation;
 pub mod card;
 pub mod ingestion;
+pub mod mcp;
 pub mod periods;
 pub mod questions;
 pub mod reference;

@@ -147,7 +147,9 @@ impl Context {
                     is_default: true,
                 });
             }
-            (Some(_), (Some(_), _) | (_, Some(_))) => return question("Use periodo, ou os meses de e ate, mas não os dois."),
+            (Some(_), (Some(_), _) | (_, Some(_))) => {
+                return question("Use periodo, ou os meses de e ate, mas não os dois.");
+            }
             (Some(period), (None, None)) => self.period(period)?.into(),
             (None, (Some(first), Some(last))) => self.range(first, last)?,
             (None, _) => return question("Um intervalo precisa dos dois meses, de e ate, no formato 2025-03."),

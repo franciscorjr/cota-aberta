@@ -1,5 +1,7 @@
 #[path = "support/chamber.rs"]
 mod chamber;
+#[path = "support/mcp.rs"]
+mod mcp;
 #[path = "support/site.rs"]
 mod site;
 mod support;
@@ -10,6 +12,7 @@ use chamber::Registry;
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use serde_json::json;
 use site::{ANA, expense, publish};
 use support::{FakeSsr, without_vite_server};
 
@@ -45,6 +48,32 @@ const PARAMETERS: [(&str, &[&str]); 9] = [
         "/deputados/900001-outro-nome/despesas",
         &["periodo", "fornecedor", "pagina"],
     ),
+];
+
+/// What each tool of the MCP server reads.
+const TOOLS: &[(&str, &[&str])] = &[
+    ("buscar_deputados", &["nome", "uf", "partido"]),
+    (
+        "ranking",
+        &[
+            "periodo",
+            "de",
+            "ate",
+            "medida",
+            "sentido",
+            "despesa",
+            "uf",
+            "partido",
+            "quantidade",
+        ],
+    ),
+    ("uso_do_deputado", &["id", "periodo", "de", "despesa"]),
+    ("comparar_deputados", &["ids", "periodo", "despesa"]),
+    ("despesas_do_deputado", &["id", "periodo", "de", "despesa", "pagina"]),
+    ("total_geral", &["periodo", "ate", "despesa"]),
+    ("buscar_fornecedores", &["nome_ou_cnpj"]),
+    ("fornecedor", &["cnpj", "periodo"]),
+    ("metodologia", &["assunto"]),
 ];
 
 const ROUTES: [&str; 13] = [
@@ -296,4 +325,40 @@ async fn cached_pages(app: &Application) -> Vec<(String,)> {
             .unwrap()
     })
     .await
+}
+
+#[laravel::test]
+async fn hostile_values_break_no_tool(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish(&app, &Registry::default(), &[expense(ANA, "2023-05", "10.00", &[])]).await;
+
+    for (tool, fields) in TOOLS {
+        for value in hostile_values() {
+            let text = String::from_utf8_lossy(&value).into_owned();
+            let number = text.parse::<i64>().map_or(json!(text), Into::into);
+            for field in *fields {
+                for value in [
+                    json!(text),
+                    number.clone(),
+                    json!([number]),
+                    json!({"a": text}),
+                    json!(null),
+                ] {
+                    let mut arguments = json!({field.to_owned(): value});
+                    if *tool == "despesas_do_deputado" && *field != "id" {
+                        arguments["id"] = ANA.into();
+                    }
+                    let answer = mcp::call(&app, tool, &arguments).await;
+
+                    assert_eq!(answer.status().as_u16(), 200, "{tool}.{field}");
+                    let answer = answer.text();
+                    for inside in ["SELECT ", "SQL:", "src/", "panicked", "Não foi possível responder"] {
+                        assert!(!answer.contains(inside), "{inside} in {tool}.{field}");
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(())
 }
