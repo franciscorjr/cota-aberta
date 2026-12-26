@@ -69,7 +69,7 @@ pub fn build(people: &[Person], mut filters: RankingFilters) -> Ranking {
         .zip(&uses)
         .map(|(person, period_use)| (person.id, (person, period_use)))
         .collect();
-    let positions = ranking::rank(&uses, filters.measure, filters.direction);
+    let positions = ranking::rank(&uses, filters.measure, filters.direction, ranking::MIN_EXERCISE_DAYS);
     let compared = positions.len();
 
     let mut shown: Vec<_> = positions
@@ -87,7 +87,9 @@ pub fn build(people: &[Person], mut filters: RankingFilters) -> Ranking {
     let mut unranked: Vec<_> = people
         .iter()
         .zip(&uses)
-        .filter(|(person, period_use)| search.is_some() && !period_use.is_eligible() && is_chosen(person))
+        .filter(|(person, period_use)| {
+            search.is_some() && !period_use.is_eligible(ranking::MIN_EXERCISE_DAYS) && is_chosen(person)
+        })
         .map(|(person, _)| person)
         .collect();
     unranked.sort_by_cached_key(|person| (plain(&person.name), person.id));

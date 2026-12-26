@@ -2,7 +2,8 @@
 
 use std::fmt;
 
-use crate::period::{Date, legislature, legislature_days};
+use crate::period::{self, Date, legislature, legislature_days};
+use crate::ranking::MIN_EXERCISE_DAYS;
 
 /// A year and a month.
 pub type Month = (i32, u8);
@@ -78,6 +79,64 @@ impl fmt::Display for Period {
     }
 }
 
+/// The months a page adds up: a period, or a range from one month to another, both included. Only
+/// [`Timeline::range`] makes a range, which then is always inside of a legislature of the site.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Span {
+    Period(Period),
+    Months(Month, Month),
+}
+
+impl From<Period> for Span {
+    fn from(period: Period) -> Self {
+        Self::Period(period)
+    }
+}
+
+impl Span {
+    /// The first and the last month, whether or not they are settled.
+    #[must_use]
+    pub fn months(self) -> (Month, Month) {
+        match self {
+            Self::Period(period) => period.months(),
+            Self::Months(first, last) => (first, last),
+        }
+    }
+
+    #[must_use]
+    pub fn legislature(self) -> i32 {
+        let ((year, month), _) = self.months();
+
+        legislature(year, month)
+    }
+
+    /// The smallest period that has all of the months, for the pages that don't have ranges.
+    #[must_use]
+    pub fn period(self) -> Period {
+        match self {
+            Self::Period(period) => period,
+            Self::Months(first, last) => Some(Period::Year(first.0))
+                .filter(|year| year.contains(first) && year.contains(last))
+                .unwrap_or(Period::Legislature(self.legislature())),
+        }
+    }
+
+    #[must_use]
+    pub fn is_range(self) -> bool {
+        matches!(self, Self::Months(..))
+    }
+}
+
+/// Why two months aren't a range of the site.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoRange {
+    /// The last month comes before the first.
+    Inverted,
+    /// A month from before the first legislature of the site, or that hasn't started.
+    Outside,
+    TwoLegislatures,
+}
+
 /// The months of a version of the data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Timeline {
@@ -122,18 +181,60 @@ impl Timeline {
         first >= self.first && first <= self.current
     }
 
+    /// The range from one month to another. When it is the same as a period with every month
+    /// settled, it is that period: any other one would go on changing with the months it still has to
+    /// settle.
+    pub fn range(&self, first: Month, last: Month) -> Result<Span, NoRange> {
+        if first > last {
+            return Err(NoRange::Inverted);
+        }
+        if first < self.first || last > self.current {
+            return Err(NoRange::Outside);
+        }
+        let number = legislature(first.0, first.1);
+        if number != legislature(last.0, last.1) {
+            return Err(NoRange::TwoLegislatures);
+        }
+
+        Ok([Period::Year(first.0), Period::Legislature(number)]
+            .into_iter()
+            .find(|period| period.months() == (first, last) && self.is_closed(*period))
+            .map_or(Span::Months(first, last), Span::Period))
+    }
+
+    /// The range without the months that aren't settled, which always adds up to the same. A period,
+    /// or a range without a settled month, stays as it is.
+    #[must_use]
+    pub fn only_settled(&self, span: Span) -> Span {
+        match (span, self.settled(span)) {
+            (Span::Months(..), Some((first, last))) => self.range(first, last).unwrap_or(span),
+            _ => span,
+        }
+    }
+
+    /// The fewest days in office someone needs to be compared: every day, in a range with fewer than
+    /// the common minimum.
+    #[must_use]
+    pub fn min_exercise_days(&self, span: impl Into<Span>) -> i64 {
+        let span = span.into();
+        match self.settled(span) {
+            Some((first, last)) if span.is_range() => period::days_between(first, last).min(MIN_EXERCISE_DAYS),
+            _ => MIN_EXERCISE_DAYS,
+        }
+    }
+
     /// The months of a period that have started, some of which may still be partial.
     #[must_use]
-    pub fn started(&self, period: Period) -> (Month, Month) {
-        let (first, last) = period.months();
+    pub fn started(&self, span: impl Into<Span>) -> (Month, Month) {
+        let (first, last) = span.into().months();
 
         (first, last.min(self.current))
     }
 
     /// The settled months of a period, if it has any.
     #[must_use]
-    pub fn settled(&self, period: Period) -> Option<(Month, Month)> {
-        let (first, last) = period.months();
+    pub fn settled(&self, span: impl Into<Span>) -> Option<(Month, Month)> {
+        let (first, last) = span.into().months();
         let last = last.min(self.settled_until?);
 
         (first <= last).then_some((first, last))
@@ -146,8 +247,8 @@ impl Timeline {
 
     /// Whether every month of the period is settled.
     #[must_use]
-    pub fn is_closed(&self, period: Period) -> bool {
-        self.is_settled(period.months().1)
+    pub fn is_closed(&self, span: impl Into<Span>) -> bool {
+        self.is_settled(span.into().months().1)
     }
 
     /// The period the ranking opens in: the last closed year. Before there is one, the last year.
@@ -185,7 +286,7 @@ impl Timeline {
 
 #[cfg(test)]
 mod tests {
-    use super::{Month, Period, Timeline};
+    use super::{Month, NoRange, Period, Span, Timeline};
     use crate::period::{Date, last_settled_month};
 
     fn on(year: i32, month: u8, day: u8) -> Timeline {
@@ -294,5 +395,92 @@ mod tests {
             on(2027, 1, 20).default_period_of(&[(2027, 1)]),
             Some(Period::Legislature(57))
         );
+    }
+
+    #[test]
+    fn a_range_stays_inside_of_a_legislature_of_the_site() {
+        let timeline = on(2028, 3, 30);
+        let range = |first, last| timeline.range(first, last);
+
+        assert_eq!(range((2024, 11), (2025, 2)), Ok(Span::Months((2024, 11), (2025, 2))));
+        assert_eq!(range((2025, 4), (2025, 4)), Ok(Span::Months((2025, 4), (2025, 4))));
+        for (first, last, reason) in [
+            ((2025, 7), (2025, 3), NoRange::Inverted),
+            ((2023, 1), (2023, 3), NoRange::Outside),
+            ((2028, 1), (2028, 4), NoRange::Outside),
+            ((2026, 12), (2027, 2), NoRange::TwoLegislatures),
+            ((2027, 1), (2027, 2), NoRange::TwoLegislatures),
+        ] {
+            assert_eq!(range(first, last), Err(reason), "{first:?} {last:?}");
+        }
+        // The January that ends a legislature belongs to it.
+        assert_eq!(range((2026, 12), (2027, 1)), Ok(Span::Months((2026, 12), (2027, 1))));
+    }
+
+    #[test]
+    fn only_a_closed_period_takes_the_place_of_a_range() {
+        let timeline = on(2026, 12, 24);
+        let months = |first, last| Ok(Span::Months(first, last));
+
+        assert_eq!(timeline.range((2025, 1), (2025, 12)), Ok(Period::Year(2025).into()));
+        assert_eq!(timeline.range((2023, 2), (2023, 12)), Ok(Period::Year(2023).into()));
+        // The settled months of an open year would become other ones with time.
+        assert_eq!(timeline.range((2026, 1), (2026, 8)), months((2026, 1), (2026, 8)));
+        assert_eq!(timeline.range((2026, 1), (2026, 12)), months((2026, 1), (2026, 12)));
+        assert_eq!(timeline.range((2023, 2), (2026, 8)), months((2023, 2), (2026, 8)));
+        let after = on(2028, 3, 30);
+        assert_eq!(after.range((2023, 2), (2027, 1)), Ok(Period::Legislature(57).into()));
+    }
+
+    #[test]
+    fn a_range_ends_in_the_last_settled_month() {
+        let timeline = on(2026, 12, 24);
+        let long = Span::Months((2026, 6), (2026, 10));
+        let recent = Span::Months((2026, 9), (2026, 10));
+
+        assert_eq!(timeline.settled(long), Some(((2026, 6), (2026, 8))));
+        assert_eq!(timeline.only_settled(long), Span::Months((2026, 6), (2026, 8)));
+        assert!(!timeline.is_closed(long));
+        assert_eq!(timeline.settled(recent), None);
+        assert_eq!(timeline.only_settled(recent), recent);
+        assert_eq!(
+            timeline.only_settled(Period::Year(2026).into()),
+            Period::Year(2026).into()
+        );
+    }
+
+    #[test]
+    fn a_short_range_needs_every_day() {
+        let timeline = on(2026, 12, 24);
+        for (first, last, days) in [
+            ((2025, 2), (2025, 2), 28),
+            ((2024, 2), (2024, 2), 29),
+            ((2025, 4), (2025, 4), 30),
+            ((2025, 2), (2025, 4), 89),
+            ((2024, 2), (2024, 4), 90),
+            ((2025, 3), (2025, 7), 90),  // of 153
+            ((2026, 8), (2026, 12), 31), // only August is settled
+            ((2026, 9), (2026, 9), 90),
+        ] {
+            assert_eq!(
+                timeline.min_exercise_days(Span::Months(first, last)),
+                days,
+                "{first:?} {last:?}"
+            );
+        }
+        // A year always needs the same, even with a single settled month.
+        assert_eq!(on(2026, 5, 10).min_exercise_days(Period::Year(2026)), 90);
+    }
+
+    #[test]
+    fn other_pages_open_in_the_smallest_period_with_the_range() {
+        for (first, last, period) in [
+            ((2025, 3), (2025, 7), Period::Year(2025)),
+            ((2024, 11), (2025, 2), Period::Legislature(57)),
+            ((2027, 1), (2027, 1), Period::Legislature(57)),
+            ((2027, 2), (2027, 3), Period::Year(2027)),
+        ] {
+            assert_eq!(Span::Months(first, last).period(), period);
+        }
     }
 }

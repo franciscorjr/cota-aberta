@@ -573,7 +573,7 @@ async fn usage(version: &Version, period: Period, settled_use: &PeriodUse) -> la
         .iter()
         .map(|person| person.period_use(None))
         .collect();
-    let positions = rank(&everyone, Measure::QuotaShare, Direction::HighestUse);
+    let positions = rank(&everyone, Measure::QuotaShare, Direction::HighestUse, MIN_EXERCISE_DAYS);
     let share = settled_use.share_tenths().unwrap_or_default();
 
     Ok(Usage {

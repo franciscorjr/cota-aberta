@@ -8,7 +8,7 @@ use app::services::ingestion::{pipeline, snapshots};
 use app::services::periods;
 use app::services::suppliers::{self, Received};
 use chamber::{EMAIL, FIRST_DEPUTY, Registry, Row, event, event_with, leader, listed, row, serve_with};
-use cota_core::ranking::{Direction, Measure, rank};
+use cota_core::ranking::{Direction, MIN_EXERCISE_DAYS, Measure, rank};
 use laravel::http::client;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -134,9 +134,14 @@ async fn people_without_a_mandate_are_kept_apart(app: Application) -> laravel::R
     assert_eq!(uses.len(), 514);
     assert_eq!(uses.iter().filter(|person| person.is_deputy()).count(), 513);
     // The group that rankings and medians are made of.
-    assert_eq!(uses.iter().filter(|person| person.is_eligible()).count(), 513);
+    assert_eq!(
+        uses.iter()
+            .filter(|person| person.is_eligible(MIN_EXERCISE_DAYS))
+            .count(),
+        513
+    );
     for measure in [Measure::QuotaShare, Measure::TotalUsed, Measure::MonthlyAverage] {
-        let ranking = rank(&uses, measure, Direction::HighestUse);
+        let ranking = rank(&uses, measure, Direction::HighestUse, MIN_EXERCISE_DAYS);
         assert_eq!(ranking.len(), 513);
         assert_eq!(ranking[0].deputy_id, FIRST_DEPUTY);
     }

@@ -79,6 +79,14 @@ pub fn months(first: (i32, u8), last: (i32, u8)) -> impl Iterator<Item = (i32, u
         .take_while(move |month| *month <= last)
 }
 
+/// The days from the start of a month to the end of another one.
+#[must_use]
+pub fn days_between(first: (i32, u8), last: (i32, u8)) -> i64 {
+    months(first, last)
+        .map(|(year, month)| i64::from(days_in_month(year, month)))
+        .sum()
+}
+
 /// The first and the last day of a legislature.
 #[must_use]
 pub fn legislature_days(legislature: i32) -> (Date, Date) {

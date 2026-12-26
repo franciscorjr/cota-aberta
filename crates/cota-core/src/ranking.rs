@@ -2,7 +2,8 @@ use std::cmp::Ordering;
 
 use crate::quota::MONTH_UNITS;
 
-/// The fewest days in office a deputy needs to be compared with others.
+/// The fewest days in office a deputy needs to be compared with others, except in a range of months
+/// that has fewer: see [`Timeline::min_exercise_days`](crate::timeline::Timeline::min_exercise_days).
 pub const MIN_EXERCISE_DAYS: i64 = 90;
 
 /// What a person did in a period made only of settled months.
@@ -25,8 +26,8 @@ impl PeriodUse {
 
     /// Whether the person may be ranked and count towards the group's statistics.
     #[must_use]
-    pub fn is_eligible(&self) -> bool {
-        self.exercise_days >= MIN_EXERCISE_DAYS
+    pub fn is_eligible(&self, min_days: i64) -> bool {
+        self.exercise_days >= min_days
     }
 
     /// The part of the base quota in use, in tenths of a percentage point, rounded half away from
@@ -82,8 +83,8 @@ pub struct Position {
 
 /// Ranks who is eligible. Exact ties share a position, and the next one is skipped: 1, 2, 2, 4.
 #[must_use]
-pub fn rank(people: &[PeriodUse], measure: Measure, direction: Direction) -> Vec<Position> {
-    let mut eligible: Vec<_> = people.iter().filter(|person| person.is_eligible()).collect();
+pub fn rank(people: &[PeriodUse], measure: Measure, direction: Direction, min_days: i64) -> Vec<Position> {
+    let mut eligible: Vec<_> = people.iter().filter(|person| person.is_eligible(min_days)).collect();
     let compare = |left: &PeriodUse, right: &PeriodUse| match direction {
         Direction::HighestUse => compare(right, left, measure),
         Direction::LowestUse => compare(left, right, measure),
@@ -123,7 +124,7 @@ fn compare_fractions(left: &PeriodUse, right: &PeriodUse, divisor: impl Fn(&Peri
 
 #[cfg(test)]
 mod tests {
-    use super::{Direction, Measure, PeriodUse, rank, share_tenths};
+    use super::{Direction, MIN_EXERCISE_DAYS, Measure, PeriodUse, rank, share_tenths};
     use crate::quota::MONTH_UNITS;
 
     fn person(deputy_id: i32, exercise_days: i64, base_quota_cents: i64, used_cents: i64) -> PeriodUse {
@@ -137,7 +138,7 @@ mod tests {
     }
 
     fn positions(people: &[PeriodUse], measure: Measure, direction: Direction) -> Vec<(i32, usize)> {
-        rank(people, measure, direction)
+        rank(people, measure, direction, MIN_EXERCISE_DAYS)
             .iter()
             .map(|position| (position.deputy_id, position.position))
             .collect()
@@ -151,6 +152,15 @@ mod tests {
     }
 
     #[test]
+    fn a_shorter_range_needs_fewer_days() {
+        let people = [person(1, 29, 1000, 900), person(2, 30, 1000, 100)];
+        let ranked = rank(&people, Measure::TotalUsed, Direction::HighestUse, 30);
+
+        assert_eq!(ranked.len(), 1);
+        assert_eq!((ranked[0].deputy_id, ranked[0].position), (2, 1));
+    }
+
+    #[test]
     fn people_who_were_not_deputies_are_never_counted_or_compared() {
         let people = [
             person(1, 0, 0, -5000),
@@ -160,7 +170,13 @@ mod tests {
         ];
 
         assert_eq!(people.iter().filter(|person| person.is_deputy()).count(), 2);
-        assert_eq!(people.iter().filter(|person| person.is_eligible()).count(), 1);
+        assert_eq!(
+            people
+                .iter()
+                .filter(|person| person.is_eligible(MIN_EXERCISE_DAYS))
+                .count(),
+            1
+        );
         assert_eq!(people[0].monthly_average_cents(), None);
         for measure in [Measure::QuotaShare, Measure::TotalUsed, Measure::MonthlyAverage] {
             for direction in [Direction::HighestUse, Direction::LowestUse] {

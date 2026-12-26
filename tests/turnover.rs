@@ -7,7 +7,7 @@ use app::services::ingestion::runs::{self, Alert, Run, RunStatus};
 use app::services::ingestion::{pipeline, snapshots};
 use app::services::periods;
 use chamber::{Deputy, FIRST_DEPUTY, Registry, Row, event, event_with, file, listed, row, url};
-use cota_core::ranking::{Direction, Measure, rank};
+use cota_core::ranking::{Direction, MIN_EXERCISE_DAYS, Measure, rank};
 use laravel::http::client::{self, HttpFake};
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -233,7 +233,7 @@ async fn a_listed_deputy_without_events_uses_the_name_of_the_list(app: Applicati
     let version = snapshots::current().await?.unwrap();
     let uses = periods::uses(version.id, (2027, 2), (2027, 2)).await?;
     assert!(!periods::deputies(&uses).contains(&id));
-    assert!(rank(&uses, Measure::QuotaShare, Direction::HighestUse).is_empty());
+    assert!(rank(&uses, Measure::QuotaShare, Direction::HighestUse, MIN_EXERCISE_DAYS).is_empty());
 
     Ok(())
 }

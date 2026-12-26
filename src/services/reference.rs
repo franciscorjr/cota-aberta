@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use cota_core::category::Category;
 use cota_core::money::format_cents;
 use cota_core::period::Date;
-use cota_core::ranking::{Direction, Measure, PeriodUse, rank};
+use cota_core::ranking::{Direction, MIN_EXERCISE_DAYS, Measure, PeriodUse, rank};
 use laravel::db;
 use serde::Deserialize;
 
@@ -364,11 +364,11 @@ pub fn compare_ranking(rows: &[RankingRow], published: &Published) -> Vec<Check>
     for (period, uses) in PERIODS.iter().zip(&published.periods) {
         let mut found: BTreeMap<i32, ([usize; 4], i64)> = BTreeMap::new();
         for (index, (measure, direction)) in RANKINGS.into_iter().enumerate() {
-            for position in rank(uses, measure, direction) {
+            for position in rank(uses, measure, direction, MIN_EXERCISE_DAYS) {
                 found.entry(position.deputy_id).or_default().0[index] = position.position;
             }
         }
-        for person in uses.iter().filter(|person| person.is_eligible()) {
+        for person in uses.iter().filter(|person| person.is_eligible(MIN_EXERCISE_DAYS)) {
             found.entry(person.deputy_id).or_default().1 = person.monthly_average_cents().unwrap_or_default();
         }
 
@@ -535,7 +535,10 @@ fn describe((days, base_quota_cents, used_cents): (i64, i64, i64)) -> String {
 /// the deputies of the legislature.
 fn summarize(period: &Period, uses: &[PeriodUse], legislature_deputies: &BTreeSet<i32>) -> Check {
     let deputies = periods::deputies(uses).len();
-    let ranked = uses.iter().filter(|person| person.is_eligible()).count();
+    let ranked = uses
+        .iter()
+        .filter(|person| person.is_eligible(MIN_EXERCISE_DAYS))
+        .count();
     let used_cents = periods::total_used_cents(uses, legislature_deputies);
     let mut text = format!(
         "{}: {deputies} in office, {ranked} ranked, R$ {} used",

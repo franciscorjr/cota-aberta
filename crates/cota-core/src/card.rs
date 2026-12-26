@@ -105,17 +105,14 @@ impl Card {
     /// Such as `em 2025` or `de janeiro a agosto de 2026`.
     #[must_use]
     pub fn when(&self) -> String {
-        let ((first_year, first), (last_year, last)) = self.settled;
-        let name = |month: u8| MONTHS[usize::from(month) - 1];
+        let (first, last) = self.settled;
 
         if self.is_closed && self.period.is_year() {
-            format!("em {first_year}")
-        } else if self.settled.0 == self.settled.1 {
-            format!("em {} de {first_year}", name(first))
-        } else if first_year == last_year {
-            format!("de {} a {} de {last_year}", name(first), name(last))
+            format!("em {}", first.0)
+        } else if first == last {
+            format!("em {}", months_text(first, last))
         } else {
-            format!("de {} de {first_year} a {} de {last_year}", name(first), name(last))
+            format!("de {}", months_text(first, last))
         }
     }
 
@@ -236,6 +233,21 @@ impl Card {
         } else {
             MORE_IS_NOT_WRONG
         }
+    }
+}
+
+/// Such as `março a julho de 2025`, or `março de 2025` for a single month.
+#[must_use]
+pub fn months_text(first: Month, last: Month) -> String {
+    let name = |month: u8| MONTHS[usize::from(month) - 1];
+    let end = format!("{} de {}", name(last.1), last.0);
+
+    if first == last {
+        end
+    } else if first.0 == last.0 {
+        format!("{} a {end}", name(first.1))
+    } else {
+        format!("{} de {} a {end}", name(first.1), first.0)
     }
 }
 
