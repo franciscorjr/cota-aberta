@@ -604,4 +604,5 @@ A **parte B, as perguntas em português dentro do site, foi adiada em 26/12/2026
 | Prazo de 5 dias úteis para correções | Lançamento |
 | Confirmar na nuvem o endereço IP que o limite do MCP usa, e se a proteção contra robôs aceita clientes do MCP | Divulgar o MCP |
 | Revisão de advogado: LGPD, direito de resposta e linguagem | Lançamento |
+| Revisão de advogado: a busca de fornecedores do MCP pelo nome encontra CNPJs que levam o nome de uma pessoa, sem CPF, quando pelo menos 20 deputados pagaram. A regra foi mantida em 26/12/2026 | Lançamento |
 | Conferir automaticamente todos os deputados com a página oficial | Lançamento |
