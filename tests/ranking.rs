@@ -5,11 +5,11 @@ mod site;
 
 use app::services::site::filters::{RankingFilters, RankingQuery};
 use app::services::site::people::{self, Person};
-use app::services::site::ranking::{Ranking, build};
+use app::services::site::ranking::{self, Ranking};
 use app::services::site::version;
 use cota_core::period::{Date, last_settled_month};
 use cota_core::quota::MONTH_UNITS;
-use cota_core::timeline::{Period, Timeline};
+use cota_core::timeline::{Period, Span, Timeline};
 use laravel::storage;
 use laravel::testing::prelude::*;
 use site::{ANA, BRUNO, CARLA, FEBRUARY, deputy, expense, publish, registry};
@@ -27,6 +27,8 @@ fn read(query: &str) -> RankingFilters {
         let value = Some(value.to_owned());
         match name {
             "periodo" => values.periodo = value,
+            "de" => values.de = value,
+            "ate" => values.ate = value,
             "ordem" => values.ordem = value,
             "sentido" => values.sentido = value,
             "uf" => values.uf = value,
@@ -39,6 +41,12 @@ fn read(query: &str) -> RankingFilters {
     }
 
     RankingFilters::read(values, &today())
+}
+
+fn build(people: &[Person], filters: RankingFilters) -> Ranking {
+    let min_days = today().min_exercise_days(filters.span);
+
+    ranking::build(people, filters, min_days)
 }
 
 /// A whole year in office with a base quota of R$ 1,000.00.
@@ -70,7 +78,7 @@ fn lines(ranking: &Ranking) -> Vec<(usize, &str, i64)> {
     ranking
         .lines
         .iter()
-        .map(|line| (line.position, line.name.as_str(), line.share))
+        .map(|line| (line.position, line.name.as_str(), line.share.unwrap()))
         .collect()
 }
 
@@ -117,6 +125,115 @@ fn invalid_values_leave_the_defaults() {
     ] {
         assert_eq!(read(query), RankingFilters::new(Period::Year(2025)), "{query}");
     }
+}
+
+#[test]
+fn a_range_has_a_single_url() {
+    for (query, url) in [
+        ("de=2025-03&ate=2025-07", "/ranking?de=2025-03&ate=2025-07"),
+        ("de=2025-03&ate=2025-07&periodo=2024", "/ranking?de=2025-03&ate=2025-07"),
+        (
+            "ate=2025-04&de=2025-04&despesa=combustiveis",
+            "/ranking?de=2025-04&ate=2025-04&despesa=combustiveis",
+        ),
+        (
+            "de=2024-11&ate=2025-02&ordem=media",
+            "/ranking?de=2024-11&ate=2025-02&ordem=media",
+        ),
+        ("de=2025-03&ate=2025-07&ordem=total", "/ranking?de=2025-03&ate=2025-07"),
+        // There is no share in a range.
+        (
+            "de=2025-03&ate=2025-07&ordem=percentual",
+            "/ranking?de=2025-03&ate=2025-07",
+        ),
+        // The address keeps the month that was asked for, even if it isn't settled.
+        ("de=2026-06&ate=2026-10", "/ranking?de=2026-06&ate=2026-10"),
+        // Only a closed period takes the place of its months.
+        ("de=2024-01&ate=2024-12", "/ranking?periodo=2024&ordem=total"),
+        (
+            "de=2024-01&ate=2024-12&ordem=media",
+            "/ranking?periodo=2024&ordem=media",
+        ),
+        ("de=2025-01&ate=2025-12&ordem=percentual", "/ranking?ordem=total"),
+        ("de=2026-01&ate=2026-08", "/ranking?de=2026-01&ate=2026-08"),
+        // Invalid months are as if they weren't there.
+        ("de=2025-07&ate=2025-03&periodo=2024", "/ranking?periodo=2024"),
+        ("de=2025-03", "/ranking"),
+        ("ate=2025-03&ordem=percentual", "/ranking"),
+        ("de=2025-3&ate=2025-07", "/ranking"),
+        ("de=2025-00&ate=2025-07", "/ranking"),
+        ("de=2025-03&ate=2025-13", "/ranking"),
+        ("de=2022-12&ate=2023-03", "/ranking"),
+        ("de=2026-06&ate=2027-01", "/ranking"),
+    ] {
+        assert_eq!(read(query).url(&today()), url, "{query}");
+    }
+}
+
+#[test]
+fn the_measure_follows_the_months() {
+    let changed = |query: &str, span: Span| {
+        let mut filters = read(query);
+        filters.set_span(span);
+
+        filters.url(&today())
+    };
+    let range = Span::Months((2025, 3), (2025, 7));
+    let year = Span::Period(Period::Year(2024));
+
+    assert_eq!(changed("de=2025-03&ate=2025-07", year), "/ranking?periodo=2024");
+    assert_eq!(
+        changed("de=2025-03&ate=2025-07&ordem=media", year),
+        "/ranking?periodo=2024&ordem=media"
+    );
+    assert_eq!(changed("", range), "/ranking?de=2025-03&ate=2025-07");
+    assert_eq!(
+        changed("ordem=media", range),
+        "/ranking?de=2025-03&ate=2025-07&ordem=media"
+    );
+}
+
+#[test]
+fn a_range_shows_no_share_and_opens_the_expenses_that_make_the_number() {
+    let people = four();
+    let ranking = build(&people, read("de=2025-03&ate=2025-07&despesa=passagens"));
+
+    assert!(ranking.lines.iter().all(|line| line.share.is_none()));
+    assert_eq!(
+        ranking.lines[0].url,
+        "/deputados/3-bia/despesas?de=2025-03&ate=2025-07&despesa=passagens-e-missao"
+    );
+    let ranking = build(&people, read("de=2025-03&ate=2025-07&despesa=divulgacao"));
+    assert_eq!(
+        ranking.lines[0].url,
+        "/deputados/1-zelia/despesas?de=2025-03&ate=2025-07&despesa=divulgacao"
+    );
+}
+
+#[test]
+fn who_is_out_but_used_more_than_the_first_place_is_named() {
+    let mut people = four();
+    (people[2].exercise_days, people[3].exercise_days) = (20, 30);
+    let above = |query: &str| -> Vec<(String, i64, i64)> {
+        build(&people, read(query))
+            .above
+            .into_iter()
+            .map(|person| (person.name, person.days, person.used_cents))
+            .collect()
+    };
+
+    let bia = vec![("Bia".to_owned(), 20, 90_000)];
+    assert_eq!(above("de=2025-04&ate=2025-04"), bia);
+    // Not only when their state is on the screen.
+    assert_eq!(above("de=2025-04&ate=2025-04&uf=SP"), bia);
+    // Bia used nothing with it, and the other orders don't start with the largest total.
+    assert!(above("de=2025-04&ate=2025-04&despesa=divulgacao").is_empty());
+    assert!(above("de=2025-04&ate=2025-04&ordem=media").is_empty());
+    assert!(above("de=2025-04&ate=2025-04&sentido=menor").is_empty());
+    // In 30 days, who was in office in all of them is compared.
+    let april = build(&people, read("de=2025-04&ate=2025-04"));
+    assert_eq!(april.compared, 3);
+    assert_eq!(build(&people, read("de=2025-03&ate=2025-07")).compared, 2);
 }
 
 #[test]
@@ -398,6 +515,129 @@ async fn the_version_gives_each_deputy_a_party_and_a_state(app: Application) -> 
 #[laravel::test]
 async fn a_version_without_a_registry_counts_as_none(_app: Application) -> laravel::Result<()> {
     assert_eq!(version::current().await?, None);
+
+    Ok(())
+}
+
+/// Ana is in office in the whole legislature, and Bruno only until 20/6/2023.
+async fn publish_two(app: &Application) {
+    let registry = registry(&[
+        (
+            ANA,
+            deputy(ANA, "Ana Inventada", "SP", &[(FEBRUARY, "Exercício", "AAA")]),
+        ),
+        (
+            BRUNO,
+            deputy(
+                BRUNO,
+                "Bruno Inventado",
+                "RJ",
+                &[(FEBRUARY, "Exercício", "AAA"), ("2023-06-20T12:00", "Licença", "AAA")],
+            ),
+        ),
+    ]);
+    publish(
+        app,
+        &registry,
+        &[
+            expense(ANA, "2023-05", "100.00", &[]),
+            expense(ANA, "2023-06", "50.00", &[("numSubCota", "998")]),
+            expense(ANA, "2023-06", "25.00", &[("numSubCota", "3")]),
+            expense(BRUNO, "2023-06", "900.00", &[]),
+            expense(ANA, "2024-08", "7.00", &[]),
+            expense(ANA, "2024-09", "1.00", &[]),
+        ],
+    )
+    .await;
+}
+
+#[laravel::test]
+async fn a_range_adds_up_only_its_months(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_two(&app).await;
+
+    app.get("/ranking?de=2023-06&ate=2023-06")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .url("/ranking?de=2023-06&ate=2023-06")
+        .equals("period.label", "junho de 2023")
+        .equals("period.isRange", true)
+        .equals("period.cut", json!(null))
+        .equals("measure", "total")
+        .has_count("measures", 2)
+        .has_count("rangeNotes", 2)
+        .equals("minExerciseDays", 30)
+        .equals("deputies.0.usedCents", 7500)
+        .equals("deputies.0.share", json!(null))
+        .equals("above.0.name", "Bruno Inventado")
+        .equals("above.0.days", 20)
+        .equals("above.0.usedCents", 90_000)
+        // Everyone is in the total, compared or not.
+        .equals("totalCents", 97_500)
+        .equals("months.first", "2023-06")
+        .equals("months.last", "2023-06")
+        // From February of 2023 to August of 2024.
+        .has_count("months.options", 19);
+    app.get("/ranking?de=2023-05&ate=2023-06&despesa=passagens")
+        .await
+        .assert_inertia()
+        .equals("deputies.0.usedCents", 5000)
+        .equals("totalCents", 5000)
+        .equals("minExerciseDays", 61)
+        .has_count("rangeNotes", 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_range_stops_in_the_last_settled_month(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_two(&app).await;
+
+    app.get("/ranking?de=2024-07&ate=2024-10")
+        .await
+        .assert_inertia()
+        .url("/ranking?de=2024-07&ate=2024-10")
+        .equals("period.label", "julho a agosto de 2024")
+        .equals(
+            "period.cut",
+            "Os dados completos vão até agosto de 2024, e a conta para nesse mês. O pedido ia até outubro de 2024.",
+        )
+        .equals("deputies.0.usedCents", 700)
+        .equals("totalCents", 700);
+    app.get("/ranking?de=2024-09&ate=2024-10")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals(
+            "period.cut",
+            "Ainda não há dados completos para esses meses. O último mês consolidado é agosto de 2024.",
+        )
+        .has_count("deputies", 0)
+        .equals("totalCents", json!(null));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_total_never_looks_like_the_one_of_a_group(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_two(&app).await;
+
+    for (query, total) in [
+        ("periodo=2023", json!(107_500)),
+        ("periodo=2023&despesa=combustiveis", json!(102_500)),
+        ("periodo=2023&uf=SP", json!(null)),
+        ("periodo=2023&partido=AAA", json!(null)),
+        ("periodo=2023&nome=ana", json!(null)),
+        ("de=2023-05&ate=2023-06&uf=SP", json!(null)),
+    ] {
+        app.get(format!("/ranking?{query}"))
+            .await
+            .assert_inertia()
+            .equals("totalCents", total);
+    }
 
     Ok(())
 }

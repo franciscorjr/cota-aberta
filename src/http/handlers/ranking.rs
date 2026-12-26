@@ -1,26 +1,37 @@
-use cota_core::ranking::MIN_EXERCISE_DAYS;
 use laravel::context;
 use laravel::head;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::http::middleware::CANONICAL_URL;
-use crate::services::site::choices::{Choice, PeriodChoices, with_all};
+use crate::services::site::choices::{Choice, MonthChoices, PeriodChoices, with_all};
 use crate::services::site::filters::{DIRECTIONS, EXPENSE_FILTERS, MEASURES, RankingFilters, RankingQuery};
 use crate::services::site::sharing::page_head;
 use crate::services::site::states::STATES;
-use crate::services::site::{people, ranking, version};
+use crate::services::site::{notes, overview, people, ranking, version};
 
 pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
     let version = version::current().await?.ok_or_else(|| laravel::abort(503))?;
     let timeline = version.timeline();
     let filters = RankingFilters::read(query, &timeline);
-    let mut people = people::in_office(&version, filters.period).await?;
+    let mut people = people::in_office(&version, filters.span).await?;
     if filters.name.is_some() {
-        people.extend(people::newcomers(&version, filters.period).await?);
+        people.extend(people::newcomers(&version, filters.span).await?);
     }
-    let ranking = ranking::build(&people, filters);
+    let min_days = timeline.min_exercise_days(filters.span);
+    let ranking = ranking::build(&people, filters, min_days);
     let filters = &ranking.filters;
+    let is_scoped = filters.state.is_some() || filters.party.is_some() || filters.name.is_some();
+    // Next to the deputies of a state or a party, it would look like the sum of the group...
+    let total_cents = if is_scoped {
+        None
+    } else {
+        let expense = filters.expense;
+
+        overview::totals(&version, filters.span)
+            .await?
+            .map(|totals| expense.map_or(totals.iter().sum(), |expense| expense.used_cents(&totals)))
+    };
 
     let url = filters.url(&timeline);
     context::add_hidden(CANONICAL_URL, &url);
@@ -53,15 +64,17 @@ pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
     Ok(inertia::render(
         "Ranking",
         props! {
-            period => PeriodChoices::new(&timeline, &timeline.legislatures(), filters.period, |period| {
-                url(&|filters| filters.period = period)
+            period => PeriodChoices::new(&timeline, &timeline.legislatures(), filters.span, |period| {
+                url(&|filters| filters.set_span(period))
             }),
+            months => MonthChoices::new(&timeline, filters.span, filters.fields_without_months(&timeline)),
+            rangeNotes => notes::about_range(&timeline, filters.span),
             directions => DIRECTIONS.map(|(_, label, direction)| {
                 Choice::new(label, url(&|filters| filters.direction = direction), filters.direction == direction)
             }),
-            measures => MEASURES.map(|(_, label, measure)| {
-                Choice::new(label, url(&|filters| filters.measure = measure), filters.measure == measure)
-            }),
+            measures => filters.measures().iter().map(|(_, label, measure)| {
+                Choice::new(*label, url(&|filters| filters.measure = *measure), filters.measure == *measure)
+            }).collect::<Vec<_>>(),
             measure => MEASURES.iter().find(|(.., measure)| *measure == filters.measure).map(|(code, ..)| *code),
             states => with_all("Todos", url(&|filters| filters.state = None), filters.state.is_none(), STATES.map(
                 |(code, name, _)| Choice::new(name, url(&|filters| filters.state = Some(code)), filters.state == Some(code)),
@@ -93,7 +106,8 @@ pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
             clearUrl => (filters.count() > 0 || filters.name.is_some()).then(|| url(&|filters| {
                 (filters.state, filters.party, filters.expense, filters.name) = (None, None, None, None);
             })),
-            isScoped => filters.state.is_some() || filters.party.is_some() || filters.name.is_some(),
+            isScoped => is_scoped,
+            totalCents => total_cents,
             compared => ranking.compared,
             shown => ranking.shown,
             page => filters.page,
@@ -102,7 +116,8 @@ pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
             nextUrl => page_url(filters.page + 1),
             deputies => &ranking.lines,
             unranked => &ranking.unranked,
-            minExerciseDays => MIN_EXERCISE_DAYS,
+            above => &ranking.above,
+            minExerciseDays => min_days,
         },
     ))
 }

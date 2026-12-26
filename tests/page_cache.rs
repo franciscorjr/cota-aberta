@@ -141,6 +141,7 @@ async fn combinations_of_filters_and_names_are_not_stored() {
         ("/ranking?despesa=outras&periodo=57", Some("HIT")),
         ("/ranking?uf=SP&despesa=outras", None),
         ("/ranking?nome=ana", None),
+        ("/ranking?de=2025-03&ate=2025-07", None),
         ("/ranking?nome=ana&uf=SP", None),
         ("/?busca=ana", None),
         ("/?busca=a", Some("HIT")),

@@ -1,6 +1,7 @@
 use std::collections::{BTreeSet, HashMap};
 
-use cota_core::ranking::{self, PeriodUse};
+use cota_core::ranking::{self, Direction, Measure, PeriodUse};
+use cota_core::timeline::Span;
 use serde::Serialize;
 
 use super::filters::RankingFilters;
@@ -18,7 +19,8 @@ pub struct Line {
     pub url: String,
     pub party: String,
     pub state: &'static str,
-    pub share: i64,
+    /// Missing in a range of months.
+    pub share: Option<i64>,
     pub used_cents: i64,
     pub average_cents: i64,
 }
@@ -28,6 +30,16 @@ pub struct Line {
 pub struct Unranked {
     pub name: String,
     pub days: i64,
+    pub url: String,
+}
+
+/// Someone out of the comparison who used more than its first place.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Above {
+    pub name: String,
+    pub days: i64,
+    pub used_cents: i64,
     pub url: String,
 }
 
@@ -47,11 +59,13 @@ pub struct Ranking {
     pub lines: Vec<Line>,
     /// Who the name matches, but has no position. Without a name, nobody.
     pub unranked: Vec<Unranked>,
+    /// Only in the largest totals of a range.
+    pub above: Vec<Above>,
 }
 
 /// Ranks everyone, and only then applies the state, the party and the name, so the position is always the one
 /// in the whole country.
-pub fn build(people: &[Person], mut filters: RankingFilters) -> Ranking {
+pub fn build(people: &[Person], mut filters: RankingFilters, min_days: i64) -> Ranking {
     let parties: BTreeSet<&str> = people.iter().map(|person| person.party.as_str()).collect();
     filters.party = filters.party.filter(|party| parties.contains(party.as_str()));
 
@@ -69,7 +83,7 @@ pub fn build(people: &[Person], mut filters: RankingFilters) -> Ranking {
         .zip(&uses)
         .map(|(person, period_use)| (person.id, (person, period_use)))
         .collect();
-    let positions = ranking::rank(&uses, filters.measure, filters.direction, ranking::MIN_EXERCISE_DAYS);
+    let positions = ranking::rank(&uses, filters.measure, filters.direction, min_days);
     let compared = positions.len();
 
     let mut shown: Vec<_> = positions
@@ -87,9 +101,7 @@ pub fn build(people: &[Person], mut filters: RankingFilters) -> Ranking {
     let mut unranked: Vec<_> = people
         .iter()
         .zip(&uses)
-        .filter(|(person, period_use)| {
-            search.is_some() && !period_use.is_eligible(ranking::MIN_EXERCISE_DAYS) && is_chosen(person)
-        })
+        .filter(|(person, period_use)| search.is_some() && !period_use.is_eligible(min_days) && is_chosen(person))
         .map(|(person, _)| person)
         .collect();
     unranked.sort_by_cached_key(|person| (plain(&person.name), person.id));
@@ -99,9 +111,10 @@ pub fn build(people: &[Person], mut filters: RankingFilters) -> Ranking {
         .map(|person| Unranked {
             name: person.name.clone(),
             days: person.exercise_days,
-            url: person.url(filters.period),
+            url: url(person, &filters),
         })
         .collect();
+    let above = above(people, &uses, &filters, min_days);
 
     let pages = shown.len().div_ceil(PER_PAGE).max(1);
     if filters.page > pages {
@@ -114,11 +127,11 @@ pub fn build(people: &[Person], mut filters: RankingFilters) -> Ranking {
         .map(|(position, person, period_use)| Line {
             position: *position,
             name: person.name.clone(),
-            url: person.url(filters.period),
+            url: url(person, &filters),
             party: person.party.clone(),
             state: states::name(&person.state).unwrap_or_default(),
             // Whoever is ranked has days in office, so both exist...
-            share: period_use.share_tenths().unwrap_or_default(),
+            share: (!filters.span.is_range()).then(|| period_use.share_tenths().unwrap_or_default()),
             used_cents: period_use.used_cents,
             average_cents: period_use.monthly_average_cents().unwrap_or_default(),
         })
@@ -131,6 +144,43 @@ pub fn build(people: &[Person], mut filters: RankingFilters) -> Ranking {
         pages,
         lines,
         unranked,
+        above,
         filters,
     }
+}
+
+/// The deputy's page, or the expenses that show the number of a range, which that page doesn't have.
+fn url(person: &Person, filters: &RankingFilters) -> String {
+    match filters.span {
+        Span::Period(period) => person.url(period),
+        range @ Span::Months(..) => person.expenses_url(range, filters.expense),
+    }
+}
+
+/// From who used the most, whatever the state, the party and the name.
+fn above(people: &[Person], uses: &[PeriodUse], filters: &RankingFilters, min_days: i64) -> Vec<Above> {
+    let is_largest_total =
+        filters.measure == Measure::TotalUsed && filters.direction == Direction::HighestUse && filters.span.is_range();
+    let first = uses
+        .iter()
+        .filter(|period_use| period_use.is_eligible(min_days))
+        .map(|period_use| period_use.used_cents)
+        .max();
+    let Some(first) = first.filter(|_| is_largest_total) else {
+        return Vec::new();
+    };
+    let mut above: Vec<_> = people
+        .iter()
+        .zip(uses)
+        .filter(|(_, period_use)| !period_use.is_eligible(min_days) && period_use.used_cents > first)
+        .map(|(person, period_use)| Above {
+            name: person.name.clone(),
+            days: person.exercise_days,
+            used_cents: period_use.used_cents,
+            url: url(person, filters),
+        })
+        .collect();
+    above.sort_by_cached_key(|person| (std::cmp::Reverse(person.used_cents), plain(&person.name)));
+
+    above
 }

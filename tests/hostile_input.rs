@@ -28,7 +28,7 @@ const PARAMETERS: [(&str, &[&str]); 9] = [
     (
         "/ranking",
         &[
-            "periodo", "ordem", "sentido", "uf", "partido", "despesa", "nome", "pagina",
+            "periodo", "de", "ate", "ordem", "sentido", "uf", "partido", "despesa", "nome", "pagina",
         ],
     ),
     ("/comparar", &["ids", "periodo", "busca"]),

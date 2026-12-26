@@ -3,16 +3,21 @@ import { Link } from '@inertiajs/react';
 import Explanation from '../components/Explanation';
 import Layout from '../components/Layout';
 import Pagination from '../components/Pagination';
+import MonthPicker from '../components/MonthPicker';
 import PeriodPicker from '../components/PeriodPicker';
 import RankingFilters, { type Filters } from '../components/RankingFilters';
 import RankingList, { type Measure, type RankedDeputy } from '../components/RankingList';
 import UnrankedList, { type Unranked } from '../components/UnrankedList';
-import { integer, settledText } from '../lib/format';
+import { integer, money, settledText } from '../lib/format';
 import { NOT_A_JUDGEMENT, OVER_QUOTA } from '../lib/texts';
-import type { Choice, PeriodChoices } from '../lib/types';
+import type { Choice, MonthChoices, PeriodChoices } from '../lib/types';
 
 interface Props extends Filters {
     period: PeriodChoices;
+    /** Missing without a settled month. */
+    months: MonthChoices | null;
+    /** Why a range has no share, and what limits its reading. Empty in a period. */
+    rangeNotes: string[];
     directions: Choice[];
     measure: Measure;
     expense: string | null;
@@ -26,15 +31,24 @@ interface Props extends Filters {
     deputies: RankedDeputy[];
     /** Who the name matches, but was in office for too few days. */
     unranked: Unranked[];
+    /** Who is out of the comparison, but used more than the first place of a range. */
+    above: { name: string; days: number; usedCents: number; url: string }[];
+    /** What every deputy used, compared or not. Missing with a state, a party or a name. */
+    totalCents: number | null;
     minExerciseDays: number;
 }
+
+/** The common minimum, of which a shorter range needs every day. */
+const FULL_MINIMUM = 90;
 
 function deputies(count: number): string {
     return `${integer(count)} ${count === 1 ? 'deputado' : 'deputados'}`;
 }
 
 export default function Ranking(props: Props) {
-    const { period, directions, expense, isScoped, compared, shown } = props;
+    const { period, months, directions, expense, isScoped, compared, shown, minExerciseDays } = props;
+    const [noShare, ...limits] = props.rangeNotes;
+    const needsEveryDay = minExerciseDays < FULL_MINIMUM;
     const direction = directions.find((choice) => choice.selected)?.label;
     const kind = expense?.toLowerCase();
     const summary = isScoped
@@ -53,9 +67,19 @@ export default function Ranking(props: Props) {
                             <p className="mt-2 text-tx2">
                                 Compara quanto cada deputado usou. Não avalia a qualidade do mandato.
                             </p>
-                            <p className="mt-3.5 rounded-md bg-soft px-3.5 py-3 text-[15px]">{OVER_QUOTA}</p>
+                            <p className="mt-3.5 rounded-md bg-soft px-3.5 py-3 text-[15px]">{noShare ?? OVER_QUOTA}</p>
                         </div>
-                        <PeriodPicker period={period} />
+                        <div className="flex flex-col gap-1">
+                            <PeriodPicker period={period} />
+                            {months && (
+                                <MonthPicker
+                                    key={`${months.first} ${months.last} ${period.isRange}`}
+                                    action="/ranking"
+                                    months={months}
+                                    isRange={period.isRange}
+                                />
+                            )}
+                        </div>
                         <nav aria-label="Ordem" className="grid grid-cols-2 gap-2.5">
                             {directions.map((choice) => (
                                 <Link
@@ -83,14 +107,44 @@ export default function Ranking(props: Props) {
                             </h2>
                             <p className="mt-1.5 text-sm text-tx2">
                                 {summary} {settledText(period)}
+                                {needsEveryDay &&
+                                    ` Entra quem ficou no cargo em todos os ${minExerciseDays} dias do intervalo.`}
                             </p>
+                            {limits.map((limit) => (
+                                <p key={limit} className="mt-1.5 text-sm font-bold">
+                                    {limit}
+                                </p>
+                            ))}
                             {kind && (
                                 <p className="mt-1.5 text-sm text-tx2">
-                                    Os valores são só os desse tipo de despesa. O percentual é esse valor dividido pela
-                                    cota-base inteira.
+                                    Os valores são só os desse tipo de despesa.
+                                    {!noShare && ' O percentual é esse valor dividido pela cota-base inteira.'}
+                                </p>
+                            )}
+                            {props.totalCents !== null && (
+                                <p className="mt-3 border-y border-line py-3">
+                                    Total de todos os deputados do período{kind && `, com ${kind}`}:{' '}
+                                    <strong className="whitespace-nowrap">{money(props.totalCents)}</strong>
+                                    <span className="block text-sm text-tx2">
+                                        Inclui quem ficou fora da comparação.
+                                    </span>
                                 </p>
                             )}
                         </div>
+                        {props.above.length > 0 && (
+                            <ul className="mt-5 flex flex-col gap-3 rounded-md bg-soft p-5">
+                                {props.above.map((person) => (
+                                    <li key={person.url} className="break-words">
+                                        <Link href={person.url} className="font-bold">
+                                            {person.name}
+                                        </Link>{' '}
+                                        usou mais que o primeiro colocado, {money(person.usedCents)}, mas está fora da
+                                        comparação: ficou {integer(person.days)} {person.days === 1 ? 'dia' : 'dias'} no
+                                        cargo. O mínimo é {minExerciseDays}.
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                         {props.deputies.length > 0 ? (
                             <RankingList deputies={props.deputies} measure={props.measure} expense={expense} />
                         ) : (
@@ -102,22 +156,34 @@ export default function Ranking(props: Props) {
                                 </p>
                             )
                         )}
-                        <UnrankedList people={props.unranked} minDays={props.minExerciseDays} />
+                        <UnrankedList people={props.unranked} minDays={minExerciseDays} />
                         <Pagination {...props} headingId="resultado" />
                     </section>
                     <section className="section-line">
                         <h2 className="section-title mb-2">Como ler o ranking</h2>
-                        <Explanation title="Por que usar o percentual?">
-                            A cota é maior em estados mais distantes de Brasília, por causa das passagens. O percentual
-                            compara cada deputado com o valor do próprio estado.
-                        </Explanation>
-                        <Explanation title="Como alguém passa de 100%?" id="acima-de-100">
-                            Alguns cargos dão direito a um adicional, que não entra na cota-base. O gasto também pode
-                            passar do teto, e o excedente é descontado da remuneração.
-                        </Explanation>
+                        {noShare ? (
+                            <Explanation title="O que o total não mostra?">
+                                A cota é maior em estados mais distantes de Brasília, por causa das passagens. O total e
+                                a média não levam essa diferença em conta. Para comparar pelo percentual, escolha um ano
+                                ou o mandato.
+                            </Explanation>
+                        ) : (
+                            <>
+                                <Explanation title="Por que usar o percentual?">
+                                    A cota é maior em estados mais distantes de Brasília, por causa das passagens. O
+                                    percentual compara cada deputado com o valor do próprio estado.
+                                </Explanation>
+                                <Explanation title="Como alguém passa de 100%?" id="acima-de-100">
+                                    Alguns cargos dão direito a um adicional, que não entra na cota-base. O gasto também
+                                    pode passar do teto, e o excedente é descontado da remuneração.
+                                </Explanation>
+                            </>
+                        )}
                         <Explanation title="Quem fica fora?">
-                            Quem ficou menos de {props.minExerciseDays} dias no cargo no período, contando só meses
-                            consolidados. Essas pessoas têm perfil próprio, sem posição.
+                            {needsEveryDay
+                                ? 'Quem não ficou no cargo em todos os dias do intervalo.'
+                                : `Quem ficou menos de ${minExerciseDays} dias no cargo no período, contando só meses consolidados.`}{' '}
+                            Essas pessoas têm perfil próprio, sem posição.
                         </Explanation>
                         <p className="mt-4 text-sm text-tx2">{NOT_A_JUDGEMENT}</p>
                         <ul className="mt-2 flex flex-wrap gap-x-6">

@@ -12,6 +12,8 @@ use crate::support::encode;
 #[derive(Clone, Debug, Default)]
 pub struct RankingQuery {
     pub periodo: Option<String>,
+    pub de: Option<String>,
+    pub ate: Option<String>,
     pub ordem: Option<String>,
     pub sentido: Option<String>,
     pub uf: Option<String>,
@@ -95,7 +97,7 @@ const MAX_PARTY: usize = 30;
 /// Valid filters. Only the party and the page still depend on the data.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RankingFilters {
-    pub period: Period,
+    pub span: Span,
     pub measure: Measure,
     pub direction: Direction,
     pub state: Option<&'static str>,
@@ -107,10 +109,12 @@ pub struct RankingFilters {
 }
 
 impl RankingFilters {
-    pub fn new(period: Period) -> Self {
+    pub fn new(span: impl Into<Span>) -> Self {
+        let span = span.into();
+
         Self {
-            period,
-            measure: Measure::QuotaShare,
+            span,
+            measure: default_measure(span),
             direction: Direction::HighestUse,
             state: None,
             party: None,
@@ -123,15 +127,25 @@ impl RankingFilters {
     /// Drops every invalid value, which leaves the default in its place.
     pub fn read(query: RankingQuery, timeline: &Timeline) -> Self {
         let of = |value: Option<String>| value.unwrap_or_default();
-        let (measure, direction, state, expense) =
-            (of(query.ordem), of(query.sentido), of(query.uf), of(query.despesa));
+        let (ordem, direction, state, expense) = (of(query.ordem), of(query.sentido), of(query.uf), of(query.despesa));
+        let range = read_range(query.de.as_deref(), query.ate.as_deref(), timeline);
+        // The months of a closed year become the year, but were still asked for as months...
+        let default_measure = if range.is_some() {
+            Measure::TotalUsed
+        } else {
+            Measure::QuotaShare
+        };
 
         Self {
-            period: read_period(query.periodo.as_deref(), timeline).unwrap_or(timeline.default_period()),
+            span: range.unwrap_or_else(|| {
+                read_period(query.periodo.as_deref(), timeline)
+                    .unwrap_or(timeline.default_period())
+                    .into()
+            }),
             measure: MEASURES
                 .iter()
-                .find(|(code, ..)| *code == measure)
-                .map_or(Measure::QuotaShare, |(.., measure)| *measure),
+                .find(|(code, _, measure)| *code == ordem && (range.is_none() || *measure != Measure::QuotaShare))
+                .map_or(default_measure, |(.., measure)| *measure),
             direction: DIRECTIONS
                 .iter()
                 .find(|(code, ..)| *code == direction)
@@ -152,34 +166,73 @@ impl RankingFilters {
         url_with("/ranking", self.parameters(timeline))
     }
 
+    /// The address with the period even when it is the default. The default changes, and the address
+    /// must go on showing the same.
+    pub fn lasting_url(&self, timeline: &Timeline) -> String {
+        let mut parameters = self.parameters(timeline);
+        parameters[0] = span_parameters(self.span)[0].clone();
+
+        url_with("/ranking", parameters)
+    }
+
+    /// Changes the months. The measure stays, unless it was only the default one or has no meaning in
+    /// a range.
+    pub fn set_span(&mut self, span: impl Into<Span>) {
+        let span = span.into();
+        if self.measure == default_measure(self.span) || (span.is_range() && self.measure == Measure::QuotaShare) {
+            self.measure = default_measure(span);
+        }
+        self.span = span;
+    }
+
+    /// The measures to choose from. A range has no share.
+    pub fn measures(&self) -> &'static [(&'static str, &'static str, Measure)] {
+        if self.span.is_range() {
+            &MEASURES[1..]
+        } else {
+            &MEASURES
+        }
+    }
+
     /// What a form that searches for a name sends with it to keep the other filters.
     pub fn fields_without_name(&self, timeline: &Timeline) -> Vec<(&'static str, String)> {
-        let filters = Self {
-            name: None,
+        self.fields_without(&["nome"], timeline)
+    }
+
+    /// The same, in the form that chooses the months.
+    pub fn fields_without_months(&self, timeline: &Timeline) -> Vec<(&'static str, String)> {
+        self.fields_without(&["periodo", "de", "ate"], timeline)
+    }
+
+    fn fields_without(&self, names: &[&str], timeline: &Timeline) -> Vec<(&'static str, String)> {
+        let first_page = Self {
             page: 1,
             ..self.clone()
         };
 
-        filters
+        first_page
             .parameters(timeline)
             .into_iter()
+            .filter(|(name, _)| !names.contains(name))
             .filter_map(|(name, value)| Some((name, value?)))
             .collect()
     }
 
-    fn parameters(&self, timeline: &Timeline) -> [(&'static str, Option<String>); 8] {
+    fn parameters(&self, timeline: &Timeline) -> [(&'static str, Option<String>); 10] {
         let measure = MEASURES.iter().find(|(.., measure)| *measure == self.measure);
         let direction = DIRECTIONS.iter().find(|(.., direction)| *direction == self.direction);
 
+        let [(name, period), from, to] = span_parameters(self.span);
+        let is_default = self.span == timeline.default_period().into();
+
         [
-            (
-                "periodo",
-                (self.period != timeline.default_period()).then(|| self.period.to_string()),
-            ),
+            (name, period.filter(|_| !is_default)),
+            from,
+            to,
             (
                 "ordem",
                 measure
-                    .filter(|_| self.measure != Measure::QuotaShare)
+                    .filter(|_| self.measure != default_measure(self.span))
                     .map(|(code, ..)| (*code).into()),
             ),
             (
@@ -199,6 +252,14 @@ impl RankingFilters {
     /// How many of the state, the party and the kind of expense are chosen.
     pub fn count(&self) -> usize {
         usize::from(self.state.is_some()) + usize::from(self.party.is_some()) + usize::from(self.expense.is_some())
+    }
+}
+
+fn default_measure(span: Span) -> Measure {
+    if span.is_range() {
+        Measure::TotalUsed
+    } else {
+        Measure::QuotaShare
     }
 }
 

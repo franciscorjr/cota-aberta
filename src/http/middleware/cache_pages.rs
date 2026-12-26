@@ -101,8 +101,8 @@ async fn cacheable_url(request: &Request, timeline: &Timeline) -> laravel::Resul
         "/ranking" => {
             let filters = RankingFilters::read(request.query::<RankingQuery>().await?, timeline);
 
-            // Every combination of filters, or every name, would be more pages than the cache should hold...
-            (filters.count() <= 1 && filters.name.is_none()).then(|| filters.url(timeline))
+            // Every combination of filters, name or range would be more pages than the cache should hold...
+            (filters.count() <= 1 && filters.name.is_none() && !filters.span.is_range()).then(|| filters.url(timeline))
         }
         path => match path
             .strip_prefix("/deputados/")

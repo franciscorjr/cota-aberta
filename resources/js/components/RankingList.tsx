@@ -11,8 +11,8 @@ export interface RankedDeputy {
     url: string;
     party: string;
     state: string;
-    /** In tenths of a percentage point. */
-    share: number;
+    /** In tenths of a percentage point. A range of months has none. */
+    share: number | null;
     usedCents: number;
     averageCents: number;
 }
@@ -24,9 +24,10 @@ interface Props {
     expense: string | null;
 }
 
-const isOver = (deputy: RankedDeputy) => deputy.share > 1000;
+const isOver = (deputy: RankedDeputy) => (deputy.share ?? 0) > 1000;
 
 function Table({ deputies, measure, expense }: Props) {
+    const hasShares = deputies.some((deputy) => deputy.share !== null);
     const weight = (column: Measure) => (column === measure ? 'font-extrabold' : 'font-medium');
     const head = 'border-b-[1.5px] border-tx py-2.5 align-bottom text-sm';
     const cell = 'border-b border-line py-3.5 align-top';
@@ -41,9 +42,11 @@ function Table({ deputies, measure, expense }: Props) {
                     <th scope="col" className={`${head} w-[31%] pr-3 text-left`}>
                         Deputado
                     </th>
-                    <th scope="col" className={`${head} w-[22%] pr-3 text-left`}>
-                        % da cota-base
-                    </th>
+                    {hasShares && (
+                        <th scope="col" className={`${head} w-[22%] pr-3 text-left`}>
+                            % da cota-base
+                        </th>
+                    )}
                     <th scope="col" className={`${head} w-[20%] text-right`}>
                         {expense ? 'Total do tipo' : 'Total usado'}
                     </th>
@@ -69,10 +72,12 @@ function Table({ deputies, measure, expense }: Props) {
                                 </a>
                             )}
                         </th>
-                        <td className={`${cell} pr-3`}>
-                            <div className={`mb-1.5 ${weight('percentual')}`}>{percent(deputy.share)}</div>
-                            <UsageBar share={deputy.share} />
-                        </td>
+                        {deputy.share !== null && (
+                            <td className={`${cell} pr-3`}>
+                                <div className={`mb-1.5 ${weight('percentual')}`}>{percent(deputy.share)}</div>
+                                <UsageBar share={deputy.share} />
+                            </td>
+                        )}
                         <td className={`${cell} pl-3 text-right text-[15px] whitespace-nowrap ${weight('total')}`}>
                             {money(deputy.usedCents)}
                         </td>
@@ -87,13 +92,13 @@ function Table({ deputies, measure, expense }: Props) {
 }
 
 function List({ deputies, measure, expense }: Props) {
-    const texts = (deputy: RankedDeputy): Record<Measure, string> => ({
-        percentual: `${percent(deputy.share)} da cota-base`,
+    const texts = (deputy: RankedDeputy): Record<Measure, string | null> => ({
+        percentual: deputy.share === null ? null : `${percent(deputy.share)} da cota-base`,
         total: `${money(deputy.usedCents)} ${expense ? 'nesse tipo' : 'no total'}`,
         media: `${money(deputy.averageCents)} por mês`,
     });
     const main = (deputy: RankedDeputy) =>
-        measure === 'percentual'
+        measure === 'percentual' && deputy.share !== null
             ? percent(deputy.share)
             : money(measure === 'total' ? deputy.usedCents : deputy.averageCents);
     const others = (['percentual', 'total', 'media'] as const).filter((other) => other !== measure);
@@ -119,7 +124,7 @@ function List({ deputies, measure, expense }: Props) {
                         <div className="mb-2 text-sm text-tx3">
                             {deputy.party}, {deputy.state}
                         </div>
-                        <UsageBar share={deputy.share} />
+                        {deputy.share !== null && <UsageBar share={deputy.share} />}
                         <div className="mt-2 text-sm text-tx2">
                             {others.map((other) => (
                                 <div key={other}>{texts(deputy)[other]}</div>
