@@ -1,0 +1,161 @@
+[
+    {
+        "id": "conta",
+        "title": "A conta principal",
+        "entries": [
+            {
+                "topic": "cota",
+                "text": "A Cota para o Exercício da Atividade Parlamentar (CEAP) paga despesas do mandato, como passagens, combustível, escritório e divulgação."
+            },
+            {
+                "text": "O percentual mostra quanto o deputado usou da cota-base do seu estado: o total usado dividido pela soma das cotas-base mensais."
+            }
+        ]
+    },
+    {
+        "id": "numeros",
+        "title": "O que cada número significa",
+        "entries": [
+            {
+                "term": "Total usado",
+                "text": "Soma das despesas, sem os valores que a Câmara recusou e sem os créditos de passagens canceladas. Conta no mês informado pela Câmara."
+            },
+            {
+                "term": "Média por mês no cargo",
+                "text": "Total dividido pelos meses de exercício. Um mês incompleto conta só pelos dias no cargo."
+            },
+            {
+                "term": "Cota-base",
+                "text": "Valor mensal oficial do estado, sem os adicionais que alguns cargos recebem."
+            },
+            {
+                "topic": "consolidados",
+                "term": "Dados consolidados",
+                "text": "O deputado tem {settledAfterDays} dias para entregar as notas. Antes disso, o mês aparece como parcial e fica fora do ranking. Mesmo um mês consolidado pode mudar, se a Câmara corrigir seus registros."
+            }
+        ]
+    },
+    {
+        "id": "ranking",
+        "title": "Quem entra no ranking",
+        "entries": [
+            {
+                "topic": "quem-entra",
+                "text": "Deputados com pelo menos {minExerciseDays} dias no cargo, contando só meses consolidados. Quem não usou a cota entra com 0%. Valores iguais recebem a mesma posição."
+            },
+            {
+                "topic": "intervalo",
+                "text": "Também é possível comparar um intervalo de meses. Se ele tiver menos de {minExerciseDays} dias, entra quem ficou no cargo em todos eles. Um mês isolado pode concentrar despesas de vários meses."
+            },
+            {
+                "topic": "intervalo",
+                "text": "O intervalo compara só o total usado e a média por mês, sem percentual. A sobra de um mês pode ser usada nos seguintes do mesmo ano, então o percentual de parte do ano poderia enganar."
+            },
+            { "text": "Não há ranking de partidos." }
+        ]
+    },
+    {
+        "id": "casos",
+        "title": "Casos especiais",
+        "entries": [
+            {
+                "term": "Cargo com adicional",
+                "text": "Líderes, vice-líderes, presidentes de comissão permanente e alguns outros cargos podem ter cota maior. Os dados públicos não mostram, em todos os casos, quem recebeu o adicional. Por isso ele não entra na conta. O perfil lista os cargos, com as datas."
+            },
+            { "topic": "acima-de-100", "term": "Uso acima de 100%", "text": "{overQuota}" },
+            {
+                "term": "Suplentes e afastamentos",
+                "text": "A cota-base é proporcional aos dias no cargo, contando o da entrada e o da saída. Licença sem convocação de suplente não reduz o valor."
+            },
+            {
+                "term": "Troca de deputado no mesmo dia",
+                "text": "O dia conta para os dois. A Câmara dá a cota daquele dia a um só, mas os dados não dizem a qual. A diferença é de no máximo um dia por troca."
+            },
+            { "term": "Suspensão do mandato", "text": "Os dias de suspensão não contam." },
+            {
+                "term": "Troca de partido",
+                "text": "O deputado aparece uma vez só. O filtro usa o partido do fim do período."
+            },
+            {
+                "topic": "negativo",
+                "term": "Mês com valor negativo",
+                "text": "Ocorre quando os créditos superam as despesas do mês."
+            },
+            {
+                "term": "Lideranças partidárias",
+                "text": "Têm despesas próprias, que não são atribuídas a nenhum deputado e ficam fora dos totais."
+            },
+            {
+                "term": "Acertos de mandatos anteriores",
+                "text": "Lançamentos de quem não teve mandato na legislatura ficam fora dos totais."
+            },
+            {
+                "topic": "fornecedores",
+                "term": "Fornecedores",
+                "text": "Os valores são somados pelo CNPJ, mesmo com nomes escritos de formas diferentes. Quando a Câmara não informa um CNPJ, a soma usa o nome."
+            }
+        ]
+    },
+    {
+        "id": "cota-base",
+        "title": "Cota-base de cada estado",
+        "entries": [
+            {
+                "text": "O valor muda porque considera o preço das passagens até Brasília. Um reajuste não altera os meses anteriores."
+            },
+            { "text": "O início em março de 2026 foi deduzido dos tetos publicados pela Câmara." }
+        ]
+    },
+    {
+        "id": "limites",
+        "title": "O que não fazemos",
+        "entries": [
+            { "text": "Não damos nota a deputados nem avaliamos o mandato." },
+            { "text": "Não dizemos se uma despesa é legal ou ilegal." },
+            { "text": "Não estimamos valores que faltam." },
+            { "text": "Não mostramos CPF completo nem nomes de passageiros." },
+            { "text": "Não incluímos salário, verba de gabinete nem emendas." }
+        ]
+    },
+    {
+        "id": "privacidade",
+        "title": "Privacidade",
+        "entries": [
+            {
+                "text": "O site não tem cadastro, anúncios nem ferramentas de estatística. O tema escolhido fica só no seu navegador. A hospedagem pode usar cookies técnicos de segurança, chamados `__cf_bm` e `_cfuvid`. As fotos são carregadas do site da Câmara."
+            }
+        ]
+    },
+    {
+        "id": "correcao",
+        "title": "Achou um erro?",
+        "entries": [
+            {
+                "text": "Qualquer pessoa, inclusive o deputado citado, pode pedir uma correção. Se o erro for nosso, corrigimos e registramos a mudança. Se o dado estiver igual ao da Câmara, mantemos o valor e indicamos quem pode corrigir."
+            }
+        ]
+    },
+    {
+        "id": "fontes",
+        "title": "Fontes oficiais",
+        "entries": [
+            { "text": "Dados Abertos da Câmara", "url": "https://dadosabertos.camara.leg.br/swagger/api.html" },
+            {
+                "text": "Entenda a Cota Parlamentar",
+                "url": "https://www.camara.leg.br/cota-parlamentar/entenda-a-cota-parlamentar"
+            },
+            {
+                "text": "Ato da Mesa nº 43/2009",
+                "url": "https://www2.camara.leg.br/legin/int/atomes/2009/atodamesa-43-21-maio-2009-588364-normaatualizada-cd-mesa.html"
+            }
+        ]
+    },
+    {
+        "id": "historico",
+        "title": "Histórico",
+        "entries": [
+            { "term": "26/12/2026", "text": "comparação por intervalo de meses." },
+            { "term": "23/12/2026", "text": "primeira versão." }
+        ]
+    }
+]

@@ -1,6 +1,6 @@
 # Cota Aberta: especificação
 
-Versão 1.4, 24/12/2026. "Cota Aberta" é nome provisório.
+Versão 1.5, 26/12/2026. "Cota Aberta" é nome provisório.
 
 Site gratuito e sem anúncios que mostra quanto cada deputado federal usou da cota parlamentar (CEAP), só com dados oficiais da Câmara e as mesmas regras para todos.
 
@@ -18,13 +18,15 @@ Se esta especificação e a metodologia divergirem, pare e pergunte. Não escolh
 
 - Deputados federais da 57ª legislatura (1º/2/2023 a 31/1/2027) e da 58ª (1º/2/2027 a 31/1/2031).
 - Início, perfil, ranking, comparador, fornecedor, metodologia e compartilhamento.
+- Ranking e despesas por intervalo de meses, e um servidor MCP público, só de leitura, para outras IAs consultarem os mesmos dados.
 - Celular e computador, tema claro e escuro.
 
 **Não entra**
 
 - Senado, salário, verba de gabinete e emendas.
 - Contas de usuário, comentários e notas para deputados.
-- Ranking mensal e ranking de partidos.
+- Ranking de partidos. O percentual da cota-base em um intervalo de meses (seção 5.5).
+- Perguntas em português dentro do site (o chat). Foram adiadas: ver a fase 6.
 - Página ou busca de pessoas físicas, assessores e passageiros.
 
 **Regras que valem para todo o código**
@@ -65,7 +67,7 @@ cota-aberta/
 │           ├── ranking.rs   # Eligibility, order and ties
 │           ├── role.rs      # Roles that may add to the quota
 │           ├── supplier.rs  # How suppliers are told apart
-│           ├── timeline.rs  # The periods a visitor can choose
+│           ├── timeline.rs  # The periods and months a visitor can choose
 │           └── privacy.rs   # CPF masking
 ├── src/                     # Laravel: routes, jobs, models, cache
 ├── resources/js/            # React pages and components
@@ -163,7 +165,7 @@ Um mês é consolidado quando já passaram 90 dias do seu último dia. Em 23/12/
 
 ### 5.5 Ranking
 
-- Períodos: ano ou legislatura. Usa só meses consolidados, no total e na cota-base.
+- Períodos: ano, legislatura ou intervalo de meses, descrito abaixo. Usa só meses consolidados, no total e na cota-base.
 - Entra quem tem pelo menos 90 dias de exercício no período consolidado. Quem não usou nada entra com 0%.
 - Ordem padrão: percentual da cota-base. Alternativas: total usado e média por mês.
 - Valores iguais recebem a mesma posição.
@@ -172,6 +174,19 @@ Um mês é consolidado quando já passaram 90 dias do seu último dia. Em 23/12/
 - São 50 deputados por página, com `pagina` na URL.
 - **Nome:** ignora acentos, maiúsculas e pontuação. Todas as palavras digitadas precisam aparecer no nome, inteiras ou em parte, em qualquer ordem. Como o estado e o partido, não muda a posição. Se achar quem ficou menos de 90 dias, a tela mostra até cinco pessoas fora do ranking, com os dias.
 - Quem não entra continua no perfil e na busca, com o motivo.
+- **Total de todos os deputados:** uma linha mostra a soma do período, com o filtro de despesa, pela regra da seção 5.2. O texto diz que é de todos. Ela some com filtro de estado, partido ou nome, para não parecer a soma de um grupo.
+
+**Intervalo de meses**
+
+- `de` e `ate`, no formato `2025-03`, os dois obrigatórios e inclusivos. Só meses consolidados de uma mesma legislatura. Pode atravessar anos.
+- **Fim depois do último mês consolidado:** a conta para no último consolidado e a tela avisa. A URL guarda o `ate` pedido. Se nenhum mês for consolidado, a tela explica que ainda não há dados completos.
+- **Igual a um ano ou a uma legislatura encerrada:** a URL normalizada usa `periodo`. Um ano ou uma legislatura ainda com meses parciais continua como intervalo, para o link não mudar de conteúdo.
+- `de` maior que `ate`, só um dos dois, formato errado, mês fora do site ou meses de duas legislaturas: os dois são ignorados. Com intervalo válido, `periodo` é ignorado.
+- **Medidas:** total usado, que é a padrão, e média por mês. **Sem percentual:** a sobra de um mês pode ser usada nos seguintes do mesmo ano, então o percentual de um pedaço do ano pode enganar. `ordem=percentual` vira total.
+- **Quem entra:** pelo menos 90 dias de exercício, ou todos os dias do intervalo, se ele tiver menos de 90.
+- Se alguém fora da comparação tiver usado mais que o primeiro colocado no maior total, a tela diz quem, quanto e por quantos dias.
+- Estado e partido são os do fim do intervalo.
+- Com um único mês, a tela avisa: "Um mês isolado pode concentrar despesas de vários meses."
 
 ### 5.6 Categorias
 
@@ -196,6 +211,7 @@ Suas despesas não são atribuídas a nenhum deputado e ficam fora do ranking e 
 - São somados pelo documento, mesmo com nomes diferentes.
 - **Documento fictício:** todo documento que começa com doze zeros. A Câmara os usa quando não há CNPJ, e um deles, terminado em 10, cobre 660 nomes. A soma usa documento e nome, e a tela mostra "Sem CNPJ informado". **Esses documentos nunca terão página de fornecedor.**
 - **Página de fornecedor:** só CNPJ, com as despesas de quem teve mandato na legislatura. Os totais usam meses consolidados. Toda página responde com `X-Robots-Tag: noindex`, inclusive depois do lançamento, porque muitos CNPJs levam o nome de uma pessoa. O site não tem busca nem ranking de fornecedores, nem página com todos os pagamentos de um deles.
+- **Busca pelo MCP:** por nome, só encontra empresas pagas por pelo menos 20 deputados diferentes em uma legislatura, em meses consolidados, e sem CPF no nome, mesmo mascarado. Exige 3 letras e ignora acentos e maiúsculas. As outras só são encontradas pelo CNPJ completo. Sem resultado, a resposta explica essa regra e não diz se a empresa existe.
 - **CPF mascarado:** pessoas diferentes podem ter a mesma máscara, então a soma usa máscara e nome.
 
 ### 5.9 Pessoas sem mandato na legislatura
@@ -335,7 +351,7 @@ Três regras:
 - `{build}` evita HTML que aponta para arquivos de um deploy antigo. Inclui `APP_URL`, que aparece nos metadados.
 - O perfil com `periodo` válido na URL tem entrada própria, mesmo no período padrão. O Inertia mostra na barra a URL gravada no HTML; com uma entrada só, o `periodo` do link compartilhado sumiria.
 - `{execucao}` é a última que terminou como `published` ou `unchanged`. Assim, a data da última verificação nunca fica velha.
-- São guardados a página inicial sem busca, a metodologia, o perfil e o ranking com no máximo um filtro. O ranking com nome nunca é guardado. A página de despesas, a busca, o comparador, o fornecedor e as combinações de filtros são gerados a cada visita.
+- São guardados a página inicial sem busca, a metodologia, o perfil e o ranking com no máximo um filtro. O ranking com nome ou com intervalo de meses nunca é guardado, nem em HTML nem em dados: são cerca de 900 intervalos. A página de despesas, a busca, o comparador, o fornecedor e as combinações de filtros são gerados a cada visita.
 - A URL é normalizada: só parâmetros conhecidos, em ordem fixa. Parâmetro desconhecido é descartado, para ninguém encher o cache.
 - Página sem HTML do SSR **não é guardada**. Isso acontece quando o SSR falha.
 - Uma trava por chave impede que muitas visitas gerem a mesma página juntas.
@@ -348,14 +364,15 @@ Três regras:
 |---|---|
 | `/` | `busca`, botões de ranking e comparador, totais gerais. **Sem nomes de deputados antes de uma busca** |
 | `/deputados/{id}-{nome}` | Perfil, com `?periodo=` |
-| `/deputados/{id}-{nome}/despesas` | `periodo`, `mes`, `despesa`, `fornecedor`, `pagina` |
-| `/ranking` | `periodo`, `ordem`, `sentido`, `uf`, `partido`, `despesa`, `nome`, `pagina` |
+| `/deputados/{id}-{nome}/despesas` | `periodo` ou `de` e `ate`, `mes`, `despesa`, `fornecedor`, `pagina` |
+| `/ranking` | `periodo` ou `de` e `ate`, `ordem`, `sentido`, `uf`, `partido`, `despesa`, `nome`, `pagina` |
 | `/comparar` | Dois ou três deputados, com `ids`, `periodo` e `busca`. Responde com `noindex` |
 | `/fornecedores/{cnpj}` | Só CNPJ, nunca um documento fictício da seção 5.8, com `periodo` e `pagina` |
 | `/metodologia` | Regras, cota-base e pedido de correção |
 | `/deputados/{id}-{nome}/compartilhar` | Cartão e botões |
 | `/cartoes/{marca}/{id}/{periodo}/{formato}.png` | Imagem do cartão, nos formatos `cartao` (1080 × 1350) e `previa` (1200 × 630) |
 | `/cartoes/{marca}/site.png` | Imagem das outras páginas, 1200 × 630 |
+| `POST /mcp` | Servidor MCP, descrito abaixo |
 | `/up` | Verificação de saúde |
 
 - Toda combinação de filtros tem URL própria, que pode ser compartilhada.
@@ -371,7 +388,21 @@ Três regras:
 - `{marca}` muda com a versão, a execução, o build e `APP_URL`. Uma marca antiga redireciona para a atual; portanto, um link antigo nunca mostra número velho. As imagens não são guardadas no banco nem no bucket.
 - O link compartilhado sempre leva `periodo`, e `og:url` também. O `canonical` é o endereço normalizado.
 - As páginas têm título, descrição e imagem próprios para redes sociais.
+- **Despesas por intervalo:** com `de` e `ate`, a tela mostra o total do intervalo e ignora `mes`. `despesa=passagens-e-missao` soma os dois tipos de passagem, como o filtro "Passagens aéreas" do ranking. Os nomes do ranking por intervalo levam a esta tela, que comprova o número.
 - **Páginas de erro:** o título da aba, o `h1` e o das redes sociais têm a mesma frase em português, sem descrição nem imagem. O erro que acontece antes do Inertia, como endereço ou método recusado e banco fora do ar, usa as telas de `resources/views/errors`, que não têm JavaScript além do tema. Os outros usam `Error.tsx`.
+
+### Servidor MCP
+
+`POST /mcp`, com o SDK oficial `rmcp`, na mesma porta e no mesmo processo do site.
+
+- **Público e só de leitura.** São nove ferramentas, com nomes e descrições em português: `buscar_deputados`, `ranking`, `uso_do_deputado`, `comparar_deputados`, `despesas_do_deputado`, `total_geral`, `buscar_fornecedores`, `fornecedor` e `metodologia`.
+- Elas usam os serviços das páginas, em `src/services/questions/`, sem repetir SQL nem regra. Cada resposta traz os dados, o período por extenso, os avisos obrigatórios, a data da verificação e o endereço da tela que comprova. O endereço sempre leva o período, e em um intervalo leva os meses realmente somados, para o número não mudar depois.
+- `comparar_deputados` com intervalo ou tipo de despesa traz um endereço para cada deputado, porque o comparador não tem essa tela.
+- Protocolo `2026-07-28` e os de 2025, sem sessão. `GET` e `DELETE` respondem 405.
+- A rota fica fora do grupo `web`: sem cookie, Inertia nem cache de HTML, e com `Cache-Control: no-store`.
+- `Host` e `Origin` são conferidos com `APP_URL`. O corpo tem até 64 KB. Depois de 10 segundos, a resposta pede para tentar de novo.
+- **Limite por visitante:** 60 pedidos por minuto e 1.000 por dia, repostos aos poucos. Acima disso, 429 com `Retry-After`.
+- `MCP_ENABLED=false` faz a rota responder 404.
 
 ### Tema
 
@@ -409,10 +440,11 @@ O botão fica em todas as páginas e a escolha vai para o `localStorage`. Na pri
 - Nome de passageiro nunca é gravado nem exibido.
 - Notas fiscais são só links para a Câmara. O site não guarda cópia.
 - Antes do lançamento, o site fica sem senha no endereço `*.laravel.cloud`, que não será divulgado. O Laravel Cloud já envia `noindex` nesse endereço.
-- Um domínio próprio não recebe esse `noindex`. Só o conecte na fase 6.
+- Um domínio próprio não recebe esse `noindex`. Só o conecte na fase 7.
 - A aplicação não grava cookies. A hospedagem pode gravar `__cf_bm` e `_cfuvid`, técnicos, de segurança.
 - O responsável e o e-mail de contato vêm de `SITE_OWNER` e `CONTACT_EMAIL`, que podem ficar vazios até o lançamento.
 - Segredos ficam nas variáveis do Laravel Cloud, nunca no Git.
+- **MCP:** nenhum log guarda os parâmetros enviados. O visitante é um código que muda todo dia, feito com HMAC do IP e de `APP_KEY`, e o IP não é gravado. O IPv6 conta pelo bloco /64. O IP vem do último endereço de `X-Forwarded-For` que não é do proxy, e isso ainda precisa ser confirmado na nuvem.
 
 ### Cabeçalhos das páginas
 
@@ -494,7 +526,8 @@ a13bccaf6a25a152cfdad0315166cca20db9404c63a38c05ff7cadbdfcc47035  Ano-2026.csv
 - Percentual do exemplo: R$ 373.600,00 ÷ (12 × R$ 41.300,86) = 75,4%.
 - Troca de tabela entre fevereiro e março de 2026.
 - Exercício parcial, empate, mês negativo, 0% e acima de 100%.
-- Elegibilidade com 89 e 90 dias.
+- Elegibilidade com 89 e 90 dias, e em intervalos de 28, 30, 89, 90 e 153 dias.
+- `reference_ranges.csv`: 4.115 posições e valores em oito rankings por intervalo. O `quota:verify` compara todos, e uma diferença aparece como `[SOURCE CHANGED]`.
 - Máscara de CPF no campo e no nome da empresa.
 - Quebra de linha dentro do CSV e linhas idênticas.
 - Falha no meio da ingestão mantém a versão anterior.
@@ -538,7 +571,13 @@ Pronto quando todos os links entre páginas funcionam e nenhuma página expõe C
 
 Pronto quando a imagem do cartão é gerada, a prévia aparece no WhatsApp e os botões de enviar, salvar e copiar funcionam.
 
-### Fase 6: lançamento
+### Fase 6: intervalo de meses e servidor MCP
+
+Pronto quando os números de `reference_ranges.csv` conferem, e a mesma pergunta tem a mesma resposta no ranking e no MCP, a partir da nuvem.
+
+A **parte B, as perguntas em português dentro do site, foi adiada em 26/12/2026.** O desenho continua em `phases/phase-6.md`, e as perguntas de teste em `tests/fixtures/questions.jsonl`.
+
+### Fase 7: lançamento
 
 - [ ] Todas as pendências da seção 15 resolvidas.
 - [ ] Teste de carga feito em ambiente temporário.
@@ -563,5 +602,6 @@ Pronto quando a imagem do cartão é gerada, a prévia aparece no WhatsApp e os 
 | Avisar o responsável quando uma importação for rejeitada | Lançamento |
 | CSVs da Câmara sem os tipos 998 e 996 em 24/12/2026: importar de novo quando voltarem, sem aceitar a variação | Dados novos |
 | Prazo de 5 dias úteis para correções | Lançamento |
+| Confirmar na nuvem o endereço IP que o limite do MCP usa, e se a proteção contra robôs aceita clientes do MCP | Divulgar o MCP |
 | Revisão de advogado: LGPD, direito de resposta e linguagem | Lançamento |
 | Conferir automaticamente todos os deputados com a página oficial | Lançamento |
