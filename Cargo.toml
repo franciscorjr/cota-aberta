@@ -16,6 +16,7 @@ name = "app"
 [dependencies]
 cota-core = { path = "crates/cota-core" }
 csv = "1"
+hmac = "0.13"
 laravel-rust = { version = "0.5", features = ["database-postgres", "redis", "sqs"] }
 mimalloc = "0.1"
 # The MCP server. Only the server and its HTTP transport, which runs inside of the site's own routes.
