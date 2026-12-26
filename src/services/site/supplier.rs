@@ -9,15 +9,15 @@ use cota_core::supplier::{Document, readable};
 use cota_core::timeline::{Period, Timeline};
 use laravel::db;
 use laravel::time::civil::{self, DateTime};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::choices::{Choice, PeriodChoices};
 use super::expenses::{invoice_url, kind};
 use super::filters::url_with;
 use super::people::{self, Listed, Person, plain};
 use super::profile::category_label;
-use super::states;
 use super::version::Version;
+use super::{states, stored};
 
 pub const PER_PAGE: usize = 50;
 const RECENT_PAYMENTS: i64 = 10;
@@ -65,6 +65,43 @@ pub async fn find(version: &Version, cnpj: &str) -> laravel::Result<Option<Suppl
     .await
 }
 
+/// The fewest deputies who must have paid a company, in the same legislature, for its name to be
+/// searched for.
+pub const MIN_DEPUTIES: i64 = 20;
+
+/// A company known by enough deputies to be found by its name.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, db::FromRow)]
+pub struct Searchable {
+    pub cnpj: String,
+    pub name: String,
+    /// The most deputies who paid it in a legislature, and the newest legislature that qualifies.
+    pub deputies: i64,
+    pub legislature: i32,
+}
+
+/// The companies that at least [`MIN_DEPUTIES`] deputies paid in the settled months of a legislature.
+/// A name with a CPF, even a masked one, belongs to a person, so only the CNPJ finds it.
+pub async fn searchable(version: &Version) -> laravel::Result<Vec<Searchable>> {
+    let snapshot_id = version.snapshot_id;
+    let key = format!("v{snapshot_id}:searchable-suppliers");
+
+    stored::remember(&key, people::LIFETIME, async || {
+        db::query!(
+            "SELECT suppliers.cnpj, name, max(deputies) AS deputies, max(legislature) AS legislature
+             FROM (SELECT cnpj, legislature, count(DISTINCT deputy_id) AS deputies FROM supplier_totals
+                   WHERE snapshot_id = {snapshot_id}
+                   GROUP BY cnpj, legislature HAVING count(DISTINCT deputy_id) >= {MIN_DEPUTIES}) paid
+             JOIN suppliers ON suppliers.snapshot_id = {snapshot_id} AND suppliers.cnpj = paid.cnpj
+             WHERE name <> '' AND position('***' IN name) = 0
+             GROUP BY suppliers.cnpj, name
+             ORDER BY suppliers.cnpj"
+        )
+        .select_as()
+        .await
+    })
+    .await
+}
+
 pub fn path(cnpj: &str) -> String {
     format!("/fornecedores/{cnpj}")
 }
@@ -102,6 +139,8 @@ pub struct Received {
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Payer {
+    #[serde(skip)]
+    pub id: i32,
     pub name: String,
     pub url: String,
     /// The deputy's expenses with the supplier in the period.
@@ -385,6 +424,7 @@ fn payers(totals: &[&Total], deputies: &Deputies, cnpj: &str) -> laravel::Result
             let (party, state) = deputies.party_and_state(id)?;
 
             Ok(Payer {
+                id,
                 name: deputies.name(id)?.into(),
                 url: deputies.url(id)?,
                 expenses_url: format!(

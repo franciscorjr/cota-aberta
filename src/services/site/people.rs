@@ -64,7 +64,7 @@ impl Person {
     /// The deputy's expenses in these months, which add up to the number of the ranking. The address
     /// always has the months, so it goes on showing them.
     pub fn expenses_url(&self, span: Span, expense: Option<ExpenseFilter>) -> String {
-        expenses_url(&self.path(), span, expense)
+        expenses_url(&self.path(), span, expense, 1)
     }
 }
 
@@ -112,11 +112,15 @@ pub fn path(id: i32, name: &str) -> String {
     format!("/deputados/{id}-{}", plain(name))
 }
 
-pub fn expenses_url(path: &str, span: Span, expense: Option<ExpenseFilter>) -> String {
+pub fn expenses_url(path: &str, span: Span, expense: Option<ExpenseFilter>, page: usize) -> String {
     let [period, from, to] = span_parameters(span);
     let expense = expense.map(|expense| expense.in_expenses().code.to_owned());
+    let page = (page > 1).then(|| page.to_string());
 
-    url_with(&format!("{path}/despesas"), [period, from, to, ("despesa", expense)])
+    url_with(
+        &format!("{path}/despesas"),
+        [period, from, to, ("despesa", expense), ("pagina", page)],
+    )
 }
 
 /// A name without accents, capitals or punctuation, for addresses and for alphabetical order.

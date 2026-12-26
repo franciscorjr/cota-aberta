@@ -67,6 +67,13 @@ impl Choices {
         }
     }
 
+    /// The address with the period even when it is the default, which changes with time.
+    pub fn lasting_url(&self) -> String {
+        let ids: Vec<_> = self.ids.iter().map(i32::to_string).collect();
+
+        format!("/comparar?ids={}&periodo={}", ids.join(","), self.period)
+    }
+
     /// What the search form sends with the text to keep the other choices.
     pub fn fields_without_search(&self, timeline: &Timeline) -> Vec<(&'static str, String)> {
         let ids: Vec<_> = self.ids.iter().map(i32::to_string).collect();

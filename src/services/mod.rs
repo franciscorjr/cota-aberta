@@ -3,6 +3,7 @@ pub mod calculation;
 pub mod card;
 pub mod ingestion;
 pub mod periods;
+pub mod questions;
 pub mod reference;
 pub mod registry;
 pub mod site;

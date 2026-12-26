@@ -35,7 +35,7 @@ pub struct FoundDeputy {
 
 impl Results {
     pub fn new(everyone: &[Listed], text: &str, url: impl Fn(&Listed) -> String) -> Self {
-        let found = search::find(everyone, text);
+        let found = search::find(everyone, text, search::MAX_FOUND);
 
         Self {
             count: found.count,

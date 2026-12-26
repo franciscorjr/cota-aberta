@@ -40,15 +40,12 @@
         "title": "Quem entra no ranking",
         "entries": [
             {
-                "topic": "quem-entra",
                 "text": "Deputados com pelo menos {minExerciseDays} dias no cargo, contando só meses consolidados. Quem não usou a cota entra com 0%. Valores iguais recebem a mesma posição."
             },
             {
-                "topic": "intervalo",
                 "text": "Também é possível comparar um intervalo de meses. Se ele tiver menos de {minExerciseDays} dias, entra quem ficou no cargo em todos eles. Um mês isolado pode concentrar despesas de vários meses."
             },
             {
-                "topic": "intervalo",
                 "text": "O intervalo compara só o total usado e a média por mês, sem percentual. A sobra de um mês pode ser usada nos seguintes do mesmo ano, então o percentual de parte do ano poderia enganar."
             },
             { "text": "Não há ranking de partidos." }

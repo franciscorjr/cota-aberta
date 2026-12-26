@@ -14,6 +14,8 @@ pub const PER_PAGE: usize = 50;
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Line {
+    #[serde(skip)]
+    pub id: i32,
     pub position: usize,
     pub name: String,
     pub url: String,
@@ -125,6 +127,7 @@ pub fn build(people: &[Person], mut filters: RankingFilters, min_days: i64) -> R
         .skip((filters.page - 1) * PER_PAGE)
         .take(PER_PAGE)
         .map(|(position, person, period_use)| Line {
+            id: person.id,
             position: *position,
             name: person.name.clone(),
             url: url(person, &filters),

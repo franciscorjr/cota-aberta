@@ -5,8 +5,8 @@ use std::collections::HashSet;
 use super::people::{Listed, plain};
 use super::states::{self, STATES};
 
-/// How many deputies a search shows.
-const MAX_FOUND: usize = 8;
+/// How many deputies a search of the pages shows.
+pub const MAX_FOUND: usize = 8;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Found<'a> {
@@ -22,7 +22,7 @@ enum Word<'a> {
     Part(&'a str),
 }
 
-pub fn find<'a>(everyone: &'a [Listed], text: &str) -> Found<'a> {
+pub fn find<'a>(everyone: &'a [Listed], text: &str, limit: usize) -> Found<'a> {
     let text = plain(text);
     let parties: HashSet<String> = everyone.iter().map(|deputy| plain(&deputy.party)).collect();
     let is_abbreviation =
@@ -56,7 +56,7 @@ pub fn find<'a>(everyone: &'a [Listed], text: &str) -> Found<'a> {
 
     Found {
         count: found.len(),
-        deputies: found.into_iter().take(MAX_FOUND).map(|(_, deputy)| deputy).collect(),
+        deputies: found.into_iter().take(limit).map(|(_, deputy)| deputy).collect(),
     }
 }
 
@@ -104,7 +104,7 @@ mod tests {
     fn names(text: &str) -> Vec<String> {
         let everyone = everyone();
 
-        find(&everyone, text)
+        find(&everyone, text, MAX_FOUND)
             .deputies
             .iter()
             .map(|deputy| deputy.name.clone())
@@ -154,11 +154,11 @@ mod tests {
     fn only_eight_are_shown() {
         let mut everyone = everyone();
         everyone.extend(everyone.clone());
-        let found = find(&everyone, "in");
+        let found = find(&everyone, "in", MAX_FOUND);
 
         assert_eq!((found.count, found.deputies.len()), (4, 4));
-        let found = find(&everyone, "a");
+        let found = find(&everyone, "a", MAX_FOUND);
         assert_eq!((found.count, found.deputies.len()), (16, 8));
-        assert_eq!(find(&everyone, "!?").count, 0);
+        assert_eq!(find(&everyone, "!?", MAX_FOUND).count, 0);
     }
 }
