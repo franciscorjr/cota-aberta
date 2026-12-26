@@ -2,6 +2,7 @@ use laravel::console::{Console, command};
 
 use crate::services::ingestion::snapshots;
 use crate::services::reference::{self, Outcome};
+use crate::services::site::version;
 
 /// Compare the published calculation with the Chamber's limits and the reference files.
 #[command("quota:verify")]
@@ -27,6 +28,11 @@ pub async fn quota_verify(console: &mut Console) -> laravel::Result<u8> {
         &reference::supplier_rows()?,
         &reference::published_suppliers(&version).await?,
     ));
+    if let Some(version) = version::refresh().await? {
+        let rows = reference::range_rows()?;
+        let ranges = reference::published_ranges(&version, &rows).await?;
+        checks.extend(reference::compare_ranges(&rows, &ranges));
+    }
     console.line(format!(
         "Version {}, published at {}.",
         version.id, version.published_at
@@ -36,6 +42,7 @@ pub async fn quota_verify(console: &mut Console) -> laravel::Result<u8> {
             Outcome::Passed => "OK",
             Outcome::Warning => "WARNING",
             Outcome::Different => "DIFFERENT",
+            Outcome::SourceChanged => "SOURCE CHANGED",
             Outcome::Failed => "FAILED",
         };
         console.line(format!("[{outcome}] {}", check.text));

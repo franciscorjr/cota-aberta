@@ -1,17 +1,17 @@
 #[path = "support/chamber.rs"]
 mod chamber;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use app::services::reference::{
-    CategoryRow, Check, LimitStatus, Outcome, PERIODS, Published, RankingRow, category_rows, compare,
-    compare_categories, compare_ranking, compare_suppliers, official_limits, ranking_rows, reference_rows,
-    supplier_rows,
+    CategoryRow, Check, LimitStatus, Outcome, PERIODS, Published, PublishedRange, RangeRow, RankingRow, category_rows,
+    compare, compare_categories, compare_ranges, compare_ranking, compare_suppliers, official_limits, range_rows,
+    ranking_rows, reference_rows, supplier_rows,
 };
 use app::services::suppliers::Received;
 use chamber::{rows, serve};
 use cota_core::quota::MONTH_UNITS;
-use cota_core::ranking::PeriodUse;
+use cota_core::ranking::{Direction, Measure, PeriodUse, rank};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use laravel::{db, storage};
@@ -111,6 +111,87 @@ fn positions_and_averages_are_compared() {
 }
 
 #[test]
+fn every_position_of_the_ranges_comes_from_its_totals() {
+    let rows = range_rows().unwrap();
+    let mut published: BTreeMap<_, PublishedRange> = BTreeMap::new();
+    let key = |row: &RangeRow| (row.first_month.clone(), row.last_month.clone(), row.expense.clone());
+    for row in &rows {
+        published.entry(key(row)).or_default().uses.push(PeriodUse {
+            deputy_id: row.deputy_id,
+            exercise_days: row.exercise_days,
+            used_cents: row.used_cents,
+            ..PeriodUse::default()
+        });
+    }
+    assert_eq!(published.len(), 8);
+    let positions = |row: &RangeRow| (row.highest_total, row.lowest_total);
+    for (range, PublishedRange { uses, .. }) in &published {
+        let of_range: HashMap<_, _> = rows
+            .iter()
+            .filter(|row| key(row) == *range)
+            .map(|row| (row.deputy_id, positions(row)))
+            .collect();
+        let highest = rank(uses, Measure::TotalUsed, Direction::HighestUse, 1);
+        let lowest = rank(uses, Measure::TotalUsed, Direction::LowestUse, 1);
+        assert_eq!(highest.len(), of_range.len());
+        assert!(
+            highest.iter().all(|one| of_range[&one.deputy_id].0 == one.position),
+            "{range:?}"
+        );
+        assert!(
+            lowest.iter().all(|one| of_range[&one.deputy_id].1 == one.position),
+            "{range:?}"
+        );
+    }
+}
+
+#[test]
+fn a_correction_of_the_chamber_is_named_in_a_range() {
+    let row = |deputy_id, used_cents, highest_total, lowest_total| RangeRow {
+        first_month: "2025-04".into(),
+        last_month: "2025-04".into(),
+        expense: None,
+        deputy_id,
+        exercise_days: 30,
+        used_cents,
+        highest_total,
+        lowest_total,
+        highest_average: highest_total,
+        monthly_average_cents: used_cents,
+    };
+    let person = |deputy_id, exercise_days, used_cents| PeriodUse {
+        deputy_id,
+        exercise_days,
+        month_units: MONTH_UNITS,
+        base_quota_cents: 0,
+        used_cents,
+    };
+    let uses = vec![person(1, 30, 100), person(2, 30, 300), person(3, 29, 900)];
+    let published = BTreeMap::from([(
+        ("2025-04".into(), "2025-04".into(), None),
+        PublishedRange { uses, min_days: 30 },
+    )]);
+
+    let checks = compare_ranges(&[row(1, 100, 2, 1), row(2, 300, 1, 2)], &published);
+    assert_eq!(texts(&checks), ["reference ranges: 2 rows, 0 differences"]);
+    assert_eq!(checks[0].outcome, Outcome::Passed);
+
+    let checks = compare_ranges(&[row(1, 101, 2, 1), row(9, 300, 1, 2)], &published);
+    assert_eq!(
+        texts(&checks),
+        [
+            "reference ranges: 2 rows, 3 differences",
+            "deputy 1, 2025-04 to 2025-04, every expense: expected 30 days, used R$ 1.01, positions 2, 1 and 2, \
+             average R$ 1.01, found 30 days, used R$ 1.00, positions 2, 1 and 2, average R$ 1.00",
+            "deputy 9, 2025-04 to 2025-04, every expense: expected 30 days, used R$ 3.00, positions 1, 2 and 1, \
+             average R$ 3.00, found no position",
+            "deputy 2, 2025-04 to 2025-04, every expense: not in the reference",
+        ]
+    );
+    assert!(checks.iter().all(|check| check.outcome == Outcome::SourceChanged));
+}
+
+#[test]
 fn categories_are_compared_and_added_up() {
     let row = |category: &str, used_cents| CategoryRow {
         period: "2023".into(),
@@ -199,6 +280,7 @@ fn the_references_are_embedded() {
     assert_eq!(ranking_rows().unwrap().len(), 2789);
     assert_eq!(category_rows().unwrap().len(), 35);
     assert_eq!(supplier_rows().unwrap().len(), 500);
+    assert_eq!(range_rows().unwrap().len(), 4115);
 }
 
 #[test]
@@ -316,6 +398,7 @@ async fn verifying_needs_a_version_with_a_registry(app: Application) -> laravel:
         .await
         .assert_exit_code(1)
         .assert_output_contains("[FAILED] limits equal to the base quota: 0 of 13")
+        .assert_output_contains("[SOURCE CHANGED] reference ranges: 4115 rows, ")
         .assert_output_contains("[DIFFERENT] 2023: 513 in office, 513 ranked")
         .assert_output_contains("Deputies in office by day: from 513 on 2023-02-01 to 513 on ");
 

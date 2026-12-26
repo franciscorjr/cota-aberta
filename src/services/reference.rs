@@ -14,12 +14,15 @@ use super::ingestion::snapshots::Version;
 use super::periods;
 use super::registry::content::date;
 use super::registry::validation::{seats_held, stored_exercises};
+use super::site;
+use super::site::filters::{EXPENSE_FILTERS, read_range};
 use super::suppliers::{self, Received};
 
 const LIMITS: &str = include_str!("../../tests/fixtures/official_quota_limits.csv");
 const CALCULATION: &str = include_str!("../../tests/fixtures/reference_quota.csv");
 const RANKING: &str = include_str!("../../tests/fixtures/reference_ranking.csv");
 const CATEGORIES: &str = include_str!("../../tests/fixtures/reference_categories.csv");
+const RANGES: &str = include_str!("../../tests/fixtures/reference_ranges.csv");
 const SUPPLIERS: &str = include_str!("../../tests/fixtures/reference_suppliers.csv");
 
 /// How many companies received in each of the [`PERIODS`], and how much.
@@ -146,6 +149,39 @@ pub struct SupplierRow {
     pub entry_count: i64,
 }
 
+/// The positions of a deputy in a range of months, by the total and by the monthly average.
+#[derive(Clone, Debug, Deserialize)]
+pub struct RangeRow {
+    /// Such as `2025-03`.
+    pub first_month: String,
+    pub last_month: String,
+    /// The code of the ranking's filter, or nothing for every expense.
+    pub expense: Option<String>,
+    pub deputy_id: i32,
+    pub exercise_days: i64,
+    pub used_cents: i64,
+    pub highest_total: usize,
+    pub lowest_total: usize,
+    pub highest_average: usize,
+    pub monthly_average_cents: i64,
+}
+
+impl RangeRow {
+    fn range(&self) -> RangeKey {
+        (self.first_month.clone(), self.last_month.clone(), self.expense.clone())
+    }
+}
+
+/// The first and the last month, and the kind of expense.
+pub type RangeKey = (String, String, Option<String>);
+
+/// What the pages compare in a range.
+#[derive(Clone, Debug, Default)]
+pub struct PublishedRange {
+    pub uses: Vec<PeriodUse>,
+    pub min_days: i64,
+}
+
 /// What the published version holds, in the terms of the references.
 pub struct Published {
     /// Base quota by deputy, year and month.
@@ -163,6 +199,9 @@ pub enum Outcome {
     Warning,
     /// Differs from the reference calculation, because the Chamber may correct its data.
     Different,
+    /// Differs from the reference of a range, whose settled months only change when the Chamber
+    /// corrects them.
+    SourceChanged,
     Failed,
 }
 
@@ -194,6 +233,41 @@ pub fn category_rows() -> laravel::Result<Vec<CategoryRow>> {
     Ok(csv::Reader::from_reader(CATEGORIES.as_bytes())
         .deserialize()
         .collect::<Result<_, _>>()?)
+}
+
+pub fn range_rows() -> laravel::Result<Vec<RangeRow>> {
+    Ok(csv::Reader::from_reader(RANGES.as_bytes())
+        .deserialize()
+        .collect::<Result<_, _>>()?)
+}
+
+/// The ranges of these rows, read as the ranking's page reads them.
+pub async fn published_ranges(
+    version: &site::version::Version,
+    rows: &[RangeRow],
+) -> laravel::Result<BTreeMap<RangeKey, PublishedRange>> {
+    let timeline = version.timeline();
+    let mut ranges = BTreeMap::new();
+    for key in rows.iter().map(RangeRow::range).collect::<BTreeSet<_>>() {
+        let (first, last, expense) = &key;
+        let Some(range) = read_range(Some(first), Some(last), &timeline) else {
+            continue;
+        };
+        let categories = EXPENSE_FILTERS
+            .into_iter()
+            .find(|filter| Some(filter.code) == expense.as_deref())
+            .map(|filter| filter.categories);
+        let people = site::people::in_office(version, range).await?;
+        ranges.insert(
+            key,
+            PublishedRange {
+                uses: people.iter().map(|person| person.period_use(categories)).collect(),
+                min_days: timeline.min_exercise_days(range),
+            },
+        );
+    }
+
+    Ok(ranges)
 }
 
 pub fn supplier_rows() -> laravel::Result<Vec<SupplierRow>> {
@@ -399,6 +473,83 @@ pub fn compare_ranking(rows: &[RankingRow], published: &Published) -> Vec<Check>
     }
 
     with_differences("reference ranking", rows.len(), differences)
+}
+
+/// Compares the days, the totals, the averages and the positions of each range.
+pub fn compare_ranges(rows: &[RangeRow], published: &BTreeMap<RangeKey, PublishedRange>) -> Vec<Check> {
+    const RANKINGS: [(Measure, Direction); 3] = [
+        (Measure::TotalUsed, Direction::HighestUse),
+        (Measure::TotalUsed, Direction::LowestUse),
+        (Measure::MonthlyAverage, Direction::HighestUse),
+    ];
+
+    let mut expected: BTreeMap<RangeKey, Vec<&RangeRow>> = BTreeMap::new();
+    for row in rows {
+        expected.entry(row.range()).or_default().push(row);
+    }
+    let mut differences = Vec::new();
+    for (key, rows) in expected {
+        let PublishedRange { uses, min_days } = published.get(&key).cloned().unwrap_or_default();
+        let (first, last, expense) = &key;
+        let name = format!("{first} to {last}, {}", expense.as_deref().unwrap_or("every expense"));
+        let mut positions: HashMap<i32, [usize; 3]> = HashMap::new();
+        for (index, (measure, direction)) in RANKINGS.into_iter().enumerate() {
+            for position in rank(&uses, measure, direction, min_days) {
+                positions.entry(position.deputy_id).or_default()[index] = position.position;
+            }
+        }
+        let mut found: BTreeMap<i32, _> = uses
+            .iter()
+            .filter(|person| person.is_eligible(min_days))
+            .map(|person| {
+                let positions = positions.get(&person.deputy_id).copied().unwrap_or_default();
+                let average = person.monthly_average_cents().unwrap_or_default();
+
+                (
+                    person.deputy_id,
+                    (person.exercise_days, person.used_cents, positions, average),
+                )
+            })
+            .collect();
+
+        for row in rows {
+            let positions = [row.highest_total, row.lowest_total, row.highest_average];
+            let expected = (row.exercise_days, row.used_cents, positions, row.monthly_average_cents);
+            let found = found.remove(&row.deputy_id);
+            if found != Some(expected) {
+                differences.push(format!(
+                    "deputy {}, {name}: expected {}, found {}",
+                    row.deputy_id,
+                    describe_range(expected),
+                    found.map_or("no position".into(), describe_range)
+                ));
+            }
+        }
+        differences.extend(
+            found
+                .into_keys()
+                .map(|deputy_id| format!("deputy {deputy_id}, {name}: not in the reference")),
+        );
+    }
+
+    let mut checks = with_differences("reference ranges", rows.len(), differences);
+    for check in &mut checks {
+        if check.outcome == Outcome::Different {
+            check.outcome = Outcome::SourceChanged;
+        }
+    }
+
+    checks
+}
+
+fn describe_range((days, used_cents, positions, average): (i64, i64, [usize; 3], i64)) -> String {
+    let [highest, lowest, by_average] = positions;
+
+    format!(
+        "{days} days, used R$ {}, positions {highest}, {lowest} and {by_average}, average R$ {}",
+        format_cents(used_cents),
+        format_cents(average)
+    )
 }
 
 fn describe_position((positions, average): ([usize; 4], i64)) -> String {
