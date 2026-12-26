@@ -1,8 +1,10 @@
 //! What all the deputies of a legislature used together.
 
+use std::collections::HashSet;
+
 use cota_core::category::Category;
 use cota_core::ranking::share_tenths;
-use cota_core::timeline::{Month, Period};
+use cota_core::timeline::{Month, Period, Span};
 use laravel::cache;
 use serde::{Deserialize, Serialize};
 
@@ -11,6 +13,7 @@ use super::people::{self, LIFETIME};
 use super::profile::CategoryUse;
 use super::stored;
 use super::version::Version;
+use crate::services::periods;
 
 /// The settled months of the newest legislature that has any.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +64,40 @@ async fn find(version: &Version) -> laravel::Result<Option<Overview>> {
                 .sum()
         }),
     }))
+}
+
+/// What everyone who was a deputy in the legislature used in the settled months of a period or a range,
+/// so that the parts add up to the legislature. Nothing is known without a settled month.
+pub async fn totals(version: &Version, span: Span) -> laravel::Result<Option<[i64; Category::ALL.len()]>> {
+    match span {
+        Span::Period(period) => {
+            let key = format!("v{}:totals:{period}", version.snapshot_id);
+
+            stored::remember(&key, LIFETIME, async || find_totals(version, span).await).await
+        }
+        Span::Months(..) => find_totals(version, span).await,
+    }
+}
+
+async fn find_totals(version: &Version, span: Span) -> laravel::Result<Option<[i64; Category::ALL.len()]>> {
+    let Some((first, last)) = version.timeline().settled(span) else {
+        return Ok(None);
+    };
+    let deputies: HashSet<i32> = people::in_office(version, Period::Legislature(span.legislature()))
+        .await?
+        .into_iter()
+        .map(|person| person.id)
+        .collect();
+    let mut totals = [0; Category::ALL.len()];
+    for (deputy_id, code, used_cents) in periods::categories(version.snapshot_id, first, last).await? {
+        let category =
+            Category::from_code(&code).ok_or_else(|| laravel::Error::msg(format!("unknown category {code}")))?;
+        if deputies.contains(&deputy_id) {
+            totals[category as usize] += used_cents;
+        }
+    }
+
+    Ok(Some(totals))
 }
 
 impl Overview {

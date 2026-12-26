@@ -26,7 +26,8 @@ pub struct ExpenseScope<'a> {
     pub period: Period,
     pub first: Month,
     pub last: Month,
-    pub category: Option<Category>,
+    /// Only these kinds of expense.
+    pub categories: Option<&'static [Category]>,
     pub supplier: Option<&'a str>,
 }
 
@@ -76,7 +77,7 @@ pub async fn list(
     } = scope;
     let ((first_year, first_month), (last_year, last_month)) = (scope.first, scope.last);
     let (first_month, last_month) = (i32::from(first_month), i32::from(last_month));
-    let (codes, are_excluded) = codes(scope.category);
+    let (codes, are_excluded) = codes(scope.categories);
     let (limit, offset) = (limit as i64, offset as i64);
     let rows: Vec<Row> = db::query!(
         "SELECT category_name, supplier_name, supplier_document, year, month, issued_at, used_cents, source_url
@@ -136,7 +137,7 @@ pub async fn totals(scope: ExpenseScope<'_>, timeline: &Timeline) -> laravel::Re
     } = scope;
     let ((first_year, first_month), (last_year, last_month)) = (scope.first, scope.last);
     let (first_month, last_month) = (i32::from(first_month), i32::from(last_month));
-    let (codes, are_excluded) = codes(scope.category);
+    let (codes, are_excluded) = codes(scope.categories);
     let rows: Vec<(i16, i16, i64, i64)> = db::query!(
         "SELECT year, month, count(*), sum(used_cents)::bigint
          FROM expenses
@@ -179,12 +180,14 @@ pub async fn top_suppliers(scope: ExpenseScope<'_>, count: usize) -> laravel::Re
     } = scope;
     let ((first_year, first_month), (last_year, last_month)) = (scope.first, scope.last);
     let (first_month, last_month) = (i32::from(first_month), i32::from(last_month));
+    let (codes, are_excluded) = codes(scope.categories);
     let rows: Vec<(String, String, i64)> = db::query!(
         "SELECT supplier_document, supplier_name, used_cents
          FROM expenses
          WHERE import_id IN (SELECT import_id FROM snapshot_imports WHERE snapshot_id = {snapshot_id})
            AND deputy_id = {deputy_id}
            AND (year, month) BETWEEN ({first_year}, {first_month}) AND ({last_year}, {last_month})
+           AND (category_code IN ({...codes})) <> {are_excluded}
          ORDER BY year DESC, month DESC, issued_at DESC NULLS LAST, import_id, row_number"
     )
     .select_as()
@@ -260,9 +263,9 @@ impl SupplierLinks {
     }
 }
 
-/// The Chamber's codes of a category, and whether they are the ones to leave out. The last category
-/// has every code without another one, even those the Chamber still has to create.
-fn codes(category: Option<Category>) -> (Vec<i32>, bool) {
+/// The Chamber's codes of some categories, and whether they are the ones to leave out. The last
+/// category has every code without another one, even those the Chamber still has to create.
+fn codes(categories: Option<&[Category]>) -> (Vec<i32>, bool) {
     let assigned = |wanted: &dyn Fn(Category) -> bool| {
         ASSIGNED_CODES
             .iter()
@@ -271,11 +274,11 @@ fn codes(category: Option<Category>) -> (Vec<i32>, bool) {
             .collect()
     };
 
-    match category {
+    match categories {
         // Leaves out a code that doesn't exist, because the list can't be empty...
         None => (vec![i32::MIN], true),
-        Some(Category::Other) => (assigned(&|category| category != Category::Other), true),
-        Some(wanted) => (assigned(&|category| category == wanted), false),
+        Some(wanted) if wanted.contains(&Category::Other) => (assigned(&|category| !wanted.contains(&category)), true),
+        Some(wanted) => (assigned(&|category| wanted.contains(&category)), false),
     }
 }
 

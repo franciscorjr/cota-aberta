@@ -64,7 +64,10 @@ export function monthName(month: number): string {
 }
 
 /** Says which months of a period its totals are made of. */
-export function settledText({ isClosed, settledUntil }: PeriodChoices): string {
+export function settledText({ isClosed, settledUntil, cut }: PeriodChoices): string {
+    if (cut) {
+        return cut;
+    }
     if (isClosed) {
         return 'Dados consolidados.';
     }

@@ -1,8 +1,9 @@
 use cota_core::category::Category;
 use cota_core::ranking::{Direction, Measure};
-use cota_core::timeline::{Month, Period, Timeline};
+use cota_core::timeline::{Month, Period, Span, Timeline};
 
 use super::people::{plain, used_in};
+use super::profile::category_label;
 use super::states;
 use crate::support::encode;
 
@@ -32,6 +33,15 @@ pub struct ExpenseFilter {
 impl ExpenseFilter {
     pub fn used_cents(&self, category_cents: &[i64; Category::ALL.len()]) -> i64 {
         used_in(self.categories, category_cents)
+    }
+
+    /// The same kind in the expenses of a deputy, where the flights of official missions are apart
+    /// unless both are asked for.
+    pub fn in_expenses(self) -> Self {
+        DEPUTY_EXPENSES
+            .into_iter()
+            .find(|filter| filter.categories == self.categories)
+            .unwrap_or(self)
     }
 }
 
@@ -192,34 +202,60 @@ impl RankingFilters {
     }
 }
 
-/// The kinds of expense of a deputy's expenses, which are told apart as in the deputy's page.
-pub const CATEGORY_CODES: [(&str, Category); 7] = [
-    ("passagens", Category::AirTravel),
-    ("missao-oficial", Category::OfficialMissionTravel),
-    ("divulgacao", Category::Publicity),
-    ("escritorio", Category::SupportOffice),
-    ("veiculos", Category::VehicleRental),
-    ("combustiveis", Category::Fuel),
-    ("outras", Category::Other),
+/// The parameters with the months of any page, of which only one or two have a value.
+pub fn span_parameters(span: Span) -> [(&'static str, Option<String>); 3] {
+    let (period, months) = match span {
+        Span::Period(period) => (Some(period.to_string()), None),
+        Span::Months(first, last) => (None, Some((month_code(first), month_code(last)))),
+    };
+    let (from, to) = months.unzip();
+
+    [("periodo", period), ("de", from), ("ate", to)]
+}
+
+/// The kinds of expense of a deputy's expenses. As in the deputy's page, the flights of official
+/// missions are apart, but there is also the sum of both, which is what the ranking shows.
+pub const DEPUTY_EXPENSES: [ExpenseFilter; 8] = [
+    ExpenseFilter {
+        code: "passagens",
+        label: category_label(Category::AirTravel),
+        categories: &[Category::AirTravel],
+    },
+    ExpenseFilter {
+        code: "missao-oficial",
+        label: category_label(Category::OfficialMissionTravel),
+        categories: &[Category::OfficialMissionTravel],
+    },
+    ExpenseFilter {
+        code: "passagens-e-missao",
+        label: "Passagens aéreas e missão oficial",
+        categories: EXPENSE_FILTERS[0].categories,
+    },
+    EXPENSE_FILTERS[1],
+    EXPENSE_FILTERS[2],
+    EXPENSE_FILTERS[3],
+    EXPENSE_FILTERS[4],
+    EXPENSE_FILTERS[5],
 ];
 
 /// Valid filters of a deputy's expenses. Only the page still depends on the data.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExpenseFilters {
-    pub period: Period,
+    pub span: Span,
+    /// Only in a period.
     pub month: Option<Month>,
-    pub category: Option<Category>,
+    pub expense: Option<ExpenseFilter>,
     /// The CNPJ of a company with a page.
     pub supplier: Option<String>,
     pub page: usize,
 }
 
 impl ExpenseFilters {
-    pub fn new(period: Period) -> Self {
+    pub fn new(span: impl Into<Span>) -> Self {
         Self {
-            period,
+            span: span.into(),
             month: None,
-            category: None,
+            expense: None,
             supplier: None,
             page: 1,
         }
@@ -234,7 +270,14 @@ pub fn read_month(value: Option<&str>) -> Option<Month> {
         return None;
     }
 
-    Some((year.parse().ok()?, month.parse().ok()?))
+    let month = month.parse().ok().filter(|month| (1..=12).contains(month))?;
+
+    Some((year.parse().ok()?, month))
+}
+
+/// Reads the months of a range, which needs both.
+pub fn read_range(first: Option<&str>, last: Option<&str>, timeline: &Timeline) -> Option<Span> {
+    timeline.range(read_month(first)?, read_month(last)?).ok()
 }
 
 pub fn month_code((year, month): Month) -> String {

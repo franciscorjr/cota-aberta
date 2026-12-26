@@ -5,7 +5,7 @@ import ExpenseRow, { type Expense } from '../components/ExpenseRow';
 import Layout from '../components/Layout';
 import Pagination from '../components/Pagination';
 import PeriodPicker from '../components/PeriodPicker';
-import { capitalize, integer, money, monthLabel, monthName } from '../lib/format';
+import { capitalize, integer, money, monthLabel, monthName, settledText } from '../lib/format';
 import type { Choice, PeriodChoices } from '../lib/types';
 
 interface Props {
@@ -67,13 +67,15 @@ export default function DeputyExpenses(props: Props) {
                         aria-label="Filtros"
                         className="flex flex-col gap-3.5 bg-tint px-5 py-5 max-wide:-mx-5 wide:rounded-lg wide:p-7"
                     >
-                        <ChoiceSelect
-                            label="Mês"
-                            choices={[
-                                allMonths,
-                                ...months.map((month) => ({ ...month, label: monthLabel(month.label) })),
-                            ]}
-                        />
+                        {!period.isRange && (
+                            <ChoiceSelect
+                                label="Mês"
+                                choices={[
+                                    allMonths,
+                                    ...months.map((month) => ({ ...month, label: monthLabel(month.label) })),
+                                ]}
+                            />
+                        )}
                         <ChoiceSelect label="Tipo de despesa" choices={props.categories} />
                         {supplier && (
                             <div>
@@ -111,7 +113,9 @@ export default function DeputyExpenses(props: Props) {
                         <div className="flex flex-col gap-3">
                             {hasSettled && (
                                 <p className={row}>
-                                    <span>Total dos meses consolidados</span>
+                                    <span>
+                                        {period.isRange ? 'Total do intervalo' : 'Total dos meses consolidados'}
+                                    </span>
                                     <strong className="text-lg whitespace-nowrap min-[360px]:text-xl">
                                         {money(props.settledCents)}
                                     </strong>
@@ -126,6 +130,7 @@ export default function DeputyExpenses(props: Props) {
                                 </p>
                             )}
                         </div>
+                        {period.isRange && <p className="mt-3 text-sm text-tx2">{settledText(period)}</p>}
                         {hasPartial && (
                             <p className="mt-3 text-sm text-tx2">
                                 Meses parciais ainda podem receber notas e não entram no percentual do perfil.

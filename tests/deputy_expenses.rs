@@ -208,3 +208,68 @@ async fn each_page_has_fifty_expenses(app: Application) -> laravel::Result<()> {
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_range_shows_the_number_of_the_ranking(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_ana(&app, &some()).await;
+    let range = format!("{PAGE}?de=2023-05&ate=2023-06");
+
+    app.get(format!("{range}&periodo=2024&mes=2023-05"))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .url(&range)
+        .equals("period.label", "maio a junho de 2023")
+        .equals("settledCents", 15_300)
+        .equals("count", 5)
+        .equals("profileUrl", PROFILE)
+        // Only the option of every month.
+        .has_count("months", 1);
+    app.get(format!("{range}&despesa=passagens-e-missao"))
+        .await
+        .assert_inertia()
+        .equals("settledCents", 300)
+        .equals("count", 2);
+    // The months that aren't settled stay out, as in the ranking.
+    app.get(format!("{PAGE}?de=2024-05&ate=2024-11"))
+        .await
+        .assert_inertia()
+        .equals("settledCents", 1000)
+        .equals("count", 1)
+        .equals("hasPartial", false);
+    app.get(format!("{PAGE}?de=2024-10&ate=2024-11"))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("count", 0)
+        .equals("hasSettled", false);
+    app.get(format!("{PAGE}?de=2023-06&ate=2023-05"))
+        .await
+        .assert_inertia()
+        .url(PAGE);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn both_kinds_of_flight_can_be_added_up_in_a_period(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let flights = [("998", "3.00"), ("999", "4.00"), ("996", "5.00"), ("3", "6.00")]
+        .map(|(code, amount)| expense(ANA, "2023-05", amount, &[("numSubCota", code)]));
+    publish_ana(&app, &flights).await;
+
+    for (expense, cents) in [
+        ("passagens-e-missao", 1200),
+        ("passagens", 700),
+        ("missao-oficial", 500),
+    ] {
+        app.get(format!("{PAGE}?despesa={expense}"))
+            .await
+            .assert_inertia()
+            .url(&format!("{PAGE}?despesa={expense}"))
+            .equals("settledCents", cents);
+    }
+
+    Ok(())
+}

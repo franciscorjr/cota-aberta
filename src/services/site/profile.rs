@@ -5,7 +5,7 @@ use cota_core::category::Category;
 use cota_core::period::{Date, legislature, legislature_days};
 use cota_core::ranking::{Direction, MIN_EXERCISE_DAYS, Measure, PeriodUse, rank, share_tenths};
 use cota_core::role::{BodyType, Role};
-use cota_core::timeline::{Month, Period, Timeline};
+use cota_core::timeline::{Month, Period, Span, Timeline};
 use laravel::db;
 use laravel::time::civil;
 use serde::Serialize;
@@ -13,7 +13,7 @@ use serde::Serialize;
 use super::choices::{Choice, PeriodChoices};
 use super::comparison::Choices;
 use super::expenses::{self, Expense, ExpenseScope, Supplier};
-use super::filters::{CATEGORY_CODES, ExpenseFilters, RankingFilters, month_code, url_with};
+use super::filters::{ExpenseFilters, RankingFilters, month_code, span_parameters, url_with};
 use super::sharing::Site;
 use super::version::Version;
 use super::{people, states};
@@ -152,7 +152,7 @@ pub struct CategoryUse {
     pub share: Option<i64>,
 }
 
-pub fn category_label(category: Category) -> &'static str {
+pub const fn category_label(category: Category) -> &'static str {
     match category {
         Category::Publicity => "Divulgação do mandato",
         Category::AirTravel => "Passagens aéreas",
@@ -249,17 +249,17 @@ impl Record {
 
     /// The address of the deputy's expenses with these filters.
     pub fn expenses_url(&self, timeline: &Timeline, filters: &ExpenseFilters) -> String {
-        let is_default = filters.period == self.default_period(timeline);
-        let category = CATEGORY_CODES
-            .iter()
-            .find(|(_, category)| Some(*category) == filters.category);
+        let is_default = filters.span == self.default_period(timeline).into();
+        let [(name, period), from, to] = span_parameters(filters.span);
 
         url_with(
             &format!("{}/despesas", self.path()),
             [
-                ("periodo", (!is_default).then(|| filters.period.to_string())),
+                (name, period.filter(|_| !is_default)),
+                from,
+                to,
                 ("mes", filters.month.map(month_code)),
-                ("despesa", category.map(|(code, _)| (*code).into())),
+                ("despesa", filters.expense.map(|expense| expense.code.into())),
                 ("fornecedor", filters.supplier.clone()),
                 ("pagina", (filters.page > 1).then(|| filters.page.to_string())),
             ],
@@ -289,16 +289,17 @@ impl Record {
     }
 
     /// The periods to choose from: every one of a legislature the deputy was in, and the current.
-    pub fn choices(&self, timeline: &Timeline, period: Period, url: impl Fn(Period) -> String) -> PeriodChoices {
+    pub fn choices(&self, timeline: &Timeline, span: impl Into<Span>, url: impl Fn(Period) -> String) -> PeriodChoices {
+        let span = span.into();
         let mut legislatures: Vec<_> = self
             .months_in_office()
             .map(|(year, month)| legislature(year, month))
-            .chain([period.legislature()])
+            .chain([span.legislature()])
             .collect();
         legislatures.sort_unstable();
         legislatures.dedup();
 
-        PeriodChoices::new(timeline, &legislatures, period, url)
+        PeriodChoices::new(timeline, &legislatures, span, url)
     }
 
     fn months_in_office(&self) -> impl Iterator<Item = Month> {
@@ -492,7 +493,7 @@ pub async fn build(version: &Version, record: &Record, period: Period) -> larave
         period,
         first,
         last,
-        category: None,
+        categories: None,
         supplier: None,
     };
     let categories = match settled {

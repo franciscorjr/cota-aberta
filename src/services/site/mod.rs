@@ -6,6 +6,7 @@ pub mod error_titles;
 pub mod expenses;
 pub mod filters;
 pub mod methodology;
+pub mod notes;
 pub mod overview;
 pub mod people;
 pub mod profile;

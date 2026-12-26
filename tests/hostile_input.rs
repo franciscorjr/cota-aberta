@@ -36,7 +36,7 @@ const PARAMETERS: [(&str, &[&str]); 9] = [
     (ANA_PAGE, &["periodo"]),
     (
         "/deputados/900001-deputada-inventada/despesas",
-        &["periodo", "mes", "despesa", "fornecedor", "pagina"],
+        &["periodo", "de", "ate", "mes", "despesa", "fornecedor", "pagina"],
     ),
     ("/deputados/900001-deputada-inventada/compartilhar", &["periodo"]),
     (SUPPLIER_PAGE, &["periodo", "pagina"]),
