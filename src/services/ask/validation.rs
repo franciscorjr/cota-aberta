@@ -16,7 +16,8 @@ use crate::services::site::filters::{
     DIRECTIONS, EXPENSE_FILTERS, ExpenseFilter, MEASURES, read_month, span_parameters,
 };
 use crate::services::site::notes;
-use crate::services::site::states::{self, DEMONYMS, STATES};
+use crate::services::site::people::{NO_PARTY, party_name};
+use crate::services::site::states::{self, OTHER_NAMES, STATES};
 use crate::services::site::supplier::read_cnpj;
 
 /// More than the longest name of a person or of a company.
@@ -299,7 +300,7 @@ pub fn has_known_filters(
             .is_none_or(|party| is_same(before.partido, &party) || names_party(question.text(), &party))
 }
 
-/// By its code, a word of its name or what its people are called.
+/// By its code, a word of its name or one of its other names.
 fn names_state(text: &str, code: &str) -> bool {
     let code = code.to_ascii_uppercase();
     let Some(name) = states::name(&code) else {
@@ -308,10 +309,10 @@ fn names_state(text: &str, code: &str) -> bool {
     let mut known = words(name);
     known.retain(|word| !UNSPECIFIC.contains(&word.as_str()));
     known.push(code.to_lowercase());
-    let people = DEMONYMS
+    let others = OTHER_NAMES
         .iter()
         .find(|(state, _)| *state == code)
-        .map_or(&[][..], |(_, people)| people);
+        .map_or(&[][..], |(_, others)| others);
 
     let mut before = String::new();
     for written in text.split(|char: char| !char.is_alphanumeric() && !matches!(char, '\u{300}'..='\u{36f}')) {
@@ -319,7 +320,7 @@ fn names_state(text: &str, code: &str) -> bool {
         if word.is_empty() {
             continue;
         }
-        let is_known = known.contains(&word) || people.iter().any(|people| word.starts_with(people));
+        let is_known = known.contains(&word) || others.iter().any(|other| word.starts_with(other));
         let is_meant = || {
             !COMMON.contains(&word.as_str())
                 || written == code
@@ -335,9 +336,11 @@ fn names_state(text: &str, code: &str) -> bool {
     false
 }
 
-/// By its code, which may have spaces: "PC do B" is "PCdoB".
+/// By its code, which may have spaces: "PC do B" is "PCdoB". Who has no party is "sem partido", as the
+/// pages say.
 fn names_party(text: &str, party: &str) -> bool {
     let (written, party) = (words(text), words(party).concat());
+    let no_party = (party == words(NO_PARTY).concat()).then(|| words(party_name(NO_PARTY)).concat());
 
     !party.is_empty()
         && (0..written.len()).any(|first| {
@@ -345,7 +348,7 @@ fn names_party(text: &str, party: &str) -> bool {
 
             written[first..].iter().any(|word| {
                 joined.push_str(word);
-                joined == party
+                joined == party || no_party.as_ref() == Some(&joined)
             })
         })
 }
@@ -676,6 +679,8 @@ mod tests {
             ("maiores do RIO", "RJ"),
             ("os gaúchos", "RS"),
             ("no Distrito Federal", "DF"),
+            ("os de Brasília", "DF"),
+            ("bancada de brasilia", "DF"),
             ("mato-grossenses", "MT"),
             ("os do Pará", "PA"),
             ("os do para", "PA"),
@@ -694,6 +699,8 @@ mod tests {
             ("Para onde foi", "PA"),
             ("veja se usou", "SE"),
             ("os do Amazonas", "AP"),
+            ("os de Brasília", "GO"),
+            ("todos os brasileiros", "DF"),
         ] {
             assert!(!is_known(text, "uf", state), "{text} {state}");
         }
@@ -701,6 +708,9 @@ mod tests {
             ("os do pbb", "PBB"),
             ("os do PC do B", "PCdoB"),
             ("a união brasil", "UNIÃO"),
+            ("quem está sem partido", "S.PART."),
+            ("os Sem Partido", "s.part."),
+            ("os do S.PART.", "S.PART."),
         ] {
             assert!(is_known(text, "partido", party), "{text} {party}");
         }
@@ -709,6 +719,8 @@ mod tests {
             ("os do PBBC", "PBB"),
             ("os do pc", "PCdoB"),
             ("a", "..."),
+            ("de um partido", "S.PART."),
+            ("sem partido", "PBB"),
         ] {
             assert!(!is_known(&format!("{text} hoje"), "partido", party), "{text} {party}");
         }

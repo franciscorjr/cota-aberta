@@ -14,7 +14,7 @@ use super::interpretation::{
 use super::names::words;
 use super::prompt::Facts;
 use super::question::Question;
-use super::validation::{self, Query};
+use super::validation::{self, Query, Rejection};
 use crate::services::site::supplier::read_cnpj;
 
 const QUESTIONS: &str = include_str!("../../../tests/fixtures/questions.jsonl");
@@ -86,7 +86,48 @@ pub fn cases() -> laravel::Result<Vec<Case>> {
         .collect()
 }
 
+/// The questions of another file, in the same format. A mistake says the line it is in.
+pub fn read_cases(text: &str) -> laravel::Result<Vec<Case>> {
+    let mut cases = Vec::<Case>::new();
+    let mut ids = BTreeSet::new();
+    for (number, line) in (1..).zip(text.lines()).filter(|(_, line)| !line.trim().is_empty()) {
+        let wrong = |problem: &str| laravel::Error::msg(format!("Line {number} of the file: {problem}."));
+        let case: Case = serde_json::from_str(line).map_err(|error| {
+            let error = error.to_string();
+
+            // Each line is read alone, so the line that the error has is always the first...
+            wrong(error.split(" at line ").next().unwrap_or(&error))
+        })?;
+        case.check().map_err(|error| wrong(&error.to_string()))?;
+        if !ids.insert(case.id) {
+            return Err(wrong(&format!("the id {} is repeated", case.id)));
+        }
+        cases.push(case);
+    }
+    if cases.is_empty() {
+        return Err(laravel::Error::msg("The file has no questions."));
+    }
+
+    Ok(cases)
+}
+
 impl Case {
+    /// Whether it can be sent, and its answers are ones that the site knows.
+    fn check(&self) -> laravel::Result<()> {
+        Question::read(&self.question).map_err(|_| laravel::Error::msg("this question can't be sent"))?;
+        let timeline = facts(BTreeSet::new()).timeline;
+        for expected in self.previous.iter().chain([&self.expected]).chain(&self.also_accepted) {
+            if validation::check(expected.clone().interpretation()?, &timeline) == Err(Rejection::NotUnderstood) {
+                return Err(laravel::Error::msg(format!(
+                    "the site has no such answer of the type {}",
+                    expected.kind
+                )));
+            }
+        }
+
+        Ok(())
+    }
+
     pub fn previous(&self) -> laravel::Result<Option<Interpretation>> {
         self.previous.clone().map(Expected::interpretation).transpose()
     }
@@ -319,6 +360,35 @@ mod tests {
             );
             assert!(!case.outcome(None, Duration::ZERO, &facts).unwrap().is_right);
         }
+    }
+
+    #[test]
+    fn another_file_is_read_like_the_one_of_the_project() {
+        assert_eq!(read_cases(QUESTIONS).unwrap().len(), 100);
+
+        let right = r#"{"id": 1, "question": "quanto usaram?", "expected": {"type": "overall"}}"#;
+        for (wrong, problem) in [
+            ("{", "EOF while parsing an object"),
+            (r#"{"id": 2, "question": "quanto?"}"#, "missing field `expected`"),
+            (right, "the id 1 is repeated"),
+            (
+                r#"{"id": 2, "question": "a", "expected": {"type": "overall"}}"#,
+                "this question can't be sent",
+            ),
+            (
+                r#"{"id": 2, "question": "quanto?", "expected": {"type": "soma"}}"#,
+                "unknown type in the questions: soma",
+            ),
+            (
+                r#"{"id": 2, "question": "quanto?", "expected": {"type": "overall", "expense": "barcos"}}"#,
+                "the site has no such answer of the type overall",
+            ),
+        ] {
+            let error = read_cases(&format!("{right}\n\n{wrong}\n")).unwrap_err().to_string();
+
+            assert_eq!(error, format!("Line 3 of the file: {problem}."));
+        }
+        assert!(read_cases("\n").is_err());
     }
 
     #[test]

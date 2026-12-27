@@ -155,7 +155,7 @@ Meta: até 5.000 tokens de entrada por pergunta, contando as ferramentas. Mostre
 **Depois de receber**
 
 - **Nome:** todas as palavras de cada nome precisam estar na pergunta ou na interpretação anterior, sem contar acentos e maiúsculas. O mesmo vale para o fornecedor. Se não estiverem, a interpretação é descartada.
-- **Estado e partido:** precisam ter apoio na pergunta ou na interpretação anterior. O estado, pela sigla, por uma palavra relevante do nome ou pelo gentílico. O partido, pela sigla. Palavras do nome que aparecem por outros motivos não servem, como "federal", "janeiro" e "são". Sem apoio, é "não entendi", nunca uma resposta sem o filtro.
+- **Estado e partido:** precisam ter apoio na pergunta ou na interpretação anterior. O estado, pela sigla, por uma palavra relevante do nome, pelo gentílico ou, no Distrito Federal, por "Brasília". O partido, pela sigla ou, em S.PART., por "sem partido". Palavras do nome que aparecem por outros motivos não servem, como "federal", "janeiro" e "são". Sem apoio, é "não entendi", nunca uma resposta sem o filtro.
 - Período, estado, partido, despesa, medida e assunto fora das listas são recusados.
 - `de` e `ate` valem os dois ou nenhum.
 - Todo texto que volta para a tela é tratado como texto comum.
@@ -324,6 +324,7 @@ Os limites do site precisam valer mesmo com pedidos simultâneos: reserve a vaga
 - Data fixa: 26/12/2026, com consolidado até agosto de 2026. Não consulta o banco para achar pessoas, porque os nomes são inventados. A lista de partidos precisa estar disponível.
 - Mostra acertos, erros por tipo, nomes inventados, estados e partidos inventados, tempo (mediana e pior), tokens e custo. Para cada erro: pergunta, esperado e recebido.
 - `--rounds=3` roda três vezes. `--only=1,24,30` roda só algumas.
+- `--file=<caminho>` lê outro arquivo no mesmo formato, no lugar de `questions.jsonl`. Mostra as mesmas medidas, mas não diz se o chat pode ser aberto. Um erro no arquivo mostra o número da linha, antes de qualquer chamada.
 - `also_accepted` lista outras respostas certas. Campo que falta vale como o padrão. Nomes são comparados sem acento, maiúscula nem título.
 - Esses gastos também entram no custo do mês.
 

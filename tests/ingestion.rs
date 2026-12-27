@@ -567,8 +567,7 @@ async fn the_years_are_chained_before_the_publication(app: Application) -> larav
 }
 
 fn production() -> Application {
-    app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
+    app::testing::without_ai()
         .with_env("APP_ENV", "production")
         .with_env("CACHE_STORE", "memory")
         .create()

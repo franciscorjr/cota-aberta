@@ -29,15 +29,16 @@ pub const STATES: [(&str, &str, &str); 27] = [
     ("TO", "Tocantins", "do Tocantins"),
 ];
 
-/// How the words for the people of each state start, without accents, in the order of [`STATES`].
-pub const DEMONYMS: [(&str, &[&str]); 27] = [
+/// Other ways to name each state, by how their words start: what its people are called and, for the
+/// Distrito Federal, Brasília. Without accents, in the order of [`STATES`].
+pub const OTHER_NAMES: [(&str, &[&str]); 27] = [
     ("AC", &["acrean", "acrian"]),
     ("AL", &["alagoan"]),
     ("AP", &["amapaens"]),
     ("AM", &["amazonens"]),
     ("BA", &["baian"]),
     ("CE", &["cearens"]),
-    ("DF", &["brasiliens", "candang"]),
+    ("DF", &["brasilia", "brasiliens", "candang"]),
     ("ES", &["capixab"]),
     ("GO", &["goian"]),
     ("MA", &["maranhens"]),

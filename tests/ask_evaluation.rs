@@ -7,6 +7,8 @@ mod chamber;
 #[path = "support/site.rs"]
 mod site;
 
+use std::path::PathBuf;
+
 use ai::{API, KEY, chooses, refuses};
 use app::services::ask::budget::spent;
 use app::services::ask::evaluation::cases;
@@ -116,6 +118,53 @@ async fn an_api_that_refuses_the_request_ends_the_evaluation(app: Application) -
         .await
         .assert_failed();
     http.assert_sent_count(1);
+
+    Ok(())
+}
+
+#[laravel::test(app = with_key)]
+async fn another_file_is_measured_but_decides_nothing(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_people(&app).await;
+    let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("other-questions.jsonl");
+    let command = format!("questions:evaluate --file={}", path.display());
+    let http = client::fake().with(API, chooses("total", &json!({"periodo": "2024"})));
+
+    let lines = [
+        r#"{"id": 7, "question": "a soma inventada de 2024", "expected": {"type": "overall", "period": "2024"}}"#,
+        r#"{"id": 8, "question": "outra soma, a de 2025", "expected": {"type": "overall", "period": "2025"}}"#,
+    ];
+    std::fs::write(&path, lines.join("\n"))?;
+    app.command(&format!("{command} --rounds=3"))
+        .expects_confirmation(CONFIRM, true)
+        .await
+        .assert_successful()
+        .assert_output_contains("2 questions, 3 rounds")
+        .assert_output_contains("Round 3")
+        .assert_output_contains("8: outra soma, a de 2025")
+        .assert_output_contains("Right: 1 of 2")
+        .assert_output_contains("wrong in total: 1")
+        .assert_output_contains("States and parties made up: 0")
+        .assert_output_contains("Time: median")
+        .assert_output_missing("goals")
+        .assert_output_missing("public");
+    http.assert_sent_count(6);
+    app.command(&format!("{command} --only=7"))
+        .expects_confirmation(CONFIRM, true)
+        .await
+        .assert_output_contains("Right: 1 of 1")
+        .assert_output_missing("public");
+    http.assert_sent_count(7);
+
+    // Nothing is asked before the whole file is right.
+    std::fs::write(&path, format!("{}\n{{}}", lines[0]))?;
+    app.command(&command)
+        .await
+        .assert_failed()
+        .assert_error_output_contains("Line 2 of the file: missing field `id`.");
+    std::fs::remove_file(&path)?;
+    app.command(&command).await.assert_failed();
+    http.assert_sent_count(7);
 
     Ok(())
 }

@@ -6,13 +6,17 @@ pub fn create() -> Application {
     configure().create()
 }
 
-pub fn configure() -> ApplicationBuilder {
+/// Only the local file, for the tests that choose everything else. Whatever that file has, no test may
+/// reach the real AI, so none may call `for_testing` without this.
+pub fn without_ai() -> ApplicationBuilder {
     crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([("ANTHROPIC_API_KEY", ""), ("ASK_MODE", "off")])
+}
+
+pub fn configure() -> ApplicationBuilder {
+    without_ai()
         .with_envs([
-            // Whatever the local file has, no test may reach the real AI...
-            ("ANTHROPIC_API_KEY", ""),
-            ("ASK_MODE", "off"),
             ("APP_ENV", "testing"),
             ("APP_DEBUG", "true"),
             ("APP_LOCALE", "pt_BR"),

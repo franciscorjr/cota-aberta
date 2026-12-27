@@ -11,8 +11,7 @@ pub async fn committed_app(name: &str) -> Application {
 pub async fn committed_app_with(name: &str, envs: &[(&str, &str)]) -> Application {
     let url = std::env::var("DATABASE_URL").unwrap_or_else(|_| "postgres://postgres@127.0.0.1/laravel".into());
     let (server, _) = url.rsplit_once('/').unwrap();
-    let app = app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
+    let app = app::testing::without_ai()
         .with_envs([
             ("APP_ENV", "testing"),
             ("CACHE_STORE", "memory"),

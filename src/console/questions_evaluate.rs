@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use laravel::console::{Console, command};
@@ -7,7 +8,7 @@ use super::questions_usage::dollars;
 use crate::config::ask::Ask;
 use crate::services::ask::api::{self, Failure, LONGEST_CALL, Usage};
 use crate::services::ask::budget::{self, CENT, month_of};
-use crate::services::ask::evaluation::{Case, Outcome, cases, facts};
+use crate::services::ask::evaluation::{Case, Outcome, cases, facts, read_cases};
 use crate::services::ask::prompt::{self, Facts};
 use crate::services::ask::question::Question;
 use crate::services::site::{people, version};
@@ -31,8 +32,20 @@ pub async fn questions_evaluate(
     /// Only these questions, such as 1,24,30.
     #[arg(long)]
     only: Option<String>,
+    /// Another file of questions in the same format, instead of the ones of the project.
+    #[arg(long)]
+    file: Option<PathBuf>,
     console: &mut Console,
 ) -> laravel::Result<()> {
+    let all = match &file {
+        Some(path) => read_cases(
+            &std::fs::read_to_string(path)
+                .map_err(|error| laravel::Error::msg(format!("Can't read the file: {error}.")))?,
+        )?,
+        None => cases()?,
+    };
+    let count = all.len();
+    let cases = chosen(all, only.as_deref())?;
     let settings = laravel::config();
     let config = settings.section::<Ask>();
     let key = config
@@ -40,7 +53,6 @@ pub async fn questions_evaluate(
         .ok_or_else(|| laravel::Error::msg("ANTHROPIC_API_KEY is not set."))?;
     let today = version::today();
     let facts = facts(parties().await?);
-    let cases = chosen(only.as_deref())?;
     let requests = cases
         .iter()
         .map(|case| request(&config.model, case, &facts))
@@ -139,8 +151,12 @@ pub async fn questions_evaluate(
         passed &= summary(console, config, &cases, &outcomes, used, &wrong)?;
     }
 
+    // Only the questions of the project decide whether the public can ask...
+    if file.is_some() {
+        return Ok(());
+    }
     console.new_line();
-    if cases.len() < self::cases()?.len() || rounds < 3 {
+    if cases.len() < count || rounds < 3 {
         console.line("Opening to the public takes 3 rounds with every question.");
     } else if passed {
         console.success("Every round reached the goals.");
@@ -225,8 +241,7 @@ async fn parties() -> laravel::Result<BTreeSet<String>> {
     people::parties(&version).await
 }
 
-fn chosen(only: Option<&str>) -> laravel::Result<Vec<Case>> {
-    let all = cases()?;
+fn chosen(all: Vec<Case>, only: Option<&str>) -> laravel::Result<Vec<Case>> {
     let Some(only) = only else {
         return Ok(all);
     };
