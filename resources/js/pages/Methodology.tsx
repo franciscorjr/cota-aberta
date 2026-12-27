@@ -199,7 +199,7 @@ export default function Methodology(props: Props) {
                         ))}
                     </ul>
                 </nav>
-                <div className="flex min-w-0 flex-col gap-7">
+                <div className="flex min-w-0 flex-col gap-7 wide:[&_:is(p,dd,li)]:max-w-124 wide:[&_p.text-sm]:max-w-108">
                     <div>
                         <h1 className="text-[1.6875rem] leading-tight font-extrabold tracking-tight wide:text-4xl">
                             Como fazemos as contas

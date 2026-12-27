@@ -11,7 +11,7 @@ import PeriodPicker from '../components/PeriodPicker';
 import QuotaBar, { QuotaScale } from '../components/QuotaBar';
 import UsageChart from '../components/UsageChart';
 import type { Bar } from '../lib/chart';
-import { integer, money, percent, settledText } from '../lib/format';
+import { integer, money, partyName, percent, settledText } from '../lib/format';
 import { NOT_A_JUDGEMENT, ONLY_ADJUSTMENTS, OVER_QUOTA } from '../lib/texts';
 import type { Choice, PeriodChoices } from '../lib/types';
 
@@ -77,7 +77,7 @@ function Heading(props: Props) {
                         {props.name}
                     </h1>
                     <div className="font-semibold">
-                        {props.party}, {props.state}
+                        {partyName(props.party)}, {props.state}
                     </div>
                     {props.terms.length > 0 && (
                         <div className="text-sm text-tx3">
@@ -279,7 +279,11 @@ export default function Profile(props: Props) {
                         {parties.length > 0 && (
                             <section className="section-line">
                                 <h2 className="section-title mb-3">Partidos na legislatura</h2>
-                                <DaysList days={parties} visible={parties.length} moreLabel="" />
+                                <DaysList
+                                    days={parties.map((party) => ({ ...party, name: partyName(party.name ?? '') }))}
+                                    visible={parties.length}
+                                    moreLabel=""
+                                />
                             </section>
                         )}
                         <p className="section-line">

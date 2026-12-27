@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 
-import { money, partOfPeriod, percent } from '../lib/format';
+import { money, partOfPeriod, partyName, percent } from '../lib/format';
 import { QUOTA_LINE } from '../lib/quota';
 import QuotaBar from './QuotaBar';
 
@@ -35,7 +35,7 @@ function Details({ deputy, periodDays }: { deputy: RankedDeputy; periodDays: num
     return (
         <div className="text-sm">
             <div className="text-tx3">
-                {deputy.party}, {deputy.state}
+                {partyName(deputy.party)}, {deputy.state}
             </div>
             {part && <div className="font-bold">{part}</div>}
         </div>
@@ -129,7 +129,7 @@ function List({ deputies, measure, expense, periodDays }: Props) {
                         <div
                             className={`amount-row items-baseline ${measure === 'percentual' ? '' : '*:first:basis-36'}`}
                         >
-                            <Link href={deputy.url} className="text-[1.0625rem] leading-snug font-bold break-words">
+                            <Link href={deputy.url} className="tap text-[1.0625rem] leading-snug font-bold break-words">
                                 {deputy.name}
                             </Link>
                             <div

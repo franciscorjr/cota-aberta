@@ -686,3 +686,26 @@ async fn the_button_of_the_filters_counts_the_order(app: Application) -> laravel
 
     Ok(())
 }
+
+#[laravel::test]
+async fn who_has_no_party_is_named_in_the_filter(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let registry = registry(&[(
+        ANA,
+        deputy(ANA, "Ana Inventada", "SP", &[(FEBRUARY, "Exercício", "S.PART.")]),
+    )]);
+    publish(&app, &registry, &[expense(ANA, "2023-05", "20.00", &[])]).await;
+
+    app.get("/ranking?partido=S.PART.")
+        .await
+        .assert_inertia()
+        .url("/ranking?partido=S.PART.")
+        .equals("deputies.0.party", "S.PART.")
+        .satisfies("parties", |parties: Vec<serde_json::Value>| {
+            parties
+                .iter()
+                .any(|party| party["label"] == "Sem partido" && party["url"] == "/ranking?partido=S.PART.")
+        });
+
+    Ok(())
+}

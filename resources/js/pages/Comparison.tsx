@@ -8,7 +8,7 @@ import QuotaBar from '../components/QuotaBar';
 import SearchField from '../components/SearchField';
 import SearchResults, { type Results } from '../components/SearchResults';
 import UsageBar from '../components/UsageBar';
-import { money, partOfPeriod, percent, settledText } from '../lib/format';
+import { money, partOfPeriod, partyName, percent, settledText } from '../lib/format';
 import { NOT_A_JUDGEMENT, OVER_QUOTA } from '../lib/texts';
 import type { PeriodChoices } from '../lib/types';
 
@@ -93,7 +93,7 @@ function Chooser(props: Props) {
                                 <div className="min-w-0">
                                     <div className="font-bold break-words">{deputy.name}</div>
                                     <div className="text-sm text-tx3">
-                                        {deputy.party}, {deputy.state}
+                                        {partyName(deputy.party)}, {deputy.state}
                                     </div>
                                 </div>
                                 <Link
@@ -150,11 +150,11 @@ function Shares({ deputies, period, periodDays }: Props) {
                     <div key={url} className="min-w-0">
                         <div className="amount-row items-end">
                             <div className="min-w-0">
-                                <Link href={url} className="text-[1.0625rem] leading-snug font-bold break-words">
+                                <Link href={url} className="tap text-[1.0625rem] leading-snug font-bold break-words">
                                     {name}
                                 </Link>
                                 <div className="text-sm text-tx2">
-                                    {party}, {state}
+                                    {partyName(party)}, {state}
                                 </div>
                             </div>
                             {usage && (
@@ -242,7 +242,7 @@ function Categories({ deputies, labels }: { deputies: ComparedDeputy[]; labels: 
                                                 {part.usedCents === 0 ? (
                                                     <span className="text-tx2">{name}</span>
                                                 ) : (
-                                                    <Link href={part.url}>
+                                                    <Link href={part.url} className="tap">
                                                         {name}
                                                         <span className="sr-only">, despesas com {label}</span>
                                                     </Link>

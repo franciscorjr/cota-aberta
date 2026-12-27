@@ -6,7 +6,7 @@ import Layout from '../components/Layout';
 import Pagination from '../components/Pagination';
 import PeriodPicker from '../components/PeriodPicker';
 import UsageBar from '../components/UsageBar';
-import { date, integer, money, monthName, percent, settledText } from '../lib/format';
+import { date, integer, money, monthName, partyName, percent, settledText } from '../lib/format';
 import type { Choice, PeriodChoices } from '../lib/types';
 
 interface Received {
@@ -138,11 +138,11 @@ function Payers(props: Props) {
                     <li key={url} className="border-b border-line pt-3.5 pb-1.5">
                         <div className="amount-row">
                             <div className="min-w-0">
-                                <Link href={url} className="font-bold break-words">
+                                <Link href={url} className="tap font-bold break-words">
                                     {name}
                                 </Link>
                                 <div className="text-sm text-tx2">
-                                    {party}, {state}
+                                    {partyName(party)}, {state}
                                 </div>
                             </div>
                             <strong className="whitespace-nowrap">{money(usedCents)}</strong>
@@ -208,7 +208,7 @@ function Payments({ payments, supplier }: { payments: Payment[]; supplier: strin
             <ul>
                 {payments.map((payment, index) => (
                     <AmountRow key={index} {...payment} supplier={supplier}>
-                        <Link href={payment.deputyUrl} className="font-semibold break-words">
+                        <Link href={payment.deputyUrl} className="tap font-semibold break-words">
                             {payment.deputy}
                         </Link>
                         <div className="text-sm text-tx2">{payment.kind}</div>

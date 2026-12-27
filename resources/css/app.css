@@ -21,7 +21,7 @@
     --tline: #cdbfcd;
     --track: #d5cad5;
     --ac: #5a3558;
-    --ac2: #a894a7;
+    --ac2: #a08a9f;
     --inv: #1c1d21;
     --oninv: #ffffff;
     --fmut: #c9cad0;
@@ -45,7 +45,7 @@
     --tline: #54475a;
     --track: #4a3f4c;
     --ac: #d9aeda;
-    --ac2: #80687f;
+    --ac2: #745e73;
     --inv: #0d0d0f;
     --oninv: #f1f0f2;
     --fmut: #b5b3ba;
@@ -193,6 +193,22 @@
     line-height: 1.2;
     font-weight: 800;
     letter-spacing: -0.02em;
+}
+
+/* A name in a list, whose link takes 44px of a narrow screen without moving the lines apart. */
+@utility tap {
+    @media (width < 56.25rem) {
+        position: relative;
+        display: inline-block;
+
+        &::after {
+            position: absolute;
+            inset: 50% 0 auto;
+            height: max(44px, 100%);
+            transform: translateY(-50%);
+            content: '';
+        }
+    }
 }
 
 /* Marks the months out of office in the chart. */

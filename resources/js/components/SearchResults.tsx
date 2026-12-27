@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 
-import { integer } from '../lib/format';
+import { integer, partyName } from '../lib/format';
 
 export interface Results {
     count: number;
@@ -40,7 +40,7 @@ export default function SearchResults({ results, action, onChoose }: Props) {
                                                 {deputy.name}
                                             </span>
                                             <span className="text-sm text-tx3">
-                                                {deputy.party}, {deputy.state}
+                                                {partyName(deputy.party)}, {deputy.state}
                                             </span>
                                         </Link>
                                     </li>

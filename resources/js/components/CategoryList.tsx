@@ -24,7 +24,13 @@ export function CategoryRows({ categories, format = money }: Props) {
                 <li key={label}>
                     <div className="amount-row items-baseline">
                         <span className="font-semibold break-words">
-                            {url ? <Link href={url}>{label}</Link> : label}
+                            {url ? (
+                                <Link href={url} className="tap">
+                                    {label}
+                                </Link>
+                            ) : (
+                                label
+                            )}
                         </span>
                         <span className="font-bold whitespace-nowrap">{format(usedCents)}</span>
                     </div>

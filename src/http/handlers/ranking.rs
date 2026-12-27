@@ -10,6 +10,11 @@ use crate::services::site::sharing::page_head;
 use crate::services::site::states::STATES;
 use crate::services::site::{notes, overview, people, ranking, version};
 
+/// The Chamber's code for who has no party, which only the address keeps.
+fn party_label(party: &str) -> &str {
+    if party == "S.PART." { "Sem partido" } else { party }
+}
+
 pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
     let version = version::current().await?.ok_or_else(|| laravel::abort(503))?;
     let timeline = version.timeline();
@@ -86,7 +91,7 @@ pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
                 ranking.parties.iter().map(|party| {
                     let selected = filters.party.as_ref() == Some(party);
 
-                    Choice::new(party, url(&|filters| filters.party = Some(party.clone())), selected)
+                    Choice::new(party_label(party), url(&|filters| filters.party = Some(party.clone())), selected)
                 }),
             ),
             expenses => with_all(

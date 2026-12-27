@@ -28,7 +28,7 @@ export default function RankingFilters({ filters }: { filters: Filters }) {
     return (
         <section
             aria-label="Filtros"
-            className="flex flex-col gap-3.5 bg-tint px-5 py-5 max-wide:-mx-5 wide:rounded-lg wide:p-7"
+            className="flex flex-col gap-3.5 bg-tint px-5 pt-5 pb-3 max-wide:-mx-5 wide:rounded-lg wide:p-7"
         >
             <SearchField
                 action="/ranking"

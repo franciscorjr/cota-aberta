@@ -3,6 +3,7 @@
 
 import type { PeriodChoices } from './types';
 
+const SETTLED = 'Dados consolidados.';
 const NBSP = '\u00a0';
 const MINUS = '−';
 
@@ -72,19 +73,24 @@ export function partOfPeriod(days: number, periodDays: number | null): string | 
     return `Ficou ${integer(days)} de ${integer(periodDays)} dias no cargo`;
 }
 
+/** The Chamber writes `S.PART.` for who has no party. The addresses keep its code. */
+export function partyName(party: string): string {
+    return party === 'S.PART.' ? 'Sem partido' : party;
+}
+
 /** Says which months of a period its totals are made of. */
 export function settledText({ isClosed, settledUntil, cut }: PeriodChoices): string {
     if (cut) {
         return cut;
     }
     if (isClosed) {
-        return 'Dados consolidados.';
+        return `${SETTLED} O prazo para entregar notas já terminou.`;
     }
     if (!settledUntil) {
         return 'Ainda não há mês consolidado neste período.';
     }
 
-    return `Conta só meses consolidados, até ${monthName(settledUntil[1])} de ${settledUntil[0]}.`;
+    return `Conta só meses consolidados, até ${monthName(settledUntil[1])} de ${settledUntil[0]}. O prazo para entregar notas desses meses já terminou.`;
 }
 
 /** Formats a month such as `2025-03` as `Março de 2025`. */

@@ -32,7 +32,13 @@ export function documentText(document: string | null): string {
 export function SupplierName({ name, url }: { name: string; url: string | null }) {
     const text = name || 'Fornecedor não informado';
 
-    return url ? <Link href={url}>{text}</Link> : text;
+    return url ? (
+        <Link href={url} className="tap">
+            {text}
+        </Link>
+    ) : (
+        text
+    );
 }
 
 interface RowProps {
