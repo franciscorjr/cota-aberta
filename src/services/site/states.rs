@@ -29,6 +29,37 @@ pub const STATES: [(&str, &str, &str); 27] = [
     ("TO", "Tocantins", "do Tocantins"),
 ];
 
+/// How the words for the people of each state start, without accents, in the order of [`STATES`].
+pub const DEMONYMS: [(&str, &[&str]); 27] = [
+    ("AC", &["acrean", "acrian"]),
+    ("AL", &["alagoan"]),
+    ("AP", &["amapaens"]),
+    ("AM", &["amazonens"]),
+    ("BA", &["baian"]),
+    ("CE", &["cearens"]),
+    ("DF", &["brasiliens", "candang"]),
+    ("ES", &["capixab"]),
+    ("GO", &["goian"]),
+    ("MA", &["maranhens"]),
+    ("MT", &["matogrossens"]),
+    ("MS", &["matogrossens"]),
+    ("MG", &["mineir"]),
+    ("PA", &["paraens"]),
+    ("PB", &["paraiban"]),
+    ("PR", &["paranaens"]),
+    ("PE", &["pernambucan"]),
+    ("PI", &["piauiens"]),
+    ("RJ", &["fluminens", "carioca"]),
+    ("RN", &["potiguar"]),
+    ("RS", &["gauch"]),
+    ("RO", &["rondoniens", "rondonian"]),
+    ("RR", &["roraimens"]),
+    ("SC", &["catarinens"]),
+    ("SP", &["paulist"]),
+    ("SE", &["sergipan"]),
+    ("TO", &["tocantinens"]),
+];
+
 pub fn name(code: &str) -> Option<&'static str> {
     find(code).map(|(_, name, _)| *name)
 }

@@ -296,6 +296,19 @@ async fn what_the_ai_makes_up_is_dropped_and_personal_data_never_leaves(app: App
     let http = client::fake().with(API, chooses("fornecedor", &json!({"fornecedor": "Companhia Fantasma"})));
     assert_eq!(written("quem recebeu?", NETWORK).await.kind, Kind::NotUnderstood);
     http.assert_sent_count(1);
+    drop(http);
+
+    // Never an answer without the filter either.
+    for made_up in [json!({"uf": "AL"}), json!({"partido": "x"})] {
+        let _http = client::fake().with(API, chooses("ranking", &made_up));
+        assert_eq!(
+            written("quem usou mais?", "203.0.113.77").await.kind,
+            Kind::NotUnderstood
+        );
+    }
+    let http = client::fake().with(API, chooses("ranking", &json!({"uf": "nenhum", "partido": "\n"})));
+    assert_eq!(written("quem usou mais?", "203.0.113.77").await.kind, Kind::Answer);
+    http.assert_sent_count(1);
     for question in ["CPF 111.444.777-35", "ligue (11) 91234-5678", "fulana@example.com"] {
         let reply = written(question, NETWORK).await;
         assert_eq!(reply.kind, Kind::Unsent);

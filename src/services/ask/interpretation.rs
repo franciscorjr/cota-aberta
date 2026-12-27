@@ -6,6 +6,11 @@ use serde_json::{Map, Value};
 
 /// The field that tells the interpretations apart, whose values are the names of the tools.
 const TOOL: &str = "ferramenta";
+/// What the AI writes in a field that the question says nothing about. Every field of a tool is
+/// required, because the model can't go back to an optional one that it skipped.
+pub const NOTHING: &str = "nenhum";
+/// The fields that take [`NOTHING`].
+const OPTIONAL: [&str; 8] = ["periodo", "de", "ate", "medida", "sentido", "despesa", "uf", "partido"];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "ferramenta", rename_all = "snake_case")]
@@ -119,6 +124,13 @@ impl Interpretation {
         if [TOOL, "id", "ids"].iter().any(|name| fields.contains_key(*name)) {
             return None;
         }
+        for name in OPTIONAL {
+            if let Some(value) = fields.get_mut(name)
+                && value.as_str().is_some_and(is_nothing)
+            {
+                *value = Value::Null;
+            }
+        }
         fields.insert(TOOL.into(), tool.into());
 
         serde_json::from_value(Value::Object(fields)).ok()
@@ -138,16 +150,25 @@ impl Interpretation {
         }
     }
 
-    /// What the AI reads of the question before: only what the tools take, without the empty fields.
+    /// What the AI reads of the question before: only what the tools take, and in the same way.
     pub fn for_the_ai(&self) -> String {
         let mut fields = match serde_json::to_value(self) {
             Ok(Value::Object(fields)) => fields,
             _ => Map::new(),
         };
-        fields.retain(|name, value| !value.is_null() && name != "id" && name != "ids");
+        fields.retain(|name, _| name != "id" && name != "ids");
+        for value in fields.values_mut().filter(|value| value.is_null()) {
+            *value = NOTHING.into();
+        }
 
         Value::Object(fields).to_string()
     }
+}
+
+fn is_nothing(text: &str) -> bool {
+    let text = text.trim();
+
+    text.is_empty() || text.eq_ignore_ascii_case(NOTHING)
 }
 
 #[cfg(test)]
@@ -159,14 +180,34 @@ mod tests {
     #[test]
     fn each_tool_becomes_its_interpretation() {
         for (tool, input) in [
-            ("ranking", json!({"periodo": "2025", "uf": "AM"})),
-            ("deputado", json!({"nome": "Marina Exemplo"})),
+            (
+                "ranking",
+                json!({
+                    "periodo": "2025", "de": "nenhum", "ate": "nenhum", "medida": "nenhum",
+                    "sentido": "maior", "despesa": "nenhum", "uf": "AM", "partido": "nenhum"
+                }),
+            ),
+            (
+                "deputado",
+                json!({
+                    "nome": "Marina Exemplo", "periodo": "nenhum", "de": "nenhum", "ate": "nenhum", "despesa": "nenhum"
+                }),
+            ),
             (
                 "comparar",
-                json!({"nomes": ["Marina", "João"], "de": "2025-01", "ate": "2025-02"}),
+                json!({
+                    "nomes": ["Marina", "João"], "periodo": "nenhum", "de": "2025-01", "ate": "2025-02",
+                    "despesa": "nenhum"
+                }),
             ),
-            ("total", json!({})),
-            ("fornecedor", json!({"fornecedor": "LATAM", "periodo": "57"})),
+            (
+                "total",
+                json!({"periodo": "nenhum", "de": "nenhum", "ate": "nenhum", "despesa": "passagens"}),
+            ),
+            (
+                "fornecedor",
+                json!({"fornecedor": "LATAM", "periodo": "57", "de": "nenhum", "ate": "nenhum"}),
+            ),
             ("explicar", json!({"assunto": "cota"})),
             ("falta_informacao", json!({"o_que": "periodo"})),
             ("nao_responde", json!({"motivo": "grupo"})),
@@ -178,6 +219,27 @@ mod tests {
             assert_eq!(read.as_object_mut().unwrap().remove(TOOL), Some(tool.into()));
             assert_eq!(read, input);
         }
+    }
+
+    #[test]
+    fn a_field_with_nothing_is_the_same_as_none() {
+        let nothing = Interpretation::from_call("ranking", json!({})).unwrap();
+        assert_eq!(nothing, Interpretation::Ranking(Ranking::default()));
+
+        for text in ["nenhum", " Nenhum ", "", "\n"] {
+            let input = OPTIONAL
+                .map(|name| (name.to_owned(), json!(text)))
+                .into_iter()
+                .collect();
+            assert_eq!(
+                Interpretation::from_call("ranking", Value::Object(input)).as_ref(),
+                Some(&nothing),
+                "{text:?}"
+            );
+        }
+        // Only these fields: a name may be anything.
+        let named = Interpretation::from_call("fornecedor", json!({"fornecedor": "Nenhum"})).unwrap();
+        assert!(named.for_the_ai().contains(r#""fornecedor":"Nenhum""#));
     }
 
     #[test]
@@ -207,7 +269,7 @@ mod tests {
 
         assert_eq!(
             interpretation.for_the_ai(),
-            r#"{"ferramenta":"deputado","nome":"Marina"}"#
+            r#"{"ferramenta":"deputado","nome":"Marina","periodo":"nenhum","de":"nenhum","ate":"nenhum","despesa":"nenhum"}"#
         );
     }
 }

@@ -16,13 +16,20 @@ use crate::services::site::filters::{
     DIRECTIONS, EXPENSE_FILTERS, ExpenseFilter, MEASURES, read_month, span_parameters,
 };
 use crate::services::site::notes;
-use crate::services::site::states::STATES;
+use crate::services::site::states::{self, DEMONYMS, STATES};
 use crate::services::site::supplier::read_cnpj;
 
 /// More than the longest name of a person or of a company.
 const MAX_TEXT: usize = 120;
 /// More names than this can't even be asked about.
 const MAX_NAMES: usize = 10;
+/// Words of the names of the states that questions have for other reasons, as in "deputado federal",
+/// "desde janeiro" or "quais são". Each of these states has another word.
+const UNSPECIFIC: [&str; 9] = [
+    "de", "do", "grande", "sao", "federal", "janeiro", "gerais", "santa", "santo",
+];
+/// Pará, Sergipe and Tocantins, which without accents and capitals are also very common words...
+const COMMON: [&str; 3] = ["para", "se", "to"];
 
 /// An interpretation in which every value is one that the site has.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -265,9 +272,90 @@ fn names(interpretation: &Interpretation) -> Vec<&str> {
     }
 }
 
-/// Whether every word of every name was written by the visitor, now or in the question before. The AI
-/// can't bring in a name of its own.
+/// Whether every name, state and party came from the visitor. The AI can't bring in one of its own.
 pub fn is_grounded(interpretation: &Interpretation, question: &Question, previous: Option<&Interpretation>) -> bool {
+    has_known_names(interpretation, question, previous) && has_known_filters(interpretation, question, previous)
+}
+
+/// Whether the state and the party of a ranking were written by the visitor, now or in the question
+/// before.
+pub fn has_known_filters(
+    interpretation: &Interpretation,
+    question: &Question,
+    previous: Option<&Interpretation>,
+) -> bool {
+    let Interpretation::Ranking(ranking) = interpretation else {
+        return true;
+    };
+    let before = match previous {
+        Some(Interpretation::Ranking(previous)) => previous.clone(),
+        _ => Ranking::default(),
+    };
+    let same_text = |text: &str| words(text).concat();
+    let is_same = |before: Option<String>, now: &str| before.is_some_and(|text| same_text(&text) == same_text(now));
+
+    filled(ranking.uf.clone()).is_none_or(|state| is_same(before.uf, &state) || names_state(question.text(), &state))
+        && filled(ranking.partido.clone())
+            .is_none_or(|party| is_same(before.partido, &party) || names_party(question.text(), &party))
+}
+
+/// By its code, a word of its name or what its people are called.
+fn names_state(text: &str, code: &str) -> bool {
+    let code = code.to_ascii_uppercase();
+    let Some(name) = states::name(&code) else {
+        return false;
+    };
+    let mut known = words(name);
+    known.retain(|word| !UNSPECIFIC.contains(&word.as_str()));
+    known.push(code.to_lowercase());
+    let people = DEMONYMS
+        .iter()
+        .find(|(state, _)| *state == code)
+        .map_or(&[][..], |(_, people)| people);
+
+    let mut before = String::new();
+    for written in text.split(|char: char| !char.is_alphanumeric() && !matches!(char, '\u{300}'..='\u{36f}')) {
+        let word = words(written).concat();
+        if word.is_empty() {
+            continue;
+        }
+        let is_known = known.contains(&word) || people.iter().any(|people| word.starts_with(people));
+        let is_meant = || {
+            !COMMON.contains(&word.as_str())
+                || written == code
+                || written.to_lowercase() == name.to_lowercase()
+                || ["do", "no", "de", "em"].contains(&before.as_str())
+        };
+        if is_known && is_meant() {
+            return true;
+        }
+        before = word;
+    }
+
+    false
+}
+
+/// By its code, which may have spaces: "PC do B" is "PCdoB".
+fn names_party(text: &str, party: &str) -> bool {
+    let (written, party) = (words(text), words(party).concat());
+
+    !party.is_empty()
+        && (0..written.len()).any(|first| {
+            let mut joined = String::new();
+
+            written[first..].iter().any(|word| {
+                joined.push_str(word);
+                joined == party
+            })
+        })
+}
+
+/// Whether every word of every name was written by the visitor, now or in the question before.
+pub fn has_known_names(
+    interpretation: &Interpretation,
+    question: &Question,
+    previous: Option<&Interpretation>,
+) -> bool {
     let mut known = words(question.text());
     for name in previous.into_iter().flat_map(names) {
         known.extend(words(name));
@@ -569,5 +657,70 @@ mod tests {
             &question,
             Some(&previous)
         ));
+    }
+
+    #[test]
+    fn a_state_or_a_party_that_nobody_wrote_is_dropped() {
+        let ranking = |field: &str, value: &str| Interpretation::from_call("ranking", json!({field: value})).unwrap();
+        let is_known = |text: &str, field: &str, value: &str| {
+            is_grounded(&ranking(field, value), &Question::read(text).unwrap(), None)
+        };
+
+        for (text, state) in [
+            ("gastos em am", "AM"),
+            ("os do Amazonas", "am"),
+            ("a bancada mineira", "MG"),
+            ("os de minas", "MG"),
+            ("deputados paulistas", "SP"),
+            ("a turma de São Paulo", "SP"),
+            ("maiores do RIO", "RJ"),
+            ("os gaúchos", "RS"),
+            ("no Distrito Federal", "DF"),
+            ("mato-grossenses", "MT"),
+            ("os do Pará", "PA"),
+            ("os do para", "PA"),
+            ("bancada: SE", "SE"),
+            ("quem usou em to", "TO"),
+        ] {
+            assert!(is_known(text, "uf", state), "{text} {state}");
+        }
+        for (text, state) in [
+            ("quem usou mais?", "AL"),
+            ("quais são os deputados federais", "SP"),
+            ("um deputado federal", "DF"),
+            ("desde janeiro", "RJ"),
+            ("um grande gasto", "RS"),
+            ("para quem foi o dinheiro", "PA"),
+            ("Para onde foi", "PA"),
+            ("veja se usou", "SE"),
+            ("os do Amazonas", "AP"),
+        ] {
+            assert!(!is_known(text, "uf", state), "{text} {state}");
+        }
+        for (text, party) in [
+            ("os do pbb", "PBB"),
+            ("os do PC do B", "PCdoB"),
+            ("a união brasil", "UNIÃO"),
+        ] {
+            assert!(is_known(text, "partido", party), "{text} {party}");
+        }
+        for (text, party) in [
+            ("quem usou mais?", "x"),
+            ("os do PBBC", "PBB"),
+            ("os do pc", "PCdoB"),
+            ("a", "..."),
+        ] {
+            assert!(!is_known(&format!("{text} hoje"), "partido", party), "{text} {party}");
+        }
+
+        // What was in the question before is still valid, but only the same.
+        let question = Question::read("e com passagens?").unwrap();
+        for (field, value, other) in [("uf", "AM", "AL"), ("partido", "PBB", "PAA")] {
+            let previous = ranking(field, value);
+
+            assert!(is_grounded(&ranking(field, value), &question, Some(&previous)));
+            assert!(!is_grounded(&ranking(field, other), &question, Some(&previous)));
+        }
+        assert!(is_grounded(&ranking("uf", "nenhum"), &question, None));
     }
 }

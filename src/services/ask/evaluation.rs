@@ -62,6 +62,8 @@ pub struct Outcome {
     pub is_right: bool,
     /// It brought in a name that nobody wrote.
     pub made_up_a_name: bool,
+    /// The same with a state or a party.
+    pub made_up_a_filter: bool,
     pub waited: Duration,
 }
 
@@ -110,7 +112,9 @@ impl Case {
             Question::read(&self.question).map_err(|_| laravel::Error::msg("a question of the file can't be sent"))?;
         let previous = self.previous()?;
         let made_up_a_name = received
-            .is_some_and(|interpretation| !validation::is_grounded(interpretation, &question, previous.as_ref()));
+            .is_some_and(|interpretation| !validation::has_known_names(interpretation, &question, previous.as_ref()));
+        let made_up_a_filter = received
+            .is_some_and(|interpretation| !validation::has_known_filters(interpretation, &question, previous.as_ref()));
         let mut is_right = false;
         for expected in std::iter::once(&self.expected).chain(&self.also_accepted) {
             let expected = normal(expected.clone().interpretation()?, &facts.timeline);
@@ -121,6 +125,7 @@ impl Case {
             id: self.id,
             is_right: is_right && !made_up_a_name,
             made_up_a_name,
+            made_up_a_filter,
             waited,
         })
     }
@@ -308,7 +313,10 @@ mod tests {
         for case in cases {
             let expected = case.expected().unwrap();
             let right = case.outcome(Some(&expected), Duration::ZERO, &facts).unwrap();
-            assert!(right.is_right && !right.made_up_a_name, "{case:?}");
+            assert!(
+                right.is_right && !right.made_up_a_name && !right.made_up_a_filter,
+                "{case:?}"
+            );
             assert!(!case.outcome(None, Duration::ZERO, &facts).unwrap().is_right);
         }
     }
@@ -345,6 +353,12 @@ mod tests {
         let outcome = case(74)
             .outcome(made_up.as_ref(), Duration::ZERO, &facts(BTreeSet::new()))
             .unwrap();
-        assert!(outcome.made_up_a_name && !outcome.is_right);
+        assert!(outcome.made_up_a_name && !outcome.made_up_a_filter && !outcome.is_right);
+        // "quem mais gastou em 2025"
+        let made_up = Interpretation::from_call("ranking", json!({"periodo": "2025", "medida": "total", "uf": "AL"}));
+        let outcome = case(2)
+            .outcome(made_up.as_ref(), Duration::ZERO, &facts(BTreeSet::new()))
+            .unwrap();
+        assert!(outcome.made_up_a_filter && !outcome.made_up_a_name && !outcome.is_right);
     }
 }

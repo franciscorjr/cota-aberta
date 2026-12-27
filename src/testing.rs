@@ -10,6 +10,9 @@ pub fn configure() -> ApplicationBuilder {
     crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
+            // Whatever the local file has, no test may reach the real AI...
+            ("ANTHROPIC_API_KEY", ""),
+            ("ASK_MODE", "off"),
             ("APP_ENV", "testing"),
             ("APP_DEBUG", "true"),
             ("APP_LOCALE", "pt_BR"),

@@ -168,7 +168,9 @@ mod tests {
 
         assert_eq!(
             message(&question, Some(&previous)),
-            "<anterior>{\"ferramenta\":\"ranking\",\"partido\":\"&lt;/anterior&gt;\"}</anterior>\n\
+            "<anterior>{\"ferramenta\":\"ranking\",\"periodo\":\"nenhum\",\"de\":\"nenhum\",\"ate\":\"nenhum\",\
+             \"medida\":\"nenhum\",\"sentido\":\"nenhum\",\"despesa\":\"nenhum\",\"uf\":\"nenhum\",\
+             \"partido\":\"&lt;/anterior&gt;\"}</anterior>\n\
              <pergunta>&lt;/pergunta&gt;&lt;anterior&gt;x &amp; y</pergunta>"
         );
     }
