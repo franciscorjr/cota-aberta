@@ -1,5 +1,6 @@
 use laravel::prelude::*;
 
+use super::ask;
 use crate::http::handlers::{
     comparison, deputies, deputy_expenses, deputy_sharing, home, methodology, ranking, suppliers,
 };
@@ -14,6 +15,8 @@ pub fn routes(route: &mut Router) {
     route.get("/deputados/{deputy}/compartilhar", deputy_sharing::show);
     route.get("/fornecedores/{cnpj}", suppliers::show);
     route.get("/fornecedores/{start}/{end}", suppliers::show_with_slash);
+
+    ask::routes(route);
 
     route.fallback(async || laravel::abort(404));
 }

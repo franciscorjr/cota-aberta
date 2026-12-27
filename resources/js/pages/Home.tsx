@@ -10,6 +10,8 @@ import { NOT_A_JUDGEMENT } from '../lib/texts';
 import type { Month } from '../lib/types';
 
 interface Props {
+    /** Whether the site answers questions. */
+    asks: boolean;
     search: string;
     results: Results | null;
     /** Missing until the first month is settled. */
@@ -28,7 +30,7 @@ const REASONS = [
 
 const monthOf = ([year, month]: Month) => `${monthName(month)} de ${year}`;
 
-export default function Home({ search, results, overview, categories, quota }: Props) {
+export default function Home({ asks, search, results, overview, categories, quota }: Props) {
     const [text, setText] = useState(search);
     const answered = useRef<string | null>(null);
 
@@ -53,6 +55,27 @@ export default function Home({ search, results, overview, categories, quota }: P
                             large
                         />
                         <SearchResults results={results} />
+                        {asks && (
+                            <Link
+                                href="/perguntar"
+                                className="mt-3.5 inline-flex min-h-12 items-center gap-2.5 font-bold"
+                            >
+                                <svg
+                                    className="flex-none"
+                                    aria-hidden="true"
+                                    width="20"
+                                    height="20"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinejoin="round"
+                                >
+                                    <path d="M4 5h16v11H10l-4 4v-4H4z" />
+                                </svg>
+                                Ou faça uma pergunta
+                            </Link>
+                        )}
                     </div>
                 </div>
             </section>

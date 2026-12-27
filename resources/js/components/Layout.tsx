@@ -8,6 +8,8 @@ import ThemeButton from './ThemeButton';
 export interface SharedProps {
     [key: string]: unknown;
     siteName?: string;
+    /** Whether the pages link to the questions. */
+    asks?: boolean;
     /** The day of the last check of the Chamber's data, which error pages may not have. */
     verifiedOn?: string | null;
 }
@@ -36,7 +38,7 @@ export default function Layout({ children, note }: Props) {
                     >
                         {name}
                     </Link>
-                    <Menu path={path} />
+                    <Menu path={path} asks={props.asks === true} />
                     <ThemeButton />
                 </div>
             </header>

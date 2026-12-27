@@ -218,6 +218,76 @@ async fn publish_one_expense(app: &Application) {
     publish(app, &Registry::default(), &[expense(ANA, "2023-05", "1000.00", &[])]).await;
 }
 
+/// What the questions read, by each of the two ways to send them. The AI is never reached.
+#[laravel::test(app = asking)]
+async fn no_question_breaks_the_page_or_leaves_the_site(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_one_expense(&app).await;
+    // The clock never moves back a refused visitor, so each question comes from another network.
+    let mut network = 0_u16;
+    let mut send = |kind: &str, body: Vec<u8>| {
+        network += 1;
+        let [high, low] = network.to_be_bytes();
+
+        app.post("/perguntar")
+            .with_ip([198, 18, high, low])
+            .header("Origin", "http://localhost")
+            .header("Content-Type", kind)
+            .body(body)
+    };
+
+    let tools = [
+        (
+            "ranking",
+            &["periodo", "de", "ate", "medida", "sentido", "despesa", "uf", "partido"][..],
+        ),
+        ("deputado", &["nome", "id", "periodo", "despesa"]),
+        ("comparar", &["nomes", "ids", "periodo"]),
+        ("total", &["periodo", "de", "despesa"]),
+        ("fornecedor", &["fornecedor", "periodo", "ate"]),
+        ("explicar", &["assunto"]),
+        ("falta_informacao", &["o_que"]),
+        ("nao_responde", &["motivo"]),
+    ];
+    for value in hostile_values() {
+        for field in ["pergunta", "exemplo", "outro"] {
+            let body = format!("{field}={}", encoded(&value)).into_bytes();
+            assert_harmless(&send("application/x-www-form-urlencoded", body).await, "/perguntar");
+        }
+        assert_harmless(&send("application/json", value.clone()).await, "/perguntar");
+        assert_harmless(&send("text/plain", value.clone()).await, "/perguntar");
+        let value = String::from_utf8_lossy(&value).into_owned();
+        let mut bodies = vec![json!({"pergunta": value, "anterior": {"ferramenta": value}})];
+        for (tool, fields) in tools {
+            for field in fields {
+                for value in [
+                    json!(value),
+                    json!([value]),
+                    json!({"a": value}),
+                    json!(-1),
+                    json!(null),
+                ] {
+                    let mut interpretation = json!({"ferramenta": tool});
+                    interpretation[*field] = value;
+                    bodies.push(json!({"interpretacao": interpretation}));
+                }
+            }
+        }
+        for body in bodies {
+            assert_harmless(
+                &send("application/json", body.to_string().into_bytes()).await,
+                "/perguntar",
+            );
+        }
+    }
+
+    Ok(())
+}
+
+fn asking() -> Application {
+    support::without_vite_server_and(&[("ASK_MODE", "on")])
+}
+
 fn with_public_folder() -> Application {
     let app = without_vite_server();
     fs::create_dir_all(app.config().app.public_path("build/assets")).unwrap();

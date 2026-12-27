@@ -170,6 +170,18 @@ impl Reply {
         }
     }
 
+    /// The same for a page without a conversation, where nothing can go on from it.
+    pub fn alone(self) -> Self {
+        Self {
+            suggestions: match self.kind {
+                Kind::NotUnderstood => self.suggestions,
+                _ => Vec::new(),
+            },
+            interpretation: None,
+            ..self
+        }
+    }
+
     fn with_ranking(mut self) -> Self {
         self.links.push(Link {
             label: "Abrir o ranking".into(),

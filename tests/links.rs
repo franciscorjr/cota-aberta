@@ -15,11 +15,12 @@ use serde_json::Value;
 use site::{ANA, BRUNO, FEBRUARY, deputy, expense, publish, registry};
 
 /// The links the pages have on their own. The other ones come from the server.
-const FIXED: [&str; 7] = [
+const FIXED: [&str; 8] = [
     "/",
     "/ranking",
     "/ranking?sentido=menor",
     "/comparar",
+    "/perguntar",
     "/metodologia",
     "/?busca=quimera",
     "/comparar?busca=quimera",
@@ -60,7 +61,11 @@ fn is_worth_visiting(address: &str) -> bool {
     !address.starts_with("/deputados/") || address.contains("quimera")
 }
 
-#[laravel::test]
+fn asking() -> Application {
+    app::testing::configure().with_env("ASK_MODE", "on").create()
+}
+
+#[laravel::test(app = asking)]
 async fn every_link_opens_a_page_without_personal_data(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
     let left = [(FEBRUARY, "Exercício", "BBB"), ("2023-07-01T12:00", "Licença", "BBB")];

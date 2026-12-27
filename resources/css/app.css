@@ -56,6 +56,9 @@
     --onseg: #17171a;
 }
 
+/* Tall enough for something to stay at the foot of the screen. */
+@custom-variant tall (@media (height >= 32rem));
+
 @theme inline {
     --font-sans:
         'Public Sans Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
@@ -235,6 +238,24 @@
     font-weight: 700;
     text-align: center;
     text-decoration: none;
+}
+
+/* A button that looks like a link. */
+@utility button-text {
+    min-height: 44px;
+    color: var(--ac);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* The field at the foot of the screen can't hide what the keyboard reaches. */
+@media (height >= 32rem) {
+    html:has([role='log'] :focus) {
+        scroll-padding-bottom: 12rem;
+    }
 }
 
 /* The button always holds both icons, so the HTML is the same in the two themes. */

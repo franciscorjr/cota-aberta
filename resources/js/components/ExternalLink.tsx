@@ -6,7 +6,7 @@ interface Props {
     children: ReactNode;
 }
 
-/** The only way out of the site. It always opens a new tab, and says so. */
+/** The only way out of the site, and of a conversation that would end. It always opens a new tab, and says so. */
 export default function ExternalLink({ href, className, children }: Props) {
     return (
         <a href={href} target="_blank" rel="noopener noreferrer" className={className}>

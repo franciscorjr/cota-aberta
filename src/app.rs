@@ -48,7 +48,8 @@ pub fn configure() -> ApplicationBuilder {
                 .prepend(plain_addresses)
                 .prepend(secure_pages)
                 .web(|web| {
-                    // Every route is read-only. Restore CSRF protection together with the first form...
+                    // Without cookies there is nothing for another site to forge. The only form checks where it
+                    // came from by itself...
                     web.remove::<StartSession>()
                         .remove::<EncryptCookies>()
                         .remove::<PreventRequestForgery>()

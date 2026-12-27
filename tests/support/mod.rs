@@ -37,12 +37,20 @@ pub async fn publish_empty() {
 
 /// An application whose pages are the ones of production, even while a developer runs Vite.
 pub fn without_vite_server() -> Application {
+    without_vite_server_and(&[])
+}
+
+pub fn without_vite_server_and(settings: &[(&'static str, &str)]) -> Application {
     let base_path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("without-vite-server");
     // The tests of a file run together, and none may read a view while another writes it...
     static COPY: Once = Once::new();
     COPY.call_once(|| copy_views(&base_path));
 
-    app::testing::configure()
+    settings
+        .iter()
+        .fold(app::testing::configure(), |app, (name, value)| {
+            app.with_env(*name, *value)
+        })
         .with_env("APP_BASE_PATH", base_path.to_string_lossy())
         .with_env("APP_DEBUG", "false")
         .create()

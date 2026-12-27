@@ -5,11 +5,18 @@ const LINKS = [
     { href: '/', label: 'Início' },
     { href: '/ranking', label: 'Ranking' },
     { href: '/comparar', label: 'Comparar' },
+    { href: '/perguntar', label: 'Perguntar' },
     { href: '/metodologia', label: 'Metodologia' },
 ];
 
-function Links({ path, className, onChoose }: { path: string; className: string; onChoose?: () => void }) {
-    return LINKS.map(({ href, label }) => (
+interface Props {
+    path: string;
+    /** Whether the site answers questions. */
+    asks: boolean;
+}
+
+function Links({ path, asks, className, onChoose }: Props & { className: string; onChoose?: () => void }) {
+    return LINKS.filter(({ href }) => asks || href !== '/perguntar').map(({ href, label }) => (
         <Link
             key={href}
             href={href}
@@ -23,7 +30,7 @@ function Links({ path, className, onChoose }: { path: string; className: string;
 }
 
 /** The same links side by side or, in narrow screens, behind a button that needs no JavaScript to open. */
-export default function Menu({ path }: { path: string }) {
+export default function Menu({ path, asks }: Props) {
     const details = useRef<HTMLDetailsElement>(null);
     const close = () => {
         details.current?.removeAttribute('open');
@@ -44,7 +51,7 @@ export default function Menu({ path }: { path: string }) {
     return (
         <>
             <nav aria-label="Principal" className="ml-auto flex gap-7 max-wide:hidden">
-                <Links path={path} className="" />
+                <Links path={path} asks={asks} className="" />
             </nav>
             <details
                 ref={details}
@@ -76,6 +83,7 @@ export default function Menu({ path }: { path: string }) {
                     <div className="wrap flex flex-col py-2">
                         <Links
                             path={path}
+                            asks={asks}
                             className="min-h-13 border-line text-lg not-last:border-b"
                             onChoose={close}
                         />

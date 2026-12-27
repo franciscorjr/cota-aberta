@@ -6,5 +6,6 @@ pub mod deputy_sharing;
 pub mod home;
 pub mod mcp;
 pub mod methodology;
+pub mod questions;
 pub mod ranking;
 pub mod suppliers;

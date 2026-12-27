@@ -7,6 +7,7 @@ use laravel::config::app::App;
 use laravel::container::singleton;
 use sha2::{Digest, Sha256};
 
+use crate::config::ask::Ask;
 use crate::config::site::Site;
 use crate::support::hex;
 
@@ -42,7 +43,7 @@ impl Build {
 }
 
 #[singleton]
-async fn build(app: Section<App>, site: Section<Site>) -> laravel::Result<Build> {
+async fn build(app: Section<App>, site: Section<Site>, ask: Section<Ask>) -> laravel::Result<Build> {
     // Settings that appear in the HTML...
     let settings = [
         app.name.clone(),
@@ -50,6 +51,7 @@ async fn build(app: Section<App>, site: Section<Site>) -> laravel::Result<Build>
         app.url.clone(),
         site.owner().unwrap_or_default().to_owned(),
         site.contact_email().unwrap_or_default().to_owned(),
+        format!("{:?}", ask.mode),
     ];
     let paths = [
         app.public_path("build/manifest.json"),
