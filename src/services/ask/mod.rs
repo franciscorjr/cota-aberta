@@ -3,6 +3,8 @@
 
 pub mod answer;
 pub mod api;
+pub mod asking;
+pub mod budget;
 pub mod interpretation;
 pub mod names;
 pub mod personal_data;
@@ -10,6 +12,7 @@ pub mod prompt;
 pub mod question;
 pub mod reply;
 pub mod tools;
+pub mod usage;
 pub mod validation;
 
 use answer::{Trouble, suggestion};
@@ -55,9 +58,7 @@ pub async fn reply_to(interpretation: Interpretation, version: &Version) -> Repl
 
 fn rejected(rejection: Rejection, timeline: &Timeline) -> Reply {
     match rejection {
-        Rejection::NotUnderstood => {
-            Reply::not_understood(examples(timeline).into_iter().take(EXAMPLES_AFTER_DOUBT).collect())
-        }
+        Rejection::NotUnderstood => not_understood(timeline),
         Rejection::OutOfPeriod => {
             let mut years: Vec<_> = timeline
                 .legislatures()
@@ -78,6 +79,10 @@ fn rejected(rejection: Rejection, timeline: &Timeline) -> Reply {
         }
         Rejection::Explained(text) => Reply::message(text),
     }
+}
+
+fn not_understood(timeline: &Timeline) -> Reply {
+    Reply::not_understood(examples(timeline).into_iter().take(EXAMPLES_AFTER_DOUBT).collect())
 }
 
 /// The questions to start with, about months that the site has.

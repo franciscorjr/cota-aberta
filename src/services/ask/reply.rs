@@ -12,11 +12,26 @@ pub enum Kind {
     /// A question back, a refusal or an explanation of why there is no number.
     #[default]
     Message,
+    NotUnderstood,
     /// The question had personal data and wasn't sent. The page doesn't repeat it.
     Unsent,
     /// The visitor asked too much in a short time.
     Limited,
     Unavailable,
+}
+
+impl Kind {
+    /// How the record of the questions calls it.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Answer => "answer",
+            Self::Message => "message",
+            Self::NotUnderstood => "not_understood",
+            Self::Unsent => "unsent",
+            Self::Limited => "limited",
+            Self::Unavailable => "unavailable",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -120,6 +135,7 @@ impl Reply {
 
     pub fn not_understood(examples: Vec<Suggestion>) -> Self {
         Self {
+            kind: Kind::NotUnderstood,
             suggestions: examples,
             ..Self::message(
                 "Não entendi a pergunta. Tente dizer um nome, um período ou um tipo de despesa. Por exemplo:",
