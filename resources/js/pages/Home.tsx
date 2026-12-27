@@ -32,17 +32,17 @@ export default function Home({ search, results, overview, categories, quota }: P
     const [text, setText] = useState(search);
     const answered = useRef<string | null>(null);
     const pair =
-        'grid gap-7 max-wide:pb-8 wide:grid-cols-2 wide:items-start wide:gap-20 wide:py-14 [&+&]:border-line wide:[&+&]:border-t';
+        'grid grid-cols-1 gap-7 max-wide:pb-8 wide:grid-cols-2 wide:items-start wide:gap-20 wide:py-14 [&+&]:border-line wide:[&+&]:border-t';
 
     return (
         <Layout>
             <section className="bg-tint">
                 <div className="wrap pt-8 pb-7 wide:py-16">
-                    <h1 className="max-w-[820px] text-[34px] leading-[1.08] font-extrabold tracking-[-0.035em] wide:text-[56px]">
+                    <h1 className="max-w-[51.25rem] text-[2.125rem] leading-[1.08] font-extrabold tracking-[-0.035em] wide:text-[3.5rem]">
                         Veja como cada deputado federal usa a cota parlamentar
                     </h1>
-                    <p className="mt-3 text-[17px]">Dados oficiais da Câmara, fáceis de entender e de conferir.</p>
-                    <div className="mt-6 max-w-[640px]">
+                    <p className="mt-3 text-[1.0625rem]">Dados oficiais da Câmara, fáceis de entender e de conferir.</p>
+                    <div className="mt-6 max-w-[40rem]">
                         <SearchField
                             action="/"
                             field="busca"
@@ -65,7 +65,7 @@ export default function Home({ search, results, overview, categories, quota }: P
                         <p className="mt-1.5 mb-4 text-tx2">
                             Compare quanto cada deputado usou da cota-base do seu estado.
                         </p>
-                        <div className="grid grid-cols-2 gap-2.5">
+                        <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2.5">
                             <Link href="/ranking" className="button-link min-h-14">
                                 Maior uso
                             </Link>

@@ -67,7 +67,7 @@ function Table({ deputies, measure, expense }: Props) {
                                 {deputy.party}, {deputy.state}
                             </div>
                             {isOver(deputy) && (
-                                <a href="#acima-de-100" className="text-[13px]">
+                                <a href="#acima-de-100" className="text-[0.8125rem]">
                                     Acima de 100%: entenda por quê
                                 </a>
                             )}
@@ -78,10 +78,10 @@ function Table({ deputies, measure, expense }: Props) {
                                 <UsageBar share={deputy.share} />
                             </td>
                         )}
-                        <td className={`${cell} pl-3 text-right text-[15px] whitespace-nowrap ${weight('total')}`}>
+                        <td className={`${cell} pl-3 text-right text-[0.9375rem] whitespace-nowrap ${weight('total')}`}>
                             {money(deputy.usedCents)}
                         </td>
-                        <td className={`${cell} pl-3 text-right text-[15px] whitespace-nowrap ${weight('media')}`}>
+                        <td className={`${cell} pl-3 text-right text-[0.9375rem] whitespace-nowrap ${weight('media')}`}>
                             {money(deputy.averageCents)}
                         </td>
                     </tr>
@@ -106,13 +106,16 @@ function List({ deputies, measure, expense }: Props) {
     return (
         <ul className="mt-2.5 wide:hidden">
             {deputies.map((deputy) => (
-                <li key={deputy.url} className="grid grid-cols-[46px_minmax(0,1fr)] gap-1.5 border-b border-line py-4">
-                    <div className="text-[17px] font-bold">{deputy.position}º</div>
+                <li
+                    key={deputy.url}
+                    className="grid grid-cols-1 gap-1.5 min-[18rem]:grid-cols-[2.875rem_minmax(0,1fr)] border-b border-line py-4"
+                >
+                    <div className="text-[1.0625rem] font-bold">{deputy.position}º</div>
                     <div>
                         <div
-                            className={`flex items-baseline justify-between gap-x-2.5 ${measure === 'percentual' ? '' : 'max-[379px]:flex-col'}`}
+                            className={`amount-row items-baseline ${measure === 'percentual' ? '' : '*:first:basis-36'}`}
                         >
-                            <Link href={deputy.url} className="text-[17px] leading-snug font-bold">
+                            <Link href={deputy.url} className="text-[1.0625rem] leading-snug font-bold break-words">
                                 {deputy.name}
                             </Link>
                             <div

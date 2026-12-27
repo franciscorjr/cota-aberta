@@ -29,10 +29,10 @@ export default function Layout({ children, note }: Props) {
                 Pular para o conteúdo
             </a>
             <header className="relative border-b border-line">
-                <div className="wrap flex items-center justify-between gap-2 py-2 max-wide:pr-2.5">
+                <div className="wrap flex flex-wrap items-center justify-between gap-x-2 py-2 max-wide:pr-2.5">
                     <Link
                         href="/"
-                        className="flex min-h-11 items-center text-[19px] font-extrabold tracking-tight whitespace-nowrap"
+                        className="flex min-h-11 items-center text-[1.1875rem] font-extrabold tracking-tight whitespace-nowrap"
                     >
                         {name}
                     </Link>
@@ -44,7 +44,7 @@ export default function Layout({ children, note }: Props) {
                 {children}
             </main>
             <footer className="on-inverse bg-inv text-oninv">
-                <div className="wrap flex flex-col gap-3 pt-7 pb-8 text-[15px]">
+                <div className="wrap flex flex-col gap-3 pt-7 pb-8 text-[0.9375rem]">
                     <h2 className="text-lg font-extrabold">De onde vêm os dados</h2>
                     <p>
                         Dados Abertos da Câmara dos Deputados
@@ -64,7 +64,7 @@ export default function Layout({ children, note }: Props) {
                             </Link>
                         </li>
                     </ul>
-                    <p className="text-[13px] text-fmut">
+                    <p className="text-[0.8125rem] text-fmut">
                         Site gratuito, sem anúncios. Não é um canal oficial da Câmara.
                     </p>
                 </div>

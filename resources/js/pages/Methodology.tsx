@@ -69,7 +69,7 @@ function ExampleCard({ example }: { example: Example }) {
                 </div>
                 <div className={`${row} border-t border-tline pt-2.5`}>
                     <dt className="font-bold">Percentual</dt>
-                    <dd className="text-[34px] leading-none font-extrabold tracking-tight text-ac">
+                    <dd className="text-[2.125rem] leading-none font-extrabold tracking-tight text-ac">
                         {percent(example.share)}
                     </dd>
                 </div>
@@ -112,7 +112,7 @@ function columnLabel({ since, until }: QuotaTable['columns'][number], index: num
 
 function Quotas({ quotas }: { quotas: QuotaTable }) {
     return (
-        <table className="w-full text-[15px]">
+        <table className="w-full text-[0.9375rem]">
             <caption className="sr-only">Cota-base mensal de cada estado, em reais</caption>
             <thead>
                 <tr className="border-b-[1.5px] border-tx align-bottom">
@@ -184,7 +184,7 @@ export default function Methodology(props: Props) {
 
     return (
         <Layout>
-            <div className="wrap py-6 wide:grid wide:grid-cols-[230px_minmax(0,740px)] wide:items-start wide:gap-16 wide:pt-9 wide:pb-14">
+            <div className="wrap py-6 wide:grid wide:grid-cols-[14.375rem_minmax(0,46.25rem)] wide:items-start wide:gap-16 wide:pt-9 wide:pb-14">
                 <nav aria-labelledby="indice" className="sticky top-6 max-wide:hidden">
                     <p id="indice" className="mb-1.5 font-bold">
                         Nesta página
@@ -192,7 +192,7 @@ export default function Methodology(props: Props) {
                     <ul>
                         {SECTIONS.map(({ id, title }) => (
                             <li key={id}>
-                                <a href={`#${id}`} className="flex min-h-10 items-center text-[15px]">
+                                <a href={`#${id}`} className="flex min-h-10 items-center text-[0.9375rem]">
                                     {title}
                                 </a>
                             </li>
@@ -201,7 +201,7 @@ export default function Methodology(props: Props) {
                 </nav>
                 <div className="flex min-w-0 flex-col gap-7">
                     <div>
-                        <h1 className="text-[27px] leading-tight font-extrabold tracking-tight wide:text-4xl">
+                        <h1 className="text-[1.6875rem] leading-tight font-extrabold tracking-tight wide:text-4xl">
                             Como fazemos as contas
                         </h1>
                         <p className="mt-2 text-tx2">

@@ -43,16 +43,16 @@ export default function Share({ name, profileUrl, period, card, reason, link }: 
                 <Link href={profileUrl} className="inline-flex min-h-11 items-center font-bold">
                     Voltar ao perfil
                 </Link>
-                <h1 className="mt-1 text-[27px] leading-tight font-extrabold tracking-tight wide:text-4xl">
+                <h1 className="mt-1 text-[1.6875rem] leading-tight font-extrabold tracking-tight wide:text-4xl">
                     Compartilhar
                 </h1>
                 <p className="mt-1 mb-5 font-semibold break-words">{name}</p>
                 <div className="wide:w-100">
                     <PeriodPicker period={period} />
                 </div>
-                <div className="mt-6 grid gap-6 wide:grid-cols-[440px_minmax(0,1fr)] wide:items-start wide:gap-14">
+                <div className="mt-6 grid gap-6 wide:grid-cols-[27.5rem_minmax(0,1fr)] wide:items-start wide:gap-14">
                     {card ? <Card card={card} /> : reason && <p>{REASON_TEXT[reason]}</p>}
-                    <div className="flex min-w-0 flex-col gap-3 wide:max-w-[420px]">
+                    <div className="flex min-w-0 flex-col gap-3 wide:max-w-[26.25rem]">
                         {card && (
                             <>
                                 <p className="mb-2 text-tx2">

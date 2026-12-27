@@ -4,7 +4,7 @@ import type { Choice, PeriodChoices } from '../lib/types';
 
 function Segments({ label, choices }: { label: string; choices: Choice[] }) {
     return (
-        <nav aria-label={label} className="flex gap-0.5 rounded-lg bg-soft p-1">
+        <nav aria-label={label} className="flex flex-wrap gap-0.5 rounded-lg bg-soft p-1">
             {choices.map((choice) => (
                 <Link
                     key={choice.url}

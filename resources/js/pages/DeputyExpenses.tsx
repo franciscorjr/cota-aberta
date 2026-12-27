@@ -46,18 +46,18 @@ function byMonth(expenses: Expense[]): Expense[][] {
 export default function DeputyExpenses(props: Props) {
     const { name, period, hasSettled, hasPartial, count, supplier, clearUrl } = props;
     const [allMonths, ...months] = props.months;
-    const row = 'flex items-baseline justify-between gap-4 [&+&]:border-t [&+&]:border-line [&+&]:pt-3';
+    const row = 'amount-row items-baseline [&+&]:border-t [&+&]:border-line [&+&]:pt-3';
 
     return (
         <Layout>
-            <div className="wrap grid gap-6 py-6 wide:grid-cols-[320px_minmax(0,1fr)] wide:items-start wide:gap-14 wide:pt-8 wide:pb-14">
+            <div className="wrap grid grid-cols-1 gap-6 py-6 wide:grid-cols-[20rem_minmax(0,1fr)] wide:items-start wide:gap-14 wide:pt-8 wide:pb-14">
                 <div className="flex min-w-0 flex-col gap-4 wide:gap-8">
                     <div className="flex flex-col gap-4">
                         <div>
                             <Link href={props.profileUrl} className="inline-flex min-h-11 items-center font-semibold">
                                 Voltar ao perfil
                             </Link>
-                            <h1 className="text-[27px] leading-tight font-extrabold tracking-tight break-words wide:text-4xl">
+                            <h1 className="text-[1.6875rem] leading-tight font-extrabold tracking-tight break-words wide:text-4xl">
                                 Despesas de {name}
                             </h1>
                         </div>
@@ -116,7 +116,7 @@ export default function DeputyExpenses(props: Props) {
                                     <span>
                                         {period.isRange ? 'Total do intervalo' : 'Total dos meses consolidados'}
                                     </span>
-                                    <strong className="text-lg whitespace-nowrap min-[360px]:text-xl">
+                                    <strong className="text-lg whitespace-nowrap min-[22.5rem]:text-xl">
                                         {money(props.settledCents)}
                                     </strong>
                                 </p>
@@ -124,7 +124,7 @@ export default function DeputyExpenses(props: Props) {
                             {hasPartial && (
                                 <p className={row}>
                                     <span>Total dos meses parciais</span>
-                                    <strong className="text-lg whitespace-nowrap min-[360px]:text-xl">
+                                    <strong className="text-lg whitespace-nowrap min-[22.5rem]:text-xl">
                                         {money(props.partialCents)}
                                     </strong>
                                 </p>

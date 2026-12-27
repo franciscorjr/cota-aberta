@@ -18,8 +18,8 @@ export function CategoryRows({ categories, format = money }: Props) {
         <ul className="flex flex-col gap-4">
             {categories.map(({ label, usedCents, share }) => (
                 <li key={label}>
-                    <div className="flex items-baseline justify-between gap-3">
-                        <span className="font-semibold">{label}</span>
+                    <div className="amount-row items-baseline">
+                        <span className="font-semibold break-words">{label}</span>
                         <span className="font-bold whitespace-nowrap">{format(usedCents)}</span>
                     </div>
                     {share !== null && (

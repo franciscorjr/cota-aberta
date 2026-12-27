@@ -71,7 +71,7 @@ function Heading(props: Props) {
             <div className="flex min-w-0 items-center gap-4">
                 <DeputyPhoto key={props.photoUrl} url={props.photoUrl} name={props.name} initials={props.initials} />
                 <div className="flex min-w-0 flex-col gap-1">
-                    <h1 className="text-[27px] leading-tight font-extrabold tracking-tight break-words wide:text-4xl">
+                    <h1 className="text-[1.6875rem] leading-tight font-extrabold tracking-tight break-words wide:text-4xl">
                         {props.name}
                     </h1>
                     <div className="font-semibold">
@@ -105,7 +105,7 @@ function Summary({ usage, period, status, usedCents, ofState, roles, periodsInOf
             {usage && (
                 <>
                     <div>
-                        <div className="text-[68px] leading-none font-extrabold tracking-[-0.045em] text-ac">
+                        <div className="text-[min(4.25rem,21.25vw)] leading-none font-extrabold tracking-[-0.045em] text-ac">
                             {percent(usage.share)}
                         </div>
                         <div className="mt-1.5 text-lg font-semibold">da cota-base {ofState}</div>
@@ -175,7 +175,7 @@ function Summary({ usage, period, status, usedCents, ofState, roles, periodsInOf
 
 function Measures({ usage, rankingUrl }: { usage: Usage; rankingUrl: string }) {
     const { position, exerciseDays } = usage;
-    const row = 'flex items-baseline justify-between gap-4 border-line [&+&]:border-t [&+&]:pt-3.5';
+    const row = 'amount-row items-baseline border-line [&+&]:border-t [&+&]:pt-3.5';
 
     return (
         <section className="flex flex-col gap-3.5">
@@ -212,7 +212,7 @@ function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
             <ol>
                 {suppliers.map((supplier) => (
                     <li key={`${supplier.document}${supplier.name}`} className="border-b border-line py-3.5">
-                        <div className="flex justify-between gap-3">
+                        <div className="amount-row">
                             <span className="min-w-0 font-semibold break-words">
                                 <SupplierName name={supplier.name} url={supplier.url} />
                             </span>
@@ -233,11 +233,11 @@ export default function Profile(props: Props) {
         <Layout>
             <div className="wrap pb-10 wide:pb-14">
                 <Heading {...props} />
-                <div className="grid gap-7 wide:grid-cols-[380px_minmax(0,1fr)] wide:items-start wide:gap-14 wide:pt-8">
+                <div className="grid grid-cols-1 gap-7 wide:grid-cols-[23.75rem_minmax(0,1fr)] wide:items-start wide:gap-14 wide:pt-8">
                     <div className="flex min-w-0 flex-col gap-6 wide:gap-8">
                         <Summary {...props} />
                         {usage && <Measures usage={usage} rankingUrl={props.rankingUrl} />}
-                        <div className="flex gap-3">
+                        <div className="flex flex-wrap gap-3">
                             <Link href={props.compareUrl} className="button-link flex-1">
                                 Comparar
                             </Link>
@@ -253,7 +253,7 @@ export default function Profile(props: Props) {
                             <UsageChart key={`${props.name}${period.label}`} bars={bars} isYear={period.isYear} />
                         )}
                         {categories.length > 0 && (
-                            <div className="grid gap-7 wide:grid-cols-2 wide:gap-11">
+                            <div className="grid grid-cols-1 gap-7 wide:grid-cols-2 wide:gap-11">
                                 <CategoryList categories={categories} />
                                 {suppliers.length > 0 && <Suppliers suppliers={suppliers} />}
                             </div>

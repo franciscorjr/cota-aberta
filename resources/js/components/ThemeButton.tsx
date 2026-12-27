@@ -18,7 +18,7 @@ export default function ThemeButton() {
         <button
             type="button"
             onClick={flip}
-            className="flex h-11 items-center gap-2 px-2.5 wide:-mr-2.5 text-[15px] font-semibold"
+            className="flex h-11 items-center gap-2 px-2.5 wide:-mr-2.5 text-[0.9375rem] font-semibold"
         >
             <svg
                 className="theme-moon"

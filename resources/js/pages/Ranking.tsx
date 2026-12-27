@@ -57,17 +57,19 @@ export default function Ranking(props: Props) {
 
     return (
         <Layout>
-            <div className="wrap grid gap-6 py-6 wide:grid-cols-[320px_minmax(0,1fr)] wide:items-start wide:gap-9 min-[1000px]:gap-14 wide:pt-8 wide:pb-14">
+            <div className="wrap grid grid-cols-1 gap-6 py-6 wide:grid-cols-[20rem_minmax(0,1fr)] wide:items-start wide:gap-9 min-[62.5rem]:gap-14 wide:pt-8 wide:pb-14">
                 <div className="flex min-w-0 flex-col gap-4 wide:gap-8">
                     <div className="flex flex-col gap-4">
                         <div>
-                            <h1 className="text-[27px] leading-tight font-extrabold tracking-tight wide:text-4xl">
+                            <h1 className="text-[1.6875rem] leading-tight font-extrabold tracking-tight wide:text-4xl">
                                 Ranking da cota parlamentar
                             </h1>
                             <p className="mt-2 text-tx2">
                                 Compara quanto cada deputado usou. Não avalia a qualidade do mandato.
                             </p>
-                            <p className="mt-3.5 rounded-md bg-soft px-3.5 py-3 text-[15px]">{noShare ?? OVER_QUOTA}</p>
+                            <p className="mt-3.5 rounded-md bg-soft px-3.5 py-3 text-[0.9375rem]">
+                                {noShare ?? OVER_QUOTA}
+                            </p>
                         </div>
                         <div className="flex flex-col gap-1">
                             <PeriodPicker period={period} />
@@ -80,7 +82,10 @@ export default function Ranking(props: Props) {
                                 />
                             )}
                         </div>
-                        <nav aria-label="Ordem" className="grid grid-cols-2 gap-2.5">
+                        <nav
+                            aria-label="Ordem"
+                            className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2.5"
+                        >
                             {directions.map((choice) => (
                                 <Link
                                     key={choice.url}

@@ -94,7 +94,7 @@ export default function SearchField({
                     autoComplete="off"
                     spellCheck={false}
                     enterKeyHint="search"
-                    className={`w-full rounded-md bg-card px-3 font-medium text-tx ${large ? 'min-h-14 border-2 border-tx text-[17px]' : 'min-h-12 border border-field text-base'}`}
+                    className={`w-full rounded-md bg-card px-3 font-medium text-tx ${large ? 'min-h-14 border-2 border-tx text-[1.0625rem]' : 'min-h-12 border border-field text-base'}`}
                 />
             </label>
         </form>

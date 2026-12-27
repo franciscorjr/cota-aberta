@@ -100,7 +100,7 @@ function Total({ received, period }: { received: Received | null; period: Period
             </h2>
             {received ? (
                 <>
-                    <div className="mt-2 text-[27px] leading-tight font-extrabold tracking-tight min-[360px]:text-[32px] wide:text-[34px]">
+                    <div className="mt-2 text-[min(1.6875rem,8.5vw)] leading-tight font-extrabold tracking-tight min-[22.5rem]:text-[2rem] wide:text-[2.125rem]">
                         {money(received.usedCents)}
                     </div>
                     <p className="mt-2">
@@ -134,7 +134,7 @@ function Payers(props: Props) {
             <ul>
                 {props.payers.map(({ name, url, expensesUrl, party, state, usedCents, share }) => (
                     <li key={url} className="border-b border-line pt-3.5 pb-1.5">
-                        <div className="flex justify-between gap-3">
+                        <div className="amount-row">
                             <div className="min-w-0">
                                 <Link href={url} className="font-bold break-words">
                                     {name}
@@ -183,7 +183,7 @@ function Years({ years }: { years: Year[] }) {
             <ul className="flex flex-col gap-3.5">
                 {years.map((year) => (
                     <li key={year.year}>
-                        <div className="flex justify-between gap-3">
+                        <div className="amount-row">
                             <span className={year.isChosen ? 'font-bold' : ''}>{yearLabel(year)}</span>
                             <strong className="whitespace-nowrap">{money(year.usedCents)}</strong>
                         </div>
@@ -205,7 +205,7 @@ function Payments({ payments, supplier }: { payments: Payment[]; supplier: strin
             <h2 className="section-title mb-2">Pagamentos mais recentes</h2>
             <ul>
                 {payments.map((payment, index) => (
-                    <li key={index} className="flex justify-between gap-3 border-b border-line pt-3.5 pb-1.5">
+                    <li key={index} className="amount-row border-b border-line pt-3.5 pb-1.5">
                         <div className="min-w-0">
                             <Link href={payment.deputyUrl} className="font-semibold break-words">
                                 {payment.deputy}
@@ -265,12 +265,12 @@ export default function Supplier(props: Props) {
             <div className="wrap flex flex-col gap-6 py-6 wide:gap-9 wide:pt-9 wide:pb-14">
                 <div>
                     <p className="text-sm font-bold text-tx2">Fornecedor</p>
-                    <h1 className="text-[27px] leading-tight font-extrabold tracking-tight break-words wide:text-4xl">
+                    <h1 className="text-[1.6875rem] leading-tight font-extrabold tracking-tight break-words wide:text-4xl">
                         {name || 'Fornecedor não informado'}
                     </h1>
                     <p className="mt-1.5 text-tx2">CNPJ {props.cnpj}</p>
                     {props.otherNameCount > 0 && <OtherNames names={props.otherNames} count={props.otherNameCount} />}
-                    <div className="mt-4 wide:max-w-[460px]">
+                    <div className="mt-4 wide:max-w-[28.75rem]">
                         <PeriodPicker period={period} />
                     </div>
                 </div>
@@ -278,7 +278,7 @@ export default function Supplier(props: Props) {
                     <NothingReceived periods={props.periodsReceived} />
                 ) : (
                     // Each column is a stack, whose sections are in a single one in narrow screens...
-                    <div className="flex flex-col gap-7 wide:grid wide:grid-cols-[420px_minmax(0,1fr)] wide:items-start wide:gap-14">
+                    <div className="flex flex-col gap-7 wide:grid wide:grid-cols-[26.25rem_minmax(0,1fr)] wide:items-start wide:gap-14">
                         <div className="flex min-w-0 flex-col gap-9 max-wide:contents">
                             <Total received={received} period={period} />
                             {years.some(({ usedCents }) => usedCents !== 0) && <Years years={years} />}

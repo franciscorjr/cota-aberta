@@ -52,7 +52,7 @@ const STATUS_TEXT = {
     absent: 'Não ocupou o cargo neste período.',
 };
 
-const COLUMNS = 'grid gap-5 wide:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] wide:gap-10';
+const COLUMNS = 'grid grid-cols-1 gap-5 wide:grid-cols-[repeat(auto-fit,minmax(17.5rem,1fr))] wide:gap-10';
 const CELLS = 'wide:grid wide:grid-cols-3 wide:gap-x-12';
 
 function missingText(deputies: Deputy[]): string {
@@ -81,11 +81,11 @@ function Chooser(props: Props) {
                     Escolhidos: {deputies.length} de {maximum}
                 </h2>
                 {deputies.length > 0 && (
-                    <ul className="grid gap-2.5 wide:grid-cols-3 wide:gap-4">
+                    <ul className="grid grid-cols-1 gap-2.5 wide:grid-cols-3 wide:gap-4">
                         {deputies.map((deputy) => (
                             <li
                                 key={deputy.url}
-                                className="flex items-center justify-between gap-3 rounded-md border border-field bg-card py-1.5 pr-2 pl-3.5"
+                                className="amount-row items-center rounded-md border border-field bg-card py-1.5 pr-2 pl-3.5"
                             >
                                 <div className="min-w-0">
                                     <div className="font-bold break-words">{deputy.name}</div>
@@ -108,7 +108,7 @@ function Chooser(props: Props) {
                 )}
             </div>
             {deputies.length < maximum && (
-                <div className="max-w-[640px]">
+                <div className="max-w-[40rem]">
                     <SearchField
                         action="/comparar"
                         field="busca"
@@ -126,7 +126,7 @@ function Chooser(props: Props) {
                     <SearchResults results={props.results} action="Adicionar" onChoose={goToChosen} />
                 </div>
             )}
-            <div className="wide:max-w-[460px]">
+            <div className="wide:max-w-[28.75rem]">
                 <PeriodPicker period={props.period} />
             </div>
         </div>
@@ -143,9 +143,9 @@ function Shares({ deputies, period }: { deputies: Deputy[]; period: PeriodChoice
             <div className={`mt-4.5 ${COLUMNS}`}>
                 {deputies.map(({ name, party, state, url, status, usage }) => (
                     <div key={url} className="min-w-0">
-                        <div className="flex items-end justify-between gap-3">
+                        <div className="amount-row items-end">
                             <div className="min-w-0">
-                                <Link href={url} className="text-[17px] leading-snug font-bold break-words">
+                                <Link href={url} className="text-[1.0625rem] leading-snug font-bold break-words">
                                     {name}
                                 </Link>
                                 <div className="text-sm text-tx2">
@@ -196,7 +196,7 @@ function Amounts({ deputies }: { deputies: ComparedDeputy[] }) {
                         <h3 className="mb-2 font-bold">{title}</h3>
                         <ul>
                             {deputies.map(({ name, url, usage }) => (
-                                <li key={url} className="flex justify-between gap-3 py-1">
+                                <li key={url} className="amount-row py-1">
                                     <span className="min-w-0 break-words text-tx2">{name}</span>
                                     <strong className="whitespace-nowrap">{money(amount(usage))}</strong>
                                 </li>
@@ -206,7 +206,7 @@ function Amounts({ deputies }: { deputies: ComparedDeputy[] }) {
                 ))}
             </div>
             {states.size > 1 && (
-                <p className="mt-4.5 rounded-md bg-soft p-3.5 text-[15px]">
+                <p className="mt-4.5 rounded-md bg-soft p-3.5 text-[0.9375rem]">
                     <strong>Os estados são diferentes.</strong> A cota-base muda com o preço das passagens até Brasília.
                     Para comparar, prefira o percentual.
                 </p>
@@ -230,7 +230,7 @@ function Categories({ deputies, labels }: { deputies: ComparedDeputy[]; labels: 
 
                                 return (
                                     <li key={url} className="py-1.5 text-sm">
-                                        <div className="flex justify-between gap-3">
+                                        <div className="amount-row">
                                             <span className="min-w-0 break-words text-tx2">{name}</span>
                                             <strong className="whitespace-nowrap">{money(usedCents)}</strong>
                                         </div>
@@ -263,7 +263,7 @@ export default function Comparison(props: Props) {
         <Layout>
             <div className="wrap flex flex-col gap-7 py-6 wide:gap-10 wide:pt-9 wide:pb-14">
                 <div>
-                    <h1 className="text-[27px] leading-tight font-extrabold tracking-tight wide:text-4xl">
+                    <h1 className="text-[1.6875rem] leading-tight font-extrabold tracking-tight wide:text-4xl">
                         Comparar deputados
                     </h1>
                     <p className="mt-2 mb-4.5 text-tx2">

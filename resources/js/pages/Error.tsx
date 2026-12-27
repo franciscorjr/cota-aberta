@@ -19,7 +19,7 @@ export default function Error({ error }: Props) {
         <Layout>
             <div className="wrap py-12 wide:py-20">
                 <p className="font-semibold text-tx3">Erro {error.status}</p>
-                <h1 className="mt-1 text-[27px] leading-tight font-extrabold tracking-tight wide:text-4xl">
+                <h1 className="mt-1 text-[1.6875rem] leading-tight font-extrabold tracking-tight wide:text-4xl">
                     {MESSAGES[error.status] ?? 'Não foi possível abrir a página'}
                 </h1>
                 <p className="mt-5">

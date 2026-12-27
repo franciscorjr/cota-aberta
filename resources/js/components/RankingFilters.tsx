@@ -51,7 +51,7 @@ export default function RankingFilters({ filters }: { filters: Filters }) {
                 <Chevron className={isOpen ? 'rotate-180' : ''} />
             </button>
             <div id="filtros" className={`flex-col gap-3.5 wide:flex ${isOpen ? 'flex' : 'hidden'}`}>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2.5">
                     <ChoiceSelect label="Estado" choices={filters.states} />
                     <ChoiceSelect label="Partido" choices={filters.parties} />
                 </div>

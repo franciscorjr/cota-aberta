@@ -60,7 +60,7 @@
     --font-sans:
         'Public Sans Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
-    --breakpoint-wide: 900px;
+    --breakpoint-wide: 56.25rem;
 
     --color-bg: var(--bg);
     --color-card: var(--card);
@@ -90,6 +90,17 @@
         color: var(--tx);
         line-height: 1.45;
         font-variant-numeric: tabular-nums;
+    }
+
+    /* Long words break only where large letters leave no room for them. */
+    h1,
+    h2,
+    h3 {
+        overflow-wrap: break-word;
+
+        @media (width < 18rem) {
+            hyphens: auto;
+        }
     }
 
     main a {
@@ -138,30 +149,47 @@
     }
 }
 
-/* The content is 640px wide, and 1120px once there is room for two columns. */
+/* The content is 40rem wide, and 70rem once there is room for two columns. */
 @utility wrap {
     width: 100%;
-    max-width: calc(640px + 2.5rem);
+    max-width: 42.5rem;
     margin-inline: auto;
     padding-inline: 1.25rem;
 
-    @media (width >= 900px) {
-        max-width: calc(1120px + 5rem);
+    @media (width >= 56.25rem) {
+        max-width: 75rem;
         padding-inline: 2.5rem;
     }
 }
 
 /* Separates the sections of a narrow screen, where they are all in one column. */
 @utility section-line {
-    @media (width < 900px) {
+    @media (width < 56.25rem) {
         margin-inline: -1.25rem;
         border-top: 8px solid var(--soft);
         padding: 1.75rem 1.25rem 0;
     }
 }
 
+/* A text with an amount at the right, which goes to a line of its own when the letters are large. */
+@utility amount-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: 0.75rem;
+
+    & > :first-child {
+        flex: 1 1 6rem;
+        min-width: 0;
+    }
+
+    & > :last-child {
+        margin-left: auto;
+    }
+}
+
 @utility section-title {
-    font-size: 22px;
+    font-size: 1.375rem;
     line-height: 1.2;
     font-weight: 800;
     letter-spacing: -0.02em;

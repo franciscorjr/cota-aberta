@@ -26,16 +26,16 @@ export default function Pagination({ page, pages, previousUrl, nextUrl, headingI
                 preserveScroll
                 preserveState
                 onSuccess={goToList}
-                className="button-link min-w-24 min-[360px]:min-w-28"
+                className="button-link min-w-24 min-[22.5rem]:min-w-28"
             >
                 {label}
             </Link>
         ) : (
-            <span className="min-w-24 min-[360px]:min-w-28" />
+            <span className="min-w-24 min-[22.5rem]:min-w-28" />
         );
 
     return (
-        <nav aria-label="Páginas" className="mt-6 flex items-center justify-between gap-3">
+        <nav aria-label="Páginas" className="mt-6 flex flex-wrap items-center justify-between gap-3">
             {link(previousUrl, 'Anterior')}
             <span className="text-center text-sm text-tx2">
                 Página {page} de {pages}

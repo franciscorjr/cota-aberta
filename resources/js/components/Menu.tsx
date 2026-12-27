@@ -52,7 +52,7 @@ export default function Menu({ path }: { path: string }) {
                 onBlur={closeWhenLeft}
                 className="group ml-auto wide:hidden"
             >
-                <summary className="flex min-h-11 list-none items-center gap-2 px-1.5 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
+                <summary className="flex min-h-11 list-none items-center gap-2 px-1.5 text-[0.9375rem] font-semibold [&::-webkit-details-marker]:hidden">
                     <svg
                         aria-hidden="true"
                         width="20"

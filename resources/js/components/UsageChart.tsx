@@ -78,7 +78,7 @@ function Values({ bars, isYear }: { bars: Bar[]; isYear: boolean }) {
             <summary className="flex min-h-11 items-center font-bold text-ac underline underline-offset-3">
                 Ver os valores
             </summary>
-            <table className="w-full text-[15px]">
+            <table className="w-full text-[0.9375rem]">
                 <thead>
                     <tr className="text-sm">
                         <th scope="col" className="border-b border-tx py-2 text-left">
@@ -135,7 +135,7 @@ export default function UsageChart({ bars, isYear }: { bars: Bar[]; isYear: bool
     return (
         <section className="section-line">
             <h2 className="section-title mb-1">{isYear ? 'Uso mês a mês' : 'Uso ano a ano'}</h2>
-            <p aria-live="polite" className="min-h-12 text-[15px] text-tx2">
+            <p aria-live="polite" className="min-h-12 text-[0.9375rem] text-tx2">
                 <strong className="text-tx">
                     {barName(current)}: {money(total(current))}
                 </strong>

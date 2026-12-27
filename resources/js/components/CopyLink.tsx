@@ -51,7 +51,7 @@ export default function CopyLink({ url, label, fieldLabel, isMain = true }: Prop
     };
 
     return (
-        <div className="flex flex-col gap-3 wide:max-w-[420px]">
+        <div className="flex flex-col gap-3 wide:max-w-[26.25rem]">
             <button
                 type="button"
                 onClick={copy}
