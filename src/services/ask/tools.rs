@@ -88,9 +88,10 @@ pub static TOOLS: LazyLock<Value> = LazyLock::new(|| {
         tool(
             "explicar",
             "Explica as regras do site, sem falar de uma pessoa. cota: o que ela é e o que paga. conta: como o \
-             percentual é calculado. cota-base: por que o valor muda conforme o estado. consolidados: por que os meses \
+             percentual é calculado. acima-de-100: por que alguém passa de 100%. fontes: de onde vêm os dados. cota-base: por que o valor muda conforme o estado. consolidados: por que os meses \
              recentes não aparecem. quem-entra: quem está no ranking. correcao: como avisar de um erro. privacidade: o \
-             que o site guarda. negativo: meses com valor negativo. limites: o que o site não faz.",
+             que o site guarda. negativo: meses com valor negativo. fornecedores: quem recebe e por que há nomes \
+             ocultos. limites: o que o site não faz.",
             &["assunto"],
             json!({"assunto": {"type": "string", "enum": SUBJECTS.map(|(subject, _)| subject)}}),
         ),

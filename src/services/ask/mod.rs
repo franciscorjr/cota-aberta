@@ -5,6 +5,7 @@ pub mod answer;
 pub mod api;
 pub mod asking;
 pub mod budget;
+pub mod evaluation;
 pub mod interpretation;
 pub mod names;
 pub mod personal_data;

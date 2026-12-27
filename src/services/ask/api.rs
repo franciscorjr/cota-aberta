@@ -80,7 +80,12 @@ enum Block {
 
 /// Sends one request, and once more only if the API was busy and there is still time.
 pub async fn read(key: &Secret, request: &Value) -> Result<Reading, Failure> {
-    send(URL, LONGEST_CALL, key, request).await
+    read_within(LONGEST_CALL, key, request).await
+}
+
+/// The same with another limit, to measure how long a call can take.
+pub async fn read_within(longest: Duration, key: &Secret, request: &Value) -> Result<Reading, Failure> {
+    send(URL, longest, key, request).await
 }
 
 async fn send(url: &str, longest: Duration, key: &Secret, request: &Value) -> Result<Reading, Failure> {

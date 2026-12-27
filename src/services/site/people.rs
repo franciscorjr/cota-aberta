@@ -149,6 +149,17 @@ pub async fn in_office(version: &Version, span: impl Into<Span>) -> laravel::Res
     }
 }
 
+/// The parties of everyone in the last legislature with settled months.
+pub async fn parties(version: &Version) -> laravel::Result<BTreeSet<String>> {
+    let legislature = Period::Legislature(version.timeline().default_period().legislature());
+
+    Ok(in_office(version, legislature)
+        .await?
+        .into_iter()
+        .map(|person| person.party)
+        .collect())
+}
+
 /// Who was only in office in the months of a period that aren't settled yet, so without any day that
 /// counts.
 pub async fn newcomers(version: &Version, span: impl Into<Span>) -> laravel::Result<Vec<Person>> {

@@ -4,7 +4,6 @@
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
-use cota_core::timeline::Period;
 use laravel::cache;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
@@ -185,11 +184,10 @@ async fn interpret(
         return Ok(NOTHING);
     };
     let timeline = version.timeline();
-    let everyone = people::in_office(version, Period::Legislature(timeline.default_period().legislature())).await?;
     let facts = Facts {
         today: date(today),
         timeline,
-        parties: everyone.into_iter().map(|person| person.party).collect(),
+        parties: people::parties(version).await?,
     };
     let request = prompt::request(&config.model, &facts, question, previous);
 
