@@ -8,7 +8,7 @@ O lançamento passa a ser a fase 7.
 
 > **Decisões de 26/12/2026**
 >
-> - **A parte B (6.3 a 6.6, o chat) foi adiada.** O recurso `ai` e o código do chat não entram agora. O desenho abaixo e `questions.jsonl` ficam guardados para quando ela voltar.
+> - **A parte B (6.3 a 6.6, o chat) foi adiada.** Em 27/12/2026 ela voltou, em outro arquivo: `phase-6-chat.md`.
 > - Só um ano ou uma legislatura **encerrada** vira `periodo` na URL normalizada.
 > - A URL guarda o `ate` pedido. O link de comprovação do MCP usa o intervalo realmente somado.
 > - A tela de despesas ganha `passagens-e-missao`, para comprovar o número do ranking.
@@ -52,7 +52,7 @@ Mostre o aumento no executável e no tempo do CI. As dependências novas precisa
 Um commit por tarefa.
 
 - **Parte A:** 6.1 e 6.2. No fim, pare para conferência e deploy.
-- **Parte B, adiada:** 6.3 a 6.6. Só depois do meu aviso.
+- **Parte B:** em `phase-6-chat.md`.
 
 ---
 
@@ -160,7 +160,9 @@ Valem as mesmas regras do site: sem CPF inteiro, sem passageiro, sem e-mail e se
 
 ---
 
-# Parte B (adiada em 26/12/2026)
+# Parte B (substituída)
+
+> **Não siga esta parte.** O chat passou para `phase-6-chat.md` em 27/12/2026. O texto abaixo é só o registro do plano antigo.
 
 ## 6.3 Interpretar a pergunta
 

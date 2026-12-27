@@ -115,11 +115,36 @@
         ]
     },
     {
+        "id": "perguntas",
+        "title": "Como funcionam as perguntas",
+        "asks": true,
+        "entries": [
+            {
+                "text": "Na página Perguntar, uma IA só interpreta a sua pergunta: ela escolhe o que consultar, como um nome, um período ou um tipo de despesa. Ela não calcula nem escreve a resposta."
+            },
+            {
+                "text": "A IA pode entender errado. Por isso, a resposta mostra em “Entendi assim” o que foi consultado. Se não era isso, pergunte de outro jeito."
+            },
+            {
+                "text": "Os números são os mesmos das outras páginas, com as mesmas regras. A resposta traz um link para você conferir."
+            }
+        ]
+    },
+    {
         "id": "privacidade",
         "title": "Privacidade",
         "entries": [
             {
                 "text": "O site não tem cadastro, anúncios nem ferramentas de estatística. O tema escolhido fica só no seu navegador. A hospedagem pode usar cookies técnicos de segurança, chamados `__cf_bm` e `_cfuvid`. As fotos são carregadas do site da Câmara."
+            },
+            {
+                "asks": true,
+                "text": "Quando você escreve uma pergunta, o texto é enviado à Anthropic, uma empresa de inteligência artificial dos Estados Unidos, só para ser interpretado. O Cota Aberta não guarda o texto. A Anthropic informa que apaga esses dados em até 30 dias, salvo exceções das regras dela, como uso indevido. Guardamos apenas quantas perguntas foram feitas, se foram entendidas e, por até um dia, a interpretação, sem ligação com quem perguntou. Não escreva dados pessoais."
+            },
+            {
+                "asks": true,
+                "text": "Prazos da Anthropic, em inglês",
+                "url": "https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data"
             }
         ]
     },

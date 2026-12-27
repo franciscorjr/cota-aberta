@@ -242,6 +242,15 @@ Rótulo sempre visível acima do campo, sem texto de exemplo. 48 px de altura, b
 
 Enquanto a resposta não chega, a escolha e o texto ficam no campo. Depois de 300 ms aparece "Buscando..." embaixo dele, e uma falha aparece no mesmo lugar (`VisitStatus`).
 
+### Conversation
+
+A página Perguntar. A pergunta (`h2`) fica à direita, em um balão `tint` de até 85% da largura, com cantos de 14 px e o de baixo, à direita, de 3 px. A resposta (`Answer`) fica solta na página, sem balão, nesta ordem: "Entendi assim", frase principal, lista ou barras, observações, botão de conferência e continuações.
+
+- **Exemplos:** botões `tint` de 56 px. **Escolha de nome:** contorno `tx` de 56 px, com partido e estado embaixo. **Continuações** (`button-text`): parecem links, em `ac`, com 44 px.
+- **Campo** (`QuestionField`): preso ao pé da tela, com linha `line` em cima, borda de 2 px em `tx` e o botão principal dentro. Em tela baixa ou com letra grande, volta para o lugar dele. Segue a regra dos outros campos: rótulo em cima, sem texto de exemplo.
+- **Links da resposta:** sempre em outra aba, com `ExternalLink`, porque a conversa some ao sair da página.
+- Recusa, erro e limite têm a aparência de qualquer resposta, sem ícone nem cor de alerta.
+
 ### Quota Bar
 
 Percentual da cota-base (`QuotaBar`), no Ranking, no Perfil e no Comparador. Vai de 0% a 150%, igual para todos, com 8 px, ou 14 px nos painéis. Preenchimento `ac`. Uma linha em `tx` marca 100%, a dois terços da largura, com 3 px a mais em cima e embaixo e uma borda fina na cor do fundo. Abaixo de 0% fica vazia e acima de 150% fica cheia: o número ao lado mostra o valor real. É ignorada por leitores de tela, porque o número diz o mesmo.
@@ -273,7 +282,7 @@ Perguntas que abrem a resposta, com `details`. Funcionam sem JavaScript.
 
 ### Navigation
 
-Nome do site, quatro links e troca de tema. A página atual tem sublinhado. No celular, os links ficam atrás de "Abrir menu", com texto ao lado do ícone.
+Nome do site, cinco links e troca de tema. "Perguntar" só aparece com as perguntas ligadas, e com ele o Início ganha "Ou faça uma pergunta", com um ícone de balão, abaixo da busca. A página atual tem sublinhado. No celular, os links ficam atrás de "Abrir menu", com texto ao lado do ícone.
 
 ## Do's and Don'ts
 

@@ -27,6 +27,8 @@ interface QuotaTable {
 interface Props {
     settledAfterDays: number;
     minExerciseDays: number;
+    /** Whether the site answers questions. */
+    explainsQuestions: boolean;
     example: Example | null;
     quotas: QuotaTable;
     contact: { email: string; owner: string | null } | null;
@@ -37,10 +39,12 @@ interface Entry {
     term?: string;
     text: string;
     url?: string;
+    /** Only shown while the site answers questions. */
+    asks?: boolean;
 }
 
 /** The same file gives its texts to whoever asks for the rules through the MCP server. */
-const SECTIONS: { id: string; title: string; entries: Entry[] }[] = methodology;
+const SECTIONS: { id: string; title: string; asks?: boolean; entries: Entry[] }[] = methodology;
 
 const entriesOf = (id: string) => SECTIONS.find((section) => section.id === id)?.entries ?? [];
 
@@ -174,12 +178,15 @@ export default function Methodology(props: Props) {
             .replace('{settledAfterDays}', String(props.settledAfterDays))
             .replace('{minExerciseDays}', String(props.minExerciseDays))
             .replace('{overQuota}', OVER_QUOTA);
+    const isShown = ({ asks = false }: { asks?: boolean }) => props.explainsQuestions || !asks;
     const paragraphs = (id: string) =>
-        entriesOf(id).map(({ text }) => (
-            <p key={text} className="[&+&]:mt-3">
-                {withCode(fill(text))}
-            </p>
-        ));
+        entriesOf(id)
+            .filter(isShown)
+            .map(({ text, url }) => (
+                <p key={text} className="[&+&]:mt-3">
+                    {url ? <ExternalLink href={url}>{text}</ExternalLink> : withCode(fill(text))}
+                </p>
+            ));
     const [quotaReason, quotaStart] = entriesOf('cota-base');
 
     return (
@@ -190,7 +197,7 @@ export default function Methodology(props: Props) {
                         Nesta página
                     </p>
                     <ul>
-                        {SECTIONS.map(({ id, title }) => (
+                        {SECTIONS.filter(isShown).map(({ id, title }) => (
                             <li key={id}>
                                 <a href={`#${id}`} className="flex min-h-10 items-center text-[0.9375rem]">
                                     {title}
@@ -241,6 +248,7 @@ export default function Methodology(props: Props) {
                             ))}
                         </ul>
                     </Section>
+                    {props.explainsQuestions && <Section id="perguntas">{paragraphs('perguntas')}</Section>}
                     <Section id="privacidade">{paragraphs('privacidade')}</Section>
                     <Section id="correcao">
                         {paragraphs('correcao')}

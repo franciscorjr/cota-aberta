@@ -19,6 +19,7 @@ Se esta especificação e a metodologia divergirem, pare e pergunte. Não escolh
 - Deputados federais da 57ª legislatura (1º/2/2023 a 31/1/2027) e da 58ª (1º/2/2027 a 31/1/2031).
 - Início, perfil, ranking, comparador, fornecedor, metodologia e compartilhamento.
 - Ranking e despesas por intervalo de meses, e um servidor MCP público, só de leitura, para outras IAs consultarem os mesmos dados.
+- Perguntas em português, em `/perguntar`. Uma IA só interpreta a pergunta. Começa desligado (`ASK_MODE`).
 - Celular e computador, tema claro e escuro.
 
 **Não entra**
@@ -26,7 +27,6 @@ Se esta especificação e a metodologia divergirem, pare e pergunte. Não escolh
 - Senado, salário, verba de gabinete e emendas.
 - Contas de usuário, comentários e notas para deputados.
 - Ranking de partidos. O percentual da cota-base em um intervalo de meses (seção 5.5).
-- Perguntas em português dentro do site (o chat). Foram adiadas: ver a fase 6.
 - Página ou busca de pessoas físicas, assessores e passageiros.
 
 **Regras que valem para todo o código**
@@ -48,6 +48,7 @@ Se esta especificação e a metodologia divergirem, pare e pergunte. Não escolh
 | Cache | Postgres no início, Valkey no lançamento |
 | Fila | Fila gerenciada Flex na nuvem, `database` local |
 | Arquivos | Object Storage do Laravel Cloud |
+| IA das perguntas | API da Anthropic, com `laravel::http::client`. Modelo em `ASK_MODEL`, hoje o Claude Haiku 5.5 |
 | Hospedagem | Laravel Cloud, us-east-1, plano Starter. Sem outra CDN |
 
 O Laravel Rust ainda está na série 0.x. Antes de usar uma API do framework, confira a documentação da versão fixada. Comentários de código sempre em inglês.
@@ -287,6 +288,8 @@ Dinheiro sempre em centavos, `BIGINT`. Datas em UTC, exibidas no horário de Bra
 | `category_months` | por versão: uso por mês e categoria |
 | `suppliers` | por versão: CNPJ, nome mais recente e outros nomes |
 | `supplier_totals` | por versão: valor por CNPJ, deputado, legislatura, ano e categoria |
+| `question_usage` | por dia, consulta e resultado: quantidade de perguntas, tokens e tempo. Nada diz quem perguntou nem o quê |
+| `question_budgets` | quanto de um dia ou de um mês já foi usado dos limites das perguntas |
 | `changes` | valores que mudaram entre duas versões |
 
 Decisões:
@@ -358,7 +361,7 @@ Três regras:
 | Imagem do cartão | A URL, com `{marca}` | 1 ano, no navegador e na borda |
 
 - Requisição com `X-Inertia` recebe JSON e nunca usa o cache de HTML.
-- `{build}` evita HTML que aponta para arquivos de um deploy antigo. Inclui `APP_URL`, que aparece nos metadados.
+- `{build}` evita HTML que aponta para arquivos de um deploy antigo. Inclui `APP_URL`, que aparece nos metadados, e `ASK_MODE`, que decide se há link para as perguntas.
 - O perfil com `periodo` válido na URL tem entrada própria, mesmo no período padrão. O Inertia mostra na barra a URL gravada no HTML; com uma entrada só, o `periodo` do link compartilhado sumiria.
 - `{execucao}` é a última que terminou como `published` ou `unchanged`. Assim, a data da última verificação nunca fica velha.
 - São guardados a página inicial sem busca, a metodologia, o perfil e o ranking com no máximo um filtro. O ranking com nome ou com intervalo de meses nunca é guardado, nem em HTML nem em dados: são cerca de 900 intervalos. A página de despesas, a busca, o comparador, o fornecedor e as combinações de filtros são gerados a cada visita.
@@ -366,6 +369,7 @@ Três regras:
 - Página sem HTML do SSR **não é guardada**. Isso acontece quando o SSR falha.
 - Uma trava por chave impede que muitas visitas gerem a mesma página juntas.
 - HTML responde com `Cache-Control: private, no-cache`.
+- `/perguntar` nunca é guardada e responde com `no-store`. A interpretação de uma pergunta fica no cache por até 1 dia, com um HMAC como chave.
 - As páginas públicas não abrem sessão nem gravam cookie.
 
 ## 10. Páginas
@@ -382,6 +386,7 @@ Três regras:
 | `/deputados/{id}-{nome}/compartilhar` | Cartão e botões |
 | `/cartoes/{marca}/{id}/{periodo}/{formato}.png` | Imagem do cartão, nos formatos `cartao` (1080 × 1350) e `previa` (1200 × 630) |
 | `/cartoes/{marca}/site.png` | Imagem das outras páginas, 1200 × 630 |
+| `/perguntar` | Perguntas em português, descritas abaixo. `GET` abre a página e `POST` responde. Só existe com `ASK_MODE` em `preview` ou `on`, com `noindex` |
 | `POST /mcp` | Servidor MCP, descrito abaixo |
 | `/up` | Verificação de saúde |
 
@@ -416,6 +421,19 @@ Três regras:
 - `Host` e `Origin` são conferidos com `APP_URL`. O corpo tem até 64 KB. Depois de 10 segundos, a resposta pede para tentar de novo.
 - **Limite por visitante:** 60 pedidos por minuto e 1.000 por dia, repostos aos poucos. Acima disso, 429 com `Retry-After`.
 - `MCP_ENABLED=false` faz a rota responder 404.
+
+### Perguntas
+
+`/perguntar`, detalhada em `phases/phase-6-chat.md`. **A IA só interpreta a pergunta:** ela escolhe uma consulta e os filtros. Quem consulta o banco e escreve a resposta é o nosso código, em `src/services/ask/`, com os mesmos serviços das páginas e do MCP.
+
+- **`ASK_MODE`:** `off` (padrão, 404), `preview` (funciona sem nenhum link) e `on` (com "Perguntar" no menu e "Ou faça uma pergunta" no Início).
+- **O que a IA devolve não é confiável.** Nome ou fornecedor que não está na pergunta nem na consulta anterior é descartado, e todo filtro passa pela validação.
+- **Busca de nomes:** primeiro, pessoas que têm todas as palavras inteiras. Só sem nenhuma, palavras que começam com o que foi escrito. Nunca no meio de uma palavra.
+- **Período padrão:** o de cada tela. Quando ele muda conforme a pessoa ou a empresa, a resposta diz qual foi usado. Uma comparação tem um período só.
+- **Erros:** "Não entendi" vale só para problema na pergunta. Falha nossa ou da API, demora e limite do site mostram que as perguntas estão indisponíveis, e o que foi escrito volta para o campo.
+- **Limites:** por visitante, 5 perguntas com IA por minuto e 30 por dia, e 60 pedidos por minuto no total. Do site inteiro, `ASK_DAILY_LIMIT` por dia e `ASK_MONTHLY_BUDGET_CENTS` por mês, em `question_budgets`. Cada processo faz até 4 chamadas ao mesmo tempo. Exemplos, continuações e escolha de nome não usam a IA.
+- **A conversa fica só na memória da página**, com até 15 perguntas. Sem JavaScript, o formulário abre a página com uma resposta.
+- `questions:usage` mostra o uso e o custo do mês. `questions:evaluate` mede os acertos com a API de verdade, gasta dinheiro e só roda à mão.
 
 ### Tema
 
@@ -459,6 +477,8 @@ O botão fica em todas as páginas e a escolha vai para o `localStorage`. Na pri
 - A aplicação não grava cookies. A hospedagem pode gravar `__cf_bm` e `_cfuvid`, técnicos, de segurança.
 - O responsável e o e-mail de contato vêm de `SITE_OWNER` e `CONTACT_EMAIL`, que podem ficar vazios até o lançamento.
 - Segredos ficam nas variáveis do Laravel Cloud, nunca no Git.
+- **Perguntas:** o texto vai para a API da Anthropic e não é gravado no banco, no cache nem nos logs. Guardamos só contagens por dia e, por até 1 dia, a interpretação, sem ligação com quem perguntou. Texto que parece ter CPF, telefone ou e-mail não é enviado. Os logs trazem só o tipo do problema. O visitante é o mesmo tipo de código diário do MCP.
+- O `POST /perguntar` só aceita pedidos da mesma origem, por `Origin` e `Sec-Fetch-Site`, sem cookie. O navegador nunca fala com a Anthropic.
 - **MCP:** nenhum log guarda os parâmetros enviados. O visitante é um código que muda todo dia, feito com HMAC do IP e de `APP_KEY`, e o IP não é gravado. O IPv6 conta pelo bloco /64. O IP vem do último endereço de `X-Forwarded-For` que não é do proxy, e isso ainda precisa ser confirmado na nuvem.
 
 ### Cabeçalhos das páginas
@@ -590,7 +610,7 @@ Pronto quando a imagem do cartão é gerada, a prévia aparece no WhatsApp e os 
 
 Pronto quando os números de `reference_ranges.csv` conferem, e a mesma pergunta tem a mesma resposta no ranking e no MCP, a partir da nuvem.
 
-A **parte B, as perguntas em português dentro do site, foi adiada em 26/12/2026.** O desenho continua em `phases/phase-6.md`, e as perguntas de teste em `tests/fixtures/questions.jsonl`.
+A **parte B, as perguntas em português dentro do site,** está em `phases/phase-6-chat.md`, que substitui a parte B de `phases/phase-6.md`. Fica desligada até `questions:evaluate` atingir as metas com a API de verdade.
 
 A etapa visual, com as melhorias do diagnóstico de 27/12/2026, está em `phases/phase-6-visual.md`.
 
@@ -620,6 +640,8 @@ A etapa visual, com as melhorias do diagnóstico de 27/12/2026, está em `phases
 | CSVs da Câmara sem os tipos 998 e 996 em 24/12/2026: importar de novo quando voltarem, sem aceitar a variação | Dados novos |
 | Prazo de 5 dias úteis para correções | Lançamento |
 | Confirmar na nuvem o endereço IP que o limite do MCP usa, e se a proteção contra robôs aceita clientes do MCP | Divulgar o MCP |
+| Medir as perguntas com a API de verdade, inclusive o tempo da primeira chamada do dia, hoje com limite de 8 segundos | Ligar as perguntas |
+| Revisão de advogado: envio das perguntas a uma empresa dos Estados Unidos | Ligar as perguntas |
 | Revisão de advogado: LGPD, direito de resposta e linguagem | Lançamento |
 | Revisão de advogado: a busca de fornecedores do MCP pelo nome encontra CNPJs que levam o nome de uma pessoa, sem CPF, quando pelo menos 20 deputados pagaram. A regra foi mantida em 26/12/2026 | Lançamento |
 | Conferir automaticamente todos os deputados com a página oficial | Lançamento |

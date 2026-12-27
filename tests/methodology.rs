@@ -1,3 +1,6 @@
+mod support;
+
+use app::services::questions::methodology::{ExplainSubject, explain};
 use laravel::testing::prelude::*;
 use laravel::{Application, db};
 use serde_json::Value;
@@ -76,4 +79,39 @@ async fn the_contact_comes_from_the_configuration(app: Application) {
         "contact",
         json!({ "email": "contato@example.com", "owner": "Pessoa Inventada" }),
     );
+}
+
+#[tokio::test]
+async fn the_questions_are_explained_only_while_the_site_answers_them() {
+    for (mode, is_explained) in [("off", false), ("preview", true), ("on", true)] {
+        let app = app::testing::configure().with_env("ASK_MODE", mode).create();
+        app.get(PAGE)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("explainsQuestions", is_explained);
+    }
+}
+
+#[tokio::test]
+async fn the_privacy_text_speaks_of_the_questions_only_while_they_are_answered() {
+    for (mode, texts) in [("off", 1), ("preview", 3), ("on", 3)] {
+        let app = app::testing::configure().with_env("ASK_MODE", mode).create();
+        let texts_of = async |subject: &str| {
+            let subject = ExplainSubject {
+                assunto: subject.into(),
+            };
+
+            explain(subject).await.ok().unwrap().resposta.textos
+        };
+        let privacy = app
+            .scope(async || {
+                support::publish_empty().await;
+                texts_of("privacidade").await
+            })
+            .await;
+
+        assert_eq!(privacy.len(), texts, "{mode}");
+        assert_eq!(privacy.iter().any(|text| text.contains("Anthropic")), mode != "off");
+    }
 }

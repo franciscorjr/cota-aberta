@@ -6,6 +6,8 @@ use cota_core::ranking::MIN_EXERCISE_DAYS;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::config::ask::Mode;
+
 use super::{Answer, Context, Result, question};
 
 const METHODOLOGY: &str = include_str!("../../../resources/methodology.json");
@@ -40,6 +42,9 @@ struct Entry {
     term: Option<String>,
     text: String,
     url: Option<String>,
+    /// Only while the site answers questions.
+    #[serde(default)]
+    asks: bool,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -76,14 +81,19 @@ pub async fn explain(input: ExplainSubject) -> Result<Answer<Explanation>> {
         .ok_or_else(|| laravel::Error::msg(format!("the methodology has no part {id}")))?;
     let proof = context.proof("Metodologia", &format!("/metodologia#{id}"));
 
-    Ok(context.answer(explanation(section, subject), None, Vec::new(), vec![proof]))
+    Ok(context.answer(
+        explanation(section, subject, Mode::current()),
+        None,
+        Vec::new(),
+        vec![proof],
+    ))
 }
 
 fn sections() -> laravel::Result<Vec<Section>> {
     Ok(serde_json::from_str(METHODOLOGY)?)
 }
 
-fn explanation(section: Section, subject: &str) -> Explanation {
+fn explanation(section: Section, subject: &str, mode: Mode) -> Explanation {
     let alone = section
         .entries
         .iter()
@@ -94,6 +104,7 @@ fn explanation(section: Section, subject: &str) -> Explanation {
         textos: section
             .entries
             .into_iter()
+            .filter(|entry| mode.answers() || !entry.asks)
             .filter(|entry| !alone || entry.topic.as_deref() == Some(subject))
             .map(|entry| {
                 let text = fill(&entry.text);
@@ -130,7 +141,7 @@ mod tests {
                 .into_iter()
                 .find(|section| section.id == id)
                 .unwrap();
-            let explanation = explanation(section, subject);
+            let explanation = explanation(section, subject, Mode::On);
 
             assert!(!explanation.textos.is_empty(), "{subject}");
             assert!(
@@ -147,7 +158,7 @@ mod tests {
             .into_iter()
             .find(|section| section.id == "casos")
             .unwrap();
-        let explanation = explanation(casos, "acima-de-100");
+        let explanation = explanation(casos, "acima-de-100", Mode::Off);
 
         assert_eq!(explanation.textos, [format!("Uso acima de 100%: {OVER_QUOTA}")]);
     }

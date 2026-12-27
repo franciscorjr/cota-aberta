@@ -6,6 +6,7 @@ use laravel::head;
 use laravel::inertia::{self, Page, props};
 use serde_json::json;
 
+use crate::config::ask::Mode;
 use crate::config::site::Site;
 use crate::http::middleware::CANONICAL_URL;
 use crate::services::site::methodology;
@@ -31,6 +32,8 @@ pub async fn show(site: Section<Site>) -> laravel::Result<Page> {
         props! {
             settledAfterDays => SETTLED_AFTER_DAYS,
             minExerciseDays => MIN_EXERCISE_DAYS,
+            // They are explained even when no page links to them...
+            explainsQuestions => Mode::current().answers(),
             example => example,
             quotas => quotas,
             contact => site
