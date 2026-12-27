@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import CopyLink from '../components/CopyLink';
 import Layout from '../components/Layout';
 import PeriodPicker from '../components/PeriodPicker';
+import QuotaBar from '../components/QuotaBar';
 import SearchField from '../components/SearchField';
 import SearchResults, { type Results } from '../components/SearchResults';
 import UsageBar from '../components/UsageBar';
@@ -160,7 +161,7 @@ function Shares({ deputies, period }: { deputies: Deputy[]; period: PeriodChoice
                         </div>
                         {usage ? (
                             <div className="mt-2">
-                                <UsageBar share={usage.share} large />
+                                <QuotaBar share={usage.share} large />
                             </div>
                         ) : (
                             <p className="mt-2">{STATUS_TEXT[status]}</p>

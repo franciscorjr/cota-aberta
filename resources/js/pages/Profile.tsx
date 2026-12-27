@@ -7,7 +7,7 @@ import ExpenseRow, { documentText, SupplierName, type Expense } from '../compone
 import ExternalLink from '../components/ExternalLink';
 import Layout from '../components/Layout';
 import PeriodPicker from '../components/PeriodPicker';
-import UsageBar from '../components/UsageBar';
+import QuotaBar, { QuotaScale } from '../components/QuotaBar';
 import UsageChart, { type Bar } from '../components/UsageChart';
 import { integer, money, percent, settledText } from '../lib/format';
 import { NOT_A_JUDGEMENT, OVER_QUOTA } from '../lib/texts';
@@ -110,7 +110,10 @@ function Summary({ usage, period, status, usedCents, ofState, roles, periodsInOf
                         </div>
                         <div className="mt-1.5 text-lg font-semibold">da cota-base {ofState}</div>
                     </div>
-                    <UsageBar share={usage.share} large />
+                    <div>
+                        <QuotaBar share={usage.share} large />
+                        <QuotaScale />
+                    </div>
                     <p>
                         Usou <strong>{money(usage.usedCents)}</strong> de uma cota-base de {money(usage.baseQuotaCents)}
                         .

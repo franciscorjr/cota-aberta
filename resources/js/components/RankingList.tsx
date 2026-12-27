@@ -1,7 +1,8 @@
 import { Link } from '@inertiajs/react';
 
 import { money, percent } from '../lib/format';
-import UsageBar from './UsageBar';
+import { QUOTA_LINE } from '../lib/quota';
+import QuotaBar from './QuotaBar';
 
 export type Measure = 'percentual' | 'total' | 'media';
 
@@ -44,7 +45,12 @@ function Table({ deputies, measure, expense }: Props) {
                     </th>
                     {hasShares && (
                         <th scope="col" className={`${head} w-[22%] pr-3 text-left`}>
-                            % da cota-base
+                            <span className="block pb-1">% da cota-base</span>
+                            <span aria-hidden="true" className="relative block h-5 font-medium text-tx2">
+                                <span className="absolute -translate-x-1/2" style={{ left: `${QUOTA_LINE}%` }}>
+                                    100%
+                                </span>
+                            </span>
                         </th>
                     )}
                     <th scope="col" className={`${head} w-[20%] text-right`}>
@@ -75,7 +81,7 @@ function Table({ deputies, measure, expense }: Props) {
                         {deputy.share !== null && (
                             <td className={`${cell} pr-3`}>
                                 <div className={`mb-1.5 ${weight('percentual')}`}>{percent(deputy.share)}</div>
-                                <UsageBar share={deputy.share} />
+                                <QuotaBar share={deputy.share} />
                             </td>
                         )}
                         <td className={`${cell} pl-3 text-right text-[0.9375rem] whitespace-nowrap ${weight('total')}`}>
@@ -127,7 +133,7 @@ function List({ deputies, measure, expense }: Props) {
                         <div className="mb-2 text-sm text-tx3">
                             {deputy.party}, {deputy.state}
                         </div>
-                        {deputy.share !== null && <UsageBar share={deputy.share} />}
+                        {deputy.share !== null && <QuotaBar share={deputy.share} />}
                         <div className="mt-2 text-sm text-tx2">
                             {others.map((other) => (
                                 <div key={other}>{texts(deputy)[other]}</div>
