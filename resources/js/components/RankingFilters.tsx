@@ -14,6 +14,7 @@ export interface Filters {
     states: Choice[];
     parties: Choice[];
     expenses: Choice[];
+    /** Counts the order too, when it is not the default one. */
     filterCount: number;
     clearUrl: string | null;
 }
@@ -39,7 +40,6 @@ export default function RankingFilters({ filters }: { filters: Filters }) {
                 onChange={setName}
                 answered={answeredName}
             />
-            <ChoiceSelect label="Ordenar por" choices={filters.measures} />
             <button
                 type="button"
                 aria-expanded={isOpen}
@@ -47,10 +47,11 @@ export default function RankingFilters({ filters }: { filters: Filters }) {
                 onClick={() => setIsOpen(!isOpen)}
                 className="flex min-h-11 items-center justify-between gap-3 text-left font-bold text-ac wide:hidden"
             >
-                <span>Filtrar por estado, partido ou despesa{filterCount > 0 && ` (${filterCount})`}</span>
+                <span>Mais filtros e ordem{filterCount > 0 && ` (${filterCount})`}</span>
                 <Chevron className={isOpen ? 'rotate-180' : ''} />
             </button>
             <div id="filtros" className={`flex-col gap-3.5 wide:flex ${isOpen ? 'flex' : 'hidden'}`}>
+                <ChoiceSelect label="Ordenar por" choices={filters.measures} />
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2.5">
                     <ChoiceSelect label="Estado" choices={filters.states} />
                     <ChoiceSelect label="Partido" choices={filters.parties} />

@@ -223,6 +223,13 @@ impl Timeline {
         }
     }
 
+    /// How many days the settled months of a period have.
+    #[must_use]
+    pub fn settled_days(&self, span: impl Into<Span>) -> Option<i64> {
+        self.settled(span)
+            .map(|(first, last)| period::days_between(first, last))
+    }
+
     /// The months of a period that have started, some of which may still be partial.
     #[must_use]
     pub fn started(&self, span: impl Into<Span>) -> (Month, Month) {

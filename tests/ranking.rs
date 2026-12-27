@@ -641,3 +641,48 @@ async fn the_total_never_looks_like_the_one_of_a_group(app: Application) -> lara
 
     Ok(())
 }
+
+#[laravel::test]
+async fn whoever_was_in_office_for_a_part_of_the_period_has_the_days(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_two(&app).await;
+
+    // Until August of 2024, the mandate has 578 days.
+    for (query, period_days) in [
+        ("periodo=2023", 334),
+        ("periodo=57", 578),
+        ("de=2023-02&ate=2023-06", 150),
+    ] {
+        for (name, days) in [("ana", period_days), ("bruno", 140)] {
+            app.get(format!("/ranking?{query}&nome={name}"))
+                .await
+                .assert_inertia()
+                .equals("periodDays", period_days)
+                .has_count("deputies", 1)
+                .equals("deputies.0.exerciseDays", days);
+        }
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_button_of_the_filters_counts_the_order(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_two(&app).await;
+
+    for (query, count) in [
+        ("periodo=2023", 0),
+        ("ordem=total", 1),
+        ("ordem=media&uf=SP", 2),
+        // The total is the default one in a range.
+        ("de=2023-05&ate=2023-06&ordem=total", 0),
+    ] {
+        app.get(format!("/ranking?{query}"))
+            .await
+            .assert_inertia()
+            .equals("filterCount", count);
+    }
+
+    Ok(())
+}

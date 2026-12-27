@@ -63,6 +63,15 @@ export function monthName(month: number): string {
     return MONTHS[month - 1];
 }
 
+/** Says how long someone was in office, only when it wasn't the whole period. */
+export function partOfPeriod(days: number, periodDays: number | null): string | null {
+    if (periodDays === null || days >= periodDays) {
+        return null;
+    }
+
+    return `Ficou ${integer(days)} de ${integer(periodDays)} dias no cargo`;
+}
+
 /** Says which months of a period its totals are made of. */
 export function settledText({ isClosed, settledUntil, cut }: PeriodChoices): string {
     if (cut) {

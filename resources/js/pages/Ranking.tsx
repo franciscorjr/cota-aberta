@@ -9,7 +9,7 @@ import RankingFilters, { type Filters } from '../components/RankingFilters';
 import RankingList, { type Measure, type RankedDeputy } from '../components/RankingList';
 import UnrankedList, { type Unranked } from '../components/UnrankedList';
 import { integer, money, settledText } from '../lib/format';
-import { NOT_A_JUDGEMENT, OVER_QUOTA } from '../lib/texts';
+import { NOT_A_JUDGEMENT } from '../lib/texts';
 import type { Choice, MonthChoices, PeriodChoices } from '../lib/types';
 
 interface Props extends Filters {
@@ -36,6 +36,8 @@ interface Props extends Filters {
     /** What every deputy used, compared or not. Missing with a state, a party or a name. */
     totalCents: number | null;
     minExerciseDays: number;
+    /** How many days the settled months have. */
+    periodDays: number | null;
 }
 
 /** The common minimum, of which a shorter range needs every day. */
@@ -65,11 +67,13 @@ export default function Ranking(props: Props) {
                                 Ranking da cota parlamentar
                             </h1>
                             <p className="mt-2 text-tx2">
-                                Compara quanto cada deputado usou. Não avalia a qualidade do mandato.
+                                {noShare
+                                    ? 'Compara quanto cada deputado usou. Não avalia a qualidade do mandato.'
+                                    : 'Compara o uso com a cota-base, o valor que a Câmara define para cada estado. Não avalia o mandato.'}
                             </p>
-                            <p className="mt-3.5 rounded-md bg-soft px-3.5 py-3 text-[0.9375rem]">
-                                {noShare ?? OVER_QUOTA}
-                            </p>
+                            {noShare && (
+                                <p className="mt-3.5 rounded-md bg-soft px-3.5 py-3 text-[0.9375rem]">{noShare}</p>
+                            )}
                         </div>
                         <div className="flex flex-col gap-1">
                             <PeriodPicker period={period} />
@@ -126,16 +130,15 @@ export default function Ranking(props: Props) {
                                     {!noShare && ' O percentual é esse valor dividido pela cota-base inteira.'}
                                 </p>
                             )}
-                            {props.totalCents !== null && (
-                                <p className="mt-3 border-y border-line py-3">
-                                    Total de todos os deputados do período{kind && `, com ${kind}`}:{' '}
-                                    <strong className="whitespace-nowrap">{money(props.totalCents)}</strong>
-                                    <span className="block text-sm text-tx2">
-                                        Inclui quem ficou fora da comparação.
-                                    </span>
-                                </p>
-                            )}
                         </div>
+                        {props.deputies.some(({ share }) => (share ?? 0) > 1000) && (
+                            <p className="mt-3 rounded-md bg-soft px-3.5 py-2.5 text-[0.9375rem]">
+                                Passar de 100% não indica irregularidade.{' '}
+                                <a href="#acima-de-100" className="inline-block">
+                                    Entenda como acontece
+                                </a>
+                            </p>
+                        )}
                         {props.above.length > 0 && (
                             <ul className="mt-5 flex flex-col gap-3 rounded-md bg-soft p-5">
                                 {props.above.map((person) => (
@@ -151,7 +154,18 @@ export default function Ranking(props: Props) {
                             </ul>
                         )}
                         {props.deputies.length > 0 ? (
-                            <RankingList deputies={props.deputies} measure={props.measure} expense={expense} />
+                            <>
+                                <RankingList
+                                    deputies={props.deputies}
+                                    measure={props.measure}
+                                    expense={expense}
+                                    periodDays={props.periodDays}
+                                />
+                                <p className="mt-4 text-sm text-tx2">
+                                    {!noShare && 'A linha em cada barra marca 100% da cota-base. '}A posição usa o valor
+                                    exato, com mais casas do que a tela mostra.
+                                </p>
+                            </>
                         ) : (
                             (compared > 0 || props.name) &&
                             props.unranked.length === 0 && (
@@ -163,6 +177,17 @@ export default function Ranking(props: Props) {
                         )}
                         <UnrankedList people={props.unranked} minDays={minExerciseDays} />
                         <Pagination {...props} headingId="resultado" />
+                        <div aria-live="polite">
+                            {props.totalCents !== null && (
+                                <p className="mt-6 border-y border-line py-3">
+                                    Total de todos os deputados do período{kind && `, com ${kind}`}:{' '}
+                                    <strong className="whitespace-nowrap">{money(props.totalCents)}</strong>
+                                    <span className="block text-sm text-tx2">
+                                        Inclui quem ficou fora da comparação.
+                                    </span>
+                                </p>
+                            )}
+                        </div>
                     </section>
                     <section className="section-line">
                         <h2 className="section-title mb-2">Como ler o ranking</h2>

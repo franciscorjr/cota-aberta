@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 
-import { money, percent } from '../lib/format';
+import { money, partOfPeriod, percent } from '../lib/format';
 import { QUOTA_LINE } from '../lib/quota';
 import QuotaBar from './QuotaBar';
 
@@ -16,6 +16,7 @@ export interface RankedDeputy {
     share: number | null;
     usedCents: number;
     averageCents: number;
+    exerciseDays: number;
 }
 
 interface Props {
@@ -23,11 +24,25 @@ interface Props {
     measure: Measure;
     /** The kind of expense the amounts are made of, if not all of them. */
     expense: string | null;
+    /** How many days the settled months have. */
+    periodDays: number | null;
 }
 
-const isOver = (deputy: RankedDeputy) => (deputy.share ?? 0) > 1000;
+/** The party, the state and, for who left or came later, the days in office. */
+function Details({ deputy, periodDays }: { deputy: RankedDeputy; periodDays: number | null }) {
+    const part = partOfPeriod(deputy.exerciseDays, periodDays);
 
-function Table({ deputies, measure, expense }: Props) {
+    return (
+        <div className="text-sm">
+            <div className="text-tx3">
+                {deputy.party}, {deputy.state}
+            </div>
+            {part && <div className="font-bold">{part}</div>}
+        </div>
+    );
+}
+
+function Table({ deputies, measure, expense, periodDays }: Props) {
     const hasShares = deputies.some((deputy) => deputy.share !== null);
     const weight = (column: Measure) => (column === measure ? 'font-extrabold' : 'font-medium');
     const head = 'border-b-[1.5px] border-tx py-2.5 align-bottom text-sm';
@@ -69,14 +84,7 @@ function Table({ deputies, measure, expense }: Props) {
                             <Link href={deputy.url} className="font-bold">
                                 {deputy.name}
                             </Link>
-                            <div className="text-sm text-tx3">
-                                {deputy.party}, {deputy.state}
-                            </div>
-                            {isOver(deputy) && (
-                                <a href="#acima-de-100" className="text-[0.8125rem]">
-                                    Acima de 100%: entenda por quê
-                                </a>
-                            )}
+                            <Details deputy={deputy} periodDays={periodDays} />
                         </th>
                         {deputy.share !== null && (
                             <td className={`${cell} pr-3`}>
@@ -97,7 +105,7 @@ function Table({ deputies, measure, expense }: Props) {
     );
 }
 
-function List({ deputies, measure, expense }: Props) {
+function List({ deputies, measure, expense, periodDays }: Props) {
     const texts = (deputy: RankedDeputy): Record<Measure, string | null> => ({
         percentual: deputy.share === null ? null : `${percent(deputy.share)} da cota-base`,
         total: `${money(deputy.usedCents)} ${expense ? 'nesse tipo' : 'no total'}`,
@@ -130,8 +138,8 @@ function List({ deputies, measure, expense }: Props) {
                                 {main(deputy)}
                             </div>
                         </div>
-                        <div className="mb-2 text-sm text-tx3">
-                            {deputy.party}, {deputy.state}
+                        <div className="mb-2">
+                            <Details deputy={deputy} periodDays={periodDays} />
                         </div>
                         {deputy.share !== null && <QuotaBar share={deputy.share} />}
                         <div className="mt-2 text-sm text-tx2">
@@ -139,11 +147,6 @@ function List({ deputies, measure, expense }: Props) {
                                 <div key={other}>{texts(deputy)[other]}</div>
                             ))}
                         </div>
-                        {isOver(deputy) && (
-                            <a href="#acima-de-100" className="mt-2 inline-block py-1 text-sm font-semibold">
-                                Acima de 100%: entenda por quê
-                            </a>
-                        )}
                     </div>
                 </li>
             ))}

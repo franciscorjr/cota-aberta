@@ -232,7 +232,7 @@ impl RankingFilters {
             (
                 "ordem",
                 measure
-                    .filter(|_| self.measure != default_measure(self.span))
+                    .filter(|_| !self.has_default_measure())
                     .map(|(code, ..)| (*code).into()),
             ),
             (
@@ -247,6 +247,10 @@ impl RankingFilters {
             ("nome", self.name.clone()),
             ("pagina", (self.page > 1).then(|| self.page.to_string())),
         ]
+    }
+
+    pub fn has_default_measure(&self) -> bool {
+        self.measure == default_measure(self.span)
     }
 
     /// How many of the state, the party and the kind of expense are chosen.

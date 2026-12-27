@@ -100,7 +100,7 @@ pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
                 }),
             ),
             expense => filters.expense.map(|expense| expense.label),
-            filterCount => filters.count(),
+            filterCount => filters.count() + usize::from(!filters.has_default_measure()),
             name => filters.name.as_deref().unwrap_or_default(),
             otherFields => filters.fields_without_name(&timeline),
             clearUrl => (filters.count() > 0 || filters.name.is_some()).then(|| url(&|filters| {
@@ -118,6 +118,7 @@ pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
             unranked => &ranking.unranked,
             above => &ranking.above,
             minExerciseDays => min_days,
+            periodDays => timeline.settled_days(filters.span),
         },
     ))
 }

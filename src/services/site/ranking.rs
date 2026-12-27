@@ -25,6 +25,7 @@ pub struct Line {
     pub share: Option<i64>,
     pub used_cents: i64,
     pub average_cents: i64,
+    pub exercise_days: i64,
 }
 
 /// Someone with too few days in office to have a position.
@@ -137,6 +138,7 @@ pub fn build(people: &[Person], mut filters: RankingFilters, min_days: i64) -> R
             share: (!filters.span.is_range()).then(|| period_use.share_tenths().unwrap_or_default()),
             used_cents: period_use.used_cents,
             average_cents: period_use.monthly_average_cents().unwrap_or_default(),
+            exercise_days: person.exercise_days,
         })
         .collect();
 

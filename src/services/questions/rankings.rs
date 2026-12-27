@@ -333,6 +333,7 @@ mod tests {
                 share: None,
                 used_cents: 0,
                 average_cents: 0,
+                exercise_days: 0,
             })
             .collect()
     }
