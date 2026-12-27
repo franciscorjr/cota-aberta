@@ -97,10 +97,15 @@
     h2,
     h3 {
         overflow-wrap: break-word;
+        text-wrap: balance;
 
         @media (width < 18rem) {
             hyphens: auto;
         }
+    }
+
+    p {
+        text-wrap: pretty;
     }
 
     main a {
