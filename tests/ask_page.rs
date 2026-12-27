@@ -215,6 +215,54 @@ async fn a_form_gets_a_page_with_a_single_answer(app: Application) -> laravel::R
 }
 
 #[laravel::test(app = on)]
+async fn a_form_also_gets_the_options_of_another_kind(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_people(&app).await;
+
+    for (question, tool, fields, headline, option) in [
+        (
+            "quanto+a+Luciana+recebeu",
+            "fornecedor",
+            json!({"fornecedor": "Luciana"}),
+            "Não encontrei uma empresa com esse nome. Você quis dizer:",
+            "Luciana Amostra",
+        ),
+        (
+            "quanto+a+famosa+gastou",
+            "deputado",
+            json!({"nome": "famosa"}),
+            "Não encontrei uma pessoa com esse nome entre os deputados. Você quis dizer:",
+            "GRÁFICA FAMOSA",
+        ),
+    ] {
+        let _http = client::fake().with(API, chooses(tool, &fields));
+
+        send_form(&app, &format!("pergunta={question}"))
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("reply.kind", "message")
+            .equals("reply.headline", headline)
+            .satisfies("reply.choices", |choices: Vec<Value>| {
+                choices.len() == 1 && choices[0]["question"] == option
+            });
+    }
+
+    let _http = client::fake().with(API, chooses("comparar", &json!({"nomes": ["AAA", "Bahia"]})));
+    send_form(&app, "pergunta=AAA+ou+Bahia%3F")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("reply.kind", "message")
+        .equals("reply.links.0.url", "/ranking")
+        .satisfies("reply.texts", |texts: Vec<String>| {
+            texts[0].starts_with("Não comparamos partidos nem estados.")
+        });
+
+    Ok(())
+}
+
+#[laravel::test(app = on)]
 async fn html_and_instructions_are_only_text(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
     publish_people(&app).await;

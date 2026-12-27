@@ -661,3 +661,114 @@ async fn too_many_units_of_a_company_ask_for_the_cnpj(app: Application) -> larav
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_person_taken_for_a_company_is_only_offered(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_people(&app).await;
+    const OFFER: &str = "Não encontrei uma empresa com esse nome. Você quis dizer:";
+
+    let reply = answer("fornecedor", json!({"fornecedor": "quimera", "periodo": "2023"})).await;
+    assert_eq!((reply.kind, headline(&reply).as_str()), (Kind::Message, OFFER));
+    assert_eq!(questions(&reply), ["Ana Quimera", "Bruno Quimera"]);
+    assert_eq!(reply.choices[0].detail.as_deref(), Some("AAA, Amazonas"));
+    assert_eq!(reply.interpretation, None);
+    assert_eq!(
+        understood(&follow(&reply, "Bruno Quimera").await),
+        "Bruno Quimera, 2023"
+    );
+
+    // Not even a single one is answered directly, and the months aren't lost.
+    let months = json!({"fornecedor": "Luciana", "de": "2023-05", "ate": "2023-06"});
+    let reply = answer("fornecedor", months).await;
+    assert_eq!(headline(&reply), OFFER);
+    assert!(reply.rows.is_empty());
+    let reply = follow(&reply, "Luciana Amostra").await;
+    assert_eq!(understood(&reply), "Luciana Amostra, maio a junho de 2023");
+
+    let reply = answer("fornecedor", json!({"fornecedor": "Davi"})).await;
+    assert_eq!(
+        reply.texts,
+        [
+            "Não encontrei uma empresa com esse nome, mas há 6 pessoas com ele entre os deputados. Escreva o nome completo."
+        ]
+    );
+    for months in [json!({}), json!({"de": "2023-05", "ate": "2023-06"})] {
+        for supplier in ["Ninguém", "gráfica", "00.000.000/0001-91"] {
+            let mut fields = months.clone();
+            fields["fornecedor"] = json!(supplier);
+
+            assert_ne!(headline(&answer("fornecedor", fields).await), OFFER, "{supplier}");
+        }
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_company_taken_for_a_person_is_only_offered(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_people(&app).await;
+    const OFFER: &str = "Não encontrei uma pessoa com esse nome entre os deputados. Você quis dizer:";
+
+    let reply = answer("deputado", json!({"nome": "gráfica famosa", "periodo": "2023"})).await;
+    assert_eq!((reply.kind, headline(&reply).as_str()), (Kind::Message, OFFER));
+    assert_eq!(questions(&reply), ["GRÁFICA FAMOSA"]);
+    assert_eq!(
+        reply.choices[0].detail.as_deref(),
+        Some("CNPJ 33.444.555/0001-81, matriz")
+    );
+    assert_eq!(
+        understood(&follow(&reply, "GRÁFICA FAMOSA").await),
+        "GRÁFICA FAMOSA, 2023"
+    );
+
+    // A company has no months, and the answer to the option says so.
+    let months = json!({"nome": "gráfica", "de": "2023-05", "ate": "2023-06"});
+    let reply = answer("deputado", months).await;
+    assert_eq!(questions(&reply), ["GRÁFICA CONHECIDA LTDA", "GRÁFICA FAMOSA"]);
+    let reply = follow(&reply, "GRÁFICA FAMOSA").await;
+    assert!(reply.texts[0].contains("só pode ser visto por ano ou por mandato"));
+
+    // Only the ones that the search by name may show.
+    let reply = answer("deputado", json!({"nome": "gráfica pequena"})).await;
+    assert!(reply.choices.is_empty());
+    assert!(reply.texts[0].starts_with("Não encontrei esse nome entre os deputados"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn parties_and_states_are_not_compared(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_people(&app).await;
+
+    for names in [
+        json!(["AAA", "BBB"]),
+        json!(["aaa", "S.PART."]),
+        json!(["Amazonas", "ba"]),
+        json!(["São Paulo", "AAA", "Goias"]),
+        json!(["AM", "BA", "GO", "SP"]),
+    ] {
+        for period in ["2023", "2019"] {
+            let reply = answer("comparar", json!({"nomes": names, "periodo": period})).await;
+
+            assert!(
+                reply.texts[0].starts_with("Não comparamos partidos nem estados."),
+                "{names}"
+            );
+            assert_eq!(reply.links[0].url, "/ranking");
+        }
+    }
+    let reply = answer("comparar", json!({"nomes": ["Bruno", "AAA"], "periodo": "2023"})).await;
+    assert!(reply.texts[0].starts_with("Não encontrei o nome “AAA”"));
+    // Who was already chosen is a person.
+    let reply = answer(
+        "comparar",
+        json!({"nomes": ["Amazonas", "Bahia"], "ids": [ANA, BRUNO], "periodo": "2023"}),
+    )
+    .await;
+    assert_eq!(reply.kind, Kind::Answer);
+
+    Ok(())
+}

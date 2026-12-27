@@ -22,7 +22,7 @@ pub static TOOLS: LazyLock<Value> = LazyLock::new(|| {
             "ranking",
             "Compara os deputados entre si e os põe em ordem de uso da cota, no geral ou em um tipo de despesa. Serve \
              para achar os primeiros ou os últimos da lista, ou os que passaram da cota-base, também dentro de um estado \
-             ou partido. Não serve para somar um grupo nem para comparar partidos ou estados.",
+             ou partido. Nunca com o nome de uma pessoa. Não serve para somar um grupo nem para comparar partidos ou estados.",
             json!({
                 "periodo": period(), "de": first_month(), "ate": last_month(),
                 "medida": optional(
@@ -47,7 +47,7 @@ pub static TOOLS: LazyLock<Value> = LazyLock::new(|| {
         tool(
             "deputado",
             "Mostra os números de uma pessoa: total, percentual, posição, partido, tipos de despesa, fornecedores e \
-             notas. Serve para qualquer pergunta sobre a cota de um deputado citado pelo nome, ou só o nome dele. Não \
+             notas. Serve para qualquer pergunta sobre a cota de um deputado citado pelo nome, ou só o nome dele, inclusive o percentual, o limite e as empresas que ele pagou. Não \
              serve para julgar a pessoa nem para o que não é da cota.",
             json!({
                 "nome": {"type": "string", "description": "O nome como está na pergunta, sem título"},
@@ -56,7 +56,7 @@ pub static TOOLS: LazyLock<Value> = LazyLock::new(|| {
         ),
         tool(
             "comparar",
-            "Põe lado a lado duas ou três pessoas citadas pelo nome. Serve também para saber qual delas usou mais. Com \
+            "Põe lado a lado duas ou três pessoas citadas pelo nome, nunca partidos ou estados. Serve também para saber qual delas usou mais. Com \
              um nome só, ou com quatro ou mais, use falta_informacao.",
             json!({
                 "nomes": {
@@ -69,7 +69,7 @@ pub static TOOLS: LazyLock<Value> = LazyLock::new(|| {
         ),
         tool(
             "total",
-            "Soma o que todos os deputados juntos usaram, com a divisão por tipo de despesa. Serve para a \
+            "Soma o que todos os deputados juntos usaram, com a divisão por tipo de despesa, ou em um tipo só. Serve para a \
              soma da Câmara inteira e para o peso de cada tipo de despesa. Não serve para a soma de um partido ou de um \
              estado.",
             json!({"periodo": period(), "de": first_month(), "ate": last_month(), "despesa": expense()}),

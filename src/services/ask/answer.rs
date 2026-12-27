@@ -1,12 +1,15 @@
 //! Asks the shared questions and writes the answer with fixed sentences. The numbers are used as they
 //! come, already formatted: nothing is added up or rounded here.
 
+use std::collections::HashSet;
+
 use cota_core::card::{self, LESS_IS_NOT_BETTER, MORE_IS_NOT_WRONG, OVER_QUOTA};
 use cota_core::ranking::{Direction, Measure};
 use cota_core::supplier::{is_headquarters, readable, root};
 use cota_core::timeline::{Month, Period, Span, Timeline};
 
-use super::names::{Found, find};
+use super::interpretation::Comparison;
+use super::names::{Found, find, words};
 use super::reply::{Kind, Link, Part, Reply, Row, Suggestion};
 use super::validation::{Named, Query, RankingQuery, Rejection, settled};
 use crate::services::questions::deputies::{CompareDeputies, Use, UseOfDeputy, compare, use_of_deputy};
@@ -79,7 +82,7 @@ pub async fn answer(query: Query, version: &Version) -> Result<Reply> {
         Query::Comparison { people, span, expense } => site.comparison(people, span, expense).await,
         Query::Total { span, expense } => site.total(span, expense).await,
         Query::Supplier { supplier, period } => site.supplier(supplier, period).await,
-        Query::SupplierInMonths { supplier, around } => Ok(months_of_a_supplier(supplier, around)),
+        Query::SupplierInMonths { supplier, months } => site.supplier_in_months(supplier, months).await,
         Query::Explanation(subject) => explanation(subject).await,
         Query::Missing(what) => Ok(Reply::missing(what)),
         Query::Refusal(reason) => Ok(Reply::refusal(reason)),
@@ -272,6 +275,11 @@ impl Answers<'_> {
         let everyone = self.everyone().await?;
         let deputy = match self.person(&everyone, &person)? {
             Person::Found(deputy) => deputy,
+            Person::Unknown(Found::None) => {
+                let companies = self.companies_called(&person.name, span).await?;
+
+                return Ok(companies.unwrap_or_else(|| nobody("esse nome")));
+            }
             Person::Unknown(found) => {
                 return Ok(who(found, None, |deputy| Query::Deputy {
                     person: chosen(deputy),
@@ -595,8 +603,91 @@ impl Answers<'_> {
         })
     }
 
+    /// The site has no months of a company, but the name may be of a person.
+    async fn supplier_in_months(&self, text: String, months: Span) -> Result<Reply> {
+        if read_cnpj(&text).is_none()
+            && find(&self.companies().await?, &text, |company| &company.name) == Found::None
+            && let Some(reply) = self.people_called(&text, Some(months)).await?
+        {
+            return Ok(reply);
+        }
+
+        Ok(months_of_a_supplier(text, months.period()))
+    }
+
     /// The CNPJ of a company that other AIs also find by name, or the reply that asks which one it is.
     async fn company(&self, text: &str, period: Option<Period>) -> Result<std::result::Result<String, Reply>> {
+        let span = period.map(Into::into);
+
+        Ok(match find(&self.companies().await?, text, |company| &company.name) {
+            Found::One(company) => Ok(company.cnpj),
+            Found::Several(companies) => Err(Reply {
+                headline: Some(which_company(&companies)),
+                choices: company_choices(companies, span),
+                ..Reply::default()
+            }),
+            Found::TooMany(companies) => Err(Reply::message(too_many_companies(&companies))),
+            Found::None => Err(self.people_called(text, span).await?.unwrap_or_else(|| {
+                Reply::message(format!(
+                    "Não encontrei essa empresa. Pelo nome, só aparecem as que pelo menos {MIN_DEPUTIES} deputados \
+                     pagaram em um mesmo mandato. Para as outras, escreva o CNPJ completo."
+                ))
+            })),
+        })
+    }
+
+    /// Who the visitor may have meant with a name that no company has. Even a single one is only an
+    /// option, because the question seemed to be about something else.
+    async fn people_called(&self, text: &str, span: Option<Span>) -> Result<Option<Reply>> {
+        let deputies = match find(&self.everyone().await?, text, |deputy| &deputy.name) {
+            Found::None => return Ok(None),
+            Found::One(deputy) => vec![deputy],
+            Found::Several(deputies) => deputies,
+            Found::TooMany(deputies) => {
+                return Ok(Some(Reply::message(format!(
+                    "Não encontrei uma empresa com esse nome, mas há {} pessoas com ele entre os deputados. Escreva o \
+                     nome completo.",
+                    deputies.len()
+                ))));
+            }
+        };
+
+        Ok(Some(Reply {
+            headline: Some("Não encontrei uma empresa com esse nome. Você quis dizer:".into()),
+            choices: people_choices(&deputies, |deputy| Query::Deputy {
+                person: chosen(deputy),
+                span,
+                expense: None,
+            }),
+            ..Reply::default()
+        }))
+    }
+
+    /// The same with the companies, for a name that no person has.
+    async fn companies_called(&self, text: &str, span: Option<Span>) -> Result<Option<Reply>> {
+        const NOBODY: &str = "Não encontrei uma pessoa com esse nome entre os deputados.";
+
+        let companies = match find(&self.companies().await?, text, |company| &company.name) {
+            Found::None => return Ok(None),
+            Found::One(company) => vec![company],
+            Found::Several(companies) => companies,
+            Found::TooMany(companies) => {
+                return Ok(Some(Reply::message(format!(
+                    "{NOBODY} {}",
+                    too_many_companies(&companies)
+                ))));
+            }
+        };
+
+        Ok(Some(Reply {
+            headline: Some(format!("{NOBODY} Você quis dizer:")),
+            choices: company_choices(companies, span),
+            ..Reply::default()
+        }))
+    }
+
+    /// The ones that can be found by name, from who more deputies paid.
+    async fn companies(&self) -> Result<Vec<Searchable>> {
         let mut companies = supplier::searchable(self.version).await?;
         companies.sort_by_cached_key(|company| {
             (
@@ -606,48 +697,7 @@ impl Answers<'_> {
             )
         });
 
-        Ok(match find(&companies, text, |company| &company.name) {
-            Found::One(company) => Ok(company.cnpj),
-            Found::Several(companies) => Err(Reply {
-                headline: Some(which_company(&companies)),
-                choices: companies
-                    .into_iter()
-                    .filter_map(|company| {
-                        let unit = if is_headquarters(&company.cnpj) {
-                            "matriz"
-                        } else {
-                            "filial"
-                        };
-                        let detail = readable(&company.cnpj).map(|cnpj| format!("CNPJ {cnpj}, {unit}"));
-
-                        Some(Suggestion {
-                            question: company.name,
-                            detail,
-                            interpretation: Query::Supplier {
-                                supplier: company.cnpj,
-                                period,
-                            }
-                            .interpretation()?,
-                        })
-                    })
-                    .collect(),
-                ..Reply::default()
-            }),
-            Found::TooMany(companies) => {
-                let count = companies.len();
-
-                // More of the name wouldn't tell the units of a company apart...
-                Err(Reply::message(if is_one_company(&companies) {
-                    format!("Há {count} CNPJs com esse nome. Escreva o CNPJ completo.")
-                } else {
-                    format!("Há {count} empresas com esse nome. Escreva mais do nome, ou o CNPJ.")
-                }))
-            }
-            Found::None => Err(Reply::message(format!(
-                "Não encontrei essa empresa. Pelo nome, só aparecem as que pelo menos {MIN_DEPUTIES} deputados pagaram \
-                 em um mesmo mandato. Para as outras, escreva o CNPJ completo."
-            ))),
-        })
+        Ok(companies)
     }
 
     async fn everyone(&self) -> Result<Vec<Listed>> {
@@ -898,6 +948,50 @@ fn which_company(companies: &[Searchable]) -> String {
     }
 }
 
+fn too_many_companies(companies: &[Searchable]) -> String {
+    let count = companies.len();
+
+    // More of the name wouldn't tell the units of a company apart...
+    if is_one_company(companies) {
+        format!("Há {count} CNPJs com esse nome. Escreva o CNPJ completo.")
+    } else {
+        format!("Há {count} empresas com esse nome. Escreva mais do nome, ou o CNPJ.")
+    }
+}
+
+fn company_choices(companies: Vec<Searchable>, span: Option<Span>) -> Vec<Suggestion> {
+    companies
+        .into_iter()
+        .filter_map(|company| {
+            let unit = if is_headquarters(&company.cnpj) {
+                "matriz"
+            } else {
+                "filial"
+            };
+            let detail = readable(&company.cnpj).map(|cnpj| format!("CNPJ {cnpj}, {unit}"));
+
+            Some(Suggestion {
+                question: company.name,
+                detail,
+                interpretation: Query::supplier(company.cnpj, span).interpretation()?,
+            })
+        })
+        .collect()
+}
+
+fn people_choices(deputies: &[Listed], query: impl Fn(&Listed) -> Query) -> Vec<Suggestion> {
+    deputies
+        .iter()
+        .filter_map(|deputy| {
+            Some(Suggestion {
+                question: deputy.name.clone(),
+                detail: Some(mandate(&deputy.party, states::name(&deputy.state).unwrap_or_default())),
+                interpretation: query(deputy).interpretation()?,
+            })
+        })
+        .collect()
+}
+
 fn payers_text(used: &SupplierUse) -> Option<String> {
     match used.deputados_que_pagaram {
         0 => None,
@@ -950,26 +1044,44 @@ fn who(found: Found<Listed>, name: Option<&str>, query: impl Fn(&Listed) -> Quer
     match found {
         Found::Several(deputies) => Reply {
             headline: Some(format!("Há {} pessoas com {called}. Qual delas?", deputies.len())),
-            choices: deputies
-                .iter()
-                .filter_map(|deputy| {
-                    Some(Suggestion {
-                        question: deputy.name.clone(),
-                        detail: Some(mandate(&deputy.party, states::name(&deputy.state).unwrap_or_default())),
-                        interpretation: query(deputy).interpretation()?,
-                    })
-                })
-                .collect(),
+            choices: people_choices(&deputies, query),
             ..Reply::default()
         },
         Found::TooMany(deputies) => Reply::message(format!(
             "Há {} pessoas com {called}. Escreva o nome completo.",
             deputies.len()
         )),
-        Found::None | Found::One(_) => Reply::message(format!(
-            "Não encontrei {called} entre os deputados desde fevereiro de 2023. Confira a grafia."
-        )),
+        Found::None | Found::One(_) => nobody(&called),
     }
+}
+
+fn nobody(called: &str) -> Reply {
+    Reply::message(format!(
+        "Não encontrei {called} entre os deputados desde fevereiro de 2023. Confira a grafia."
+    ))
+}
+
+/// Whether a comparison only has parties and states, which the site doesn't compare. Who was already
+/// chosen is a person, whatever the name.
+pub async fn compares_groups(input: &Comparison, version: &Version) -> laravel::Result<bool> {
+    if input.nomes.is_empty() || input.ids.iter().any(Option::is_some) {
+        return Ok(false);
+    }
+    let same = |text: &str| words(text).concat();
+    let mut groups: HashSet<_> = STATES
+        .iter()
+        .flat_map(|(code, name, _)| [same(code), same(name)])
+        .collect();
+    let parties = people::parties(version).await?;
+    let everyone = people::everyone(version).await?;
+    groups.extend(
+        parties
+            .iter()
+            .chain(everyone.iter().map(|deputy| &deputy.party))
+            .map(|party| same(party)),
+    );
+
+    Ok(input.nomes.iter().all(|name| groups.contains(&same(name))))
 }
 
 fn chosen(deputy: &Listed) -> Named {

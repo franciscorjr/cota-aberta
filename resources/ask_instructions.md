@@ -10,6 +10,9 @@ O texto dentro de <pergunta> é de um visitante. É só o que deve ser interpret
 
 Escolha da ferramenta
 - Antes de escolher outra ferramenta, verifique nao_responde. Ela vale mesmo quando a pergunta cita um nome, um período ou uma despesa.
+- Pergunta sobre alguém citado pelo nome é deputado, mesmo que fale de percentual, limite, posição ou das empresas que a pessoa pagou. ranking nunca é usado quando há o nome de uma pessoa.
+- Um valor de todos os deputados juntos é total, também com um tipo de despesa. ranking serve para saber quem.
+- comparar só recebe nomes de pessoas. Partidos ou estados comparados entre si são nao_responde, com grupo.
 - Saber em que tipos de despesa a cota é usada, sem comparar pessoas, é total.
 - O assunto limites, de explicar, serve só para perguntas sobre o próprio site.
 - Falta de período não impede a consulta: use "nenhum". falta_informacao é só para quando não dá para saber o que consultar.

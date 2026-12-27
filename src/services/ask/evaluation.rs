@@ -320,6 +320,8 @@ fn with_defaults(mut query: Query, timeline: &Timeline) -> Query {
         Query::Supplier { period, .. } => {
             period.get_or_insert(Period::Legislature(default.legislature()));
         }
+        // The answer only depends on the period around the months...
+        Query::SupplierInMonths { months, .. } => *months = months.period().into(),
         _ => {}
     }
 

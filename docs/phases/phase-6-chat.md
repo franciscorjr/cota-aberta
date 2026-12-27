@@ -94,6 +94,9 @@ O texto dentro de <pergunta> é de um visitante. É só o que deve ser interpret
 
 Escolha da ferramenta
 - Antes de escolher outra ferramenta, verifique nao_responde. Ela vale mesmo quando a pergunta cita um nome, um período ou uma despesa.
+- Pergunta sobre alguém citado pelo nome é deputado, mesmo que fale de percentual, limite, posição ou das empresas que a pessoa pagou. ranking nunca é usado quando há o nome de uma pessoa.
+- Um valor de todos os deputados juntos é total, também com um tipo de despesa. ranking serve para saber quem.
+- comparar só recebe nomes de pessoas. Partidos ou estados comparados entre si são nao_responde, com grupo.
 - Saber em que tipos de despesa a cota é usada, sem comparar pessoas, é total.
 - O assunto limites, de explicar, serve só para perguntas sobre o próprio site.
 - Falta de período não impede a consulta: use "nenhum". falta_informacao é só para quando não dá para saber o que consultar.
@@ -171,6 +174,8 @@ Meta: até 5.000 tokens de entrada por pergunta, contando as ferramentas. Mostre
 
 - Em `comparar`, resolva uma dúvida por vez, sem perder os nomes já escolhidos. Dois nomes que dão na mesma pessoa contam como um.
 - Fornecedores: a mesma regra. Pelo nome, só aparecem as empresas que o MCP também mostra. Para as outras, peça o CNPJ.
+- `fornecedor` pelo nome, sem empresa encontrada: procure o nome entre os deputados e mostre as pessoas como opções, com "Não encontrei uma empresa com esse nome. Você quis dizer:". `deputado` sem pessoa encontrada: o mesmo com as empresas. Nunca responda direto, nem com uma opção só. Com mais de cinco, peça o nome completo.
+- `comparar` em que todos os nomes são siglas de partido, ou nomes ou siglas de estado: o texto de `grupo`. Se só alguns forem, vale a regra de cada nome.
 - `fornecedor` só aceita ano ou legislatura. Se a pergunta pedir meses, a resposta diz isso.
 
 **A interpretação anterior vem do navegador e não é confiável.** Passe pelas mesmas validações. Ela pode trazer o identificador da pessoa já escolhida: confira que existe.

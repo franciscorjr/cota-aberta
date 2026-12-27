@@ -54,10 +54,11 @@ pub enum Query {
         supplier: String,
         period: Option<Period>,
     },
-    /// The site has no months of a supplier. This is the period around the ones that were asked for.
+    /// The site has no months of a supplier. They are kept only to say so, or for a person whose name
+    /// was taken for the one of a company.
     SupplierInMonths {
         supplier: String,
-        around: Period,
+        months: Span,
     },
     Explanation(&'static str),
     Missing(&'static str),
@@ -121,17 +122,7 @@ pub fn check(interpretation: Interpretation, timeline: &Timeline) -> Result<Quer
         },
         Interpretation::Fornecedor(input) => {
             let supplier = filled(Some(input.fornecedor)).ok_or(Rejection::NotUnderstood)?;
-            match span(timeline, input.periodo, input.de, input.ate)? {
-                None => Query::Supplier { supplier, period: None },
-                Some(Span::Period(period)) => Query::Supplier {
-                    supplier,
-                    period: Some(period),
-                },
-                Some(months) => Query::SupplierInMonths {
-                    supplier,
-                    around: months.period(),
-                },
-            }
+            Query::supplier(supplier, span(timeline, input.periodo, input.de, input.ate)?)
         }
         Interpretation::Explicar(input) => {
             Query::Explanation(required(input.assunto, &SUBJECTS.map(|(subject, _)| subject))?)
@@ -391,7 +382,18 @@ pub fn previous(interpretation: Option<Interpretation>, timeline: &Timeline) -> 
 }
 
 impl Query {
-    /// The same question, as the browser keeps it. Only what has a result is kept.
+    pub fn supplier(supplier: String, span: Option<Span>) -> Self {
+        match span {
+            None => Self::Supplier { supplier, period: None },
+            Some(Span::Period(period)) => Self::Supplier {
+                supplier,
+                period: Some(period),
+            },
+            Some(months) => Self::SupplierInMonths { supplier, months },
+        }
+    }
+
+    /// The same question, as the browser keeps it.
     pub fn interpretation(&self) -> Option<Interpretation> {
         let code = |expense: &Option<ExpenseFilter>| expense.map(|expense| expense.code.to_owned());
 
@@ -452,6 +454,16 @@ impl Query {
                 de: None,
                 ate: None,
             }),
+            Self::SupplierInMonths { supplier, months: span } => {
+                let [periodo, de, ate] = months(Some(*span));
+
+                Interpretation::Fornecedor(Supplier {
+                    fornecedor: supplier.clone(),
+                    periodo,
+                    de,
+                    ate,
+                })
+            }
             Self::Explanation(subject) => Interpretation::Explicar(Explanation {
                 assunto: (*subject).into(),
             }),
@@ -459,7 +471,6 @@ impl Query {
             Self::Refusal(reason) => Interpretation::NaoResponde(Refusal {
                 motivo: (*reason).into(),
             }),
-            Self::SupplierInMonths { .. } => return None,
         })
     }
 }
@@ -603,7 +614,7 @@ mod tests {
             ),
             Ok(Query::SupplierInMonths {
                 supplier: "LATAM".into(),
-                around: Period::Year(2025),
+                months: Span::Months((2025, 1), (2025, 3)),
             })
         );
         assert_eq!(
@@ -629,6 +640,10 @@ mod tests {
             ("comparar", json!({"nomes": ["Ana", "Bia"], "periodo": "57"})),
             ("total", json!({"despesa": "passagens"})),
             ("fornecedor", json!({"fornecedor": "LATAM", "periodo": "2024"})),
+            (
+                "fornecedor",
+                json!({"fornecedor": "LATAM", "de": "2024-01", "ate": "2024-02"}),
+            ),
             ("explicar", json!({"assunto": "cota"})),
         ] {
             let query = read(tool, input).unwrap();

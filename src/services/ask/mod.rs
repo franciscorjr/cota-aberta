@@ -34,6 +34,17 @@ const EXAMPLES_AFTER_DOUBT: usize = 2;
 pub async fn reply_to(interpretation: Interpretation, version: &Version) -> Reply {
     let timeline = version.timeline();
     let tool = interpretation.kind();
+    // Before the rest, because no period or number of names would make it a comparison of people...
+    if let Interpretation::Comparar(input) = &interpretation {
+        match answer::compares_groups(input, version).await {
+            Ok(true) => return Reply::refusal("grupo"),
+            Ok(false) => {}
+            Err(_) => {
+                tracing::error!(tool, "a question of the visitor failed inside of the site");
+                return Reply::unavailable();
+            }
+        }
+    }
     let reply = match validation::check(interpretation, &timeline) {
         Ok(query) => answer::answer(query, version).await,
         Err(rejection) => Err(rejection.into()),
