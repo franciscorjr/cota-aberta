@@ -578,7 +578,12 @@ async fn what_is_not_understood_is_never_guessed(app: Application) -> laravel::R
 
     let text = |value: &str| (!value.is_empty()).then(|| value.to_owned());
     for (period, first, last, reason) in [
-        ("1999", "", "", "Use um destes anos: 2023, 2024. Ou uma legislatura: 57"),
+        (
+            "1999",
+            "",
+            "",
+            "O site só tem dados a partir de fevereiro de 2023. Use um destes anos: 2023, 2024. Ou uma legislatura: 57 (mandato de 2023 a 2027). Para meses, use de e ate.",
+        ),
         ("2023", "2023-03", "2023-04", "mas não os dois"),
         ("", "2023-03", "", "precisa dos dois meses"),
         ("", "março", "2023-04", "como 2025-03"),

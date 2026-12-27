@@ -179,11 +179,19 @@ impl Context {
                 .collect();
 
             Problem::Question(format!(
-                "Período desconhecido. Use um destes anos: {}. Ou uma legislatura: {}. Para meses, use de e ate.",
+                "O site só tem dados a partir de {}. Use um destes anos: {}. Ou uma legislatura: {}. Para meses, use de e ate.",
+                self.first_month(),
                 years.join(", "),
                 terms.join(", ")
             ))
         })
+    }
+
+    /// The first month with data, such as `fevereiro de 2023`.
+    fn first_month(&self) -> String {
+        let first = Period::Legislature(self.timeline.legislatures()[0]).months().0;
+
+        months_text(first, first)
     }
 
     fn range(&self, first: &str, last: &str) -> Result<Span> {
@@ -194,14 +202,10 @@ impl Context {
         self.timeline.range(first, last).map_err(|reason| {
             Problem::Question(match reason {
                 NoRange::Inverted => "O primeiro mês precisa vir antes do último.".into(),
-                NoRange::Outside => {
-                    let first = Period::Legislature(self.timeline.legislatures()[0]).months().0;
-
-                    format!(
-                        "O site só tem dados a partir de {}, e não tem meses que ainda não começaram.",
-                        months_text(first, first)
-                    )
-                }
+                NoRange::Outside => format!(
+                    "O site só tem dados a partir de {}, e não tem meses que ainda não começaram.",
+                    self.first_month()
+                ),
                 NoRange::TwoLegislatures => {
                     "Um intervalo não pode juntar duas legislaturas, que começam em fevereiro. Pergunte por cada uma."
                         .into()
