@@ -1,17 +1,7 @@
 import { useState } from 'react';
 
+import { initialBar, type Bar } from '../lib/chart';
 import { capitalize, money, monthName } from '../lib/format';
-
-export interface Bar {
-    year: number;
-    /** Missing in the bars of a whole year. */
-    month: number | null;
-    settledCents: number;
-    partialCents: number;
-    hasPartial: boolean;
-    wasInOffice: boolean;
-    baseQuotaCents: number;
-}
 
 const HEIGHT = 170;
 
@@ -32,22 +22,6 @@ function note(bar: Bar): string {
     }
 
     return bar.hasPartial ? 'Parcial: ainda pode receber notas' : `Cota-base do mês: ${money(bar.baseQuotaCents)}`;
-}
-
-/** The bar the chart opens with: the highest, or the lowest when none is positive. Without any
- * amount, it's the last one in office. */
-function mostRelevant(bars: Bar[]): number {
-    const totals = bars.map(total);
-    const highest = Math.max(...totals);
-    const lowest = Math.min(...totals);
-    if (highest <= 0 && lowest === 0) {
-        return Math.max(
-            bars.findLastIndex((bar) => bar.wasInOffice),
-            0,
-        );
-    }
-
-    return totals.indexOf(highest > 0 ? highest : lowest);
 }
 
 /** The settled part next to the zero line, and the partial one, dashed, beyond it. */
@@ -114,7 +88,7 @@ function Values({ bars, isYear }: { bars: Bar[]; isYear: boolean }) {
 }
 
 export default function UsageChart({ bars, isYear }: { bars: Bar[]; isYear: boolean }) {
-    const [selected, setSelected] = useState(() => mostRelevant(bars));
+    const [selected, setSelected] = useState(() => initialBar(bars));
     const up = Math.max(...bars.map(above));
     const down = Math.max(...bars.map(below));
     const scale = up + down > 0 ? HEIGHT / (up + down) : 0;

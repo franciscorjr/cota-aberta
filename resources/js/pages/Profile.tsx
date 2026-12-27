@@ -8,7 +8,8 @@ import ExternalLink from '../components/ExternalLink';
 import Layout from '../components/Layout';
 import PeriodPicker from '../components/PeriodPicker';
 import QuotaBar, { QuotaScale } from '../components/QuotaBar';
-import UsageChart, { type Bar } from '../components/UsageChart';
+import UsageChart from '../components/UsageChart';
+import type { Bar } from '../lib/chart';
 import { integer, money, percent, settledText } from '../lib/format';
 import { NOT_A_JUDGEMENT, OVER_QUOTA } from '../lib/texts';
 import type { Choice, PeriodChoices } from '../lib/types';
@@ -118,6 +119,7 @@ function Summary({ usage, period, status, usedCents, ofState, roles, periodsInOf
                         Usou <strong>{money(usage.usedCents)}</strong> de uma cota-base de {money(usage.baseQuotaCents)}
                         .
                     </p>
+                    {usage.isAboveQuota && <p className="rounded-md bg-card p-3.5 text-sm">{OVER_QUOTA}</p>}
                     <p className="text-sm text-tx2">{settledText(period)}</p>
                 </>
             )}
@@ -145,16 +147,18 @@ function Summary({ usage, period, status, usedCents, ofState, roles, periodsInOf
                     </ul>
                 </div>
             )}
+            <div className="text-sm">
+                <p>A cota-base é o valor que a Câmara define para cada estado.</p>
+                <p className="mt-1.5">{NOT_A_JUDGEMENT}</p>
+            </div>
             <details className="border-t border-tline">
                 <summary className="flex min-h-11 items-center font-bold text-ac underline underline-offset-3">
                     Entenda este número
                 </summary>
-                <p className="mb-2">
-                    A cota paga despesas do mandato, como passagens, combustível e escritório. A cota-base é o valor
-                    mensal que a Câmara define para cada estado.
+                <p>
+                    A cota paga despesas do mandato, como passagens, combustível e escritório. A cota-base é um valor
+                    mensal.
                 </p>
-                {usage?.isAboveQuota && <p className="mb-2">{OVER_QUOTA}</p>}
-                <p>{NOT_A_JUDGEMENT}</p>
                 <Link href="/metodologia#conta" className="inline-flex min-h-11 items-center font-bold">
                     Ver como fazemos a conta
                 </Link>
@@ -182,10 +186,6 @@ function Measures({ usage, rankingUrl }: { usage: Usage; rankingUrl: string }) {
 
     return (
         <section className="flex flex-col gap-3.5">
-            <div className={row}>
-                <span>Total usado</span>
-                <strong className="text-xl whitespace-nowrap">{money(usage.usedCents)}</strong>
-            </div>
             <div className={row}>
                 <span>Média por mês no cargo</span>
                 <strong className="text-xl whitespace-nowrap">{money(usage.averageCents)}</strong>
