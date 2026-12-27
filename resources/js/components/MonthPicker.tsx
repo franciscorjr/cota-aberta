@@ -3,6 +3,8 @@ import { useState } from 'react';
 
 import { monthLabel } from '../lib/format';
 import type { MonthChoices } from '../lib/types';
+import { useVisit } from '../lib/visit';
+import VisitStatus from './VisitStatus';
 
 interface Props {
     /** The page that answers. */
@@ -16,6 +18,7 @@ interface Props {
 export default function MonthPicker({ action, months, isRange }: Props) {
     const [first, setFirst] = useState(months.first);
     const [last, setLast] = useState(months.last);
+    const { state, follow } = useVisit();
     const [isInverted, setIsInverted] = useState(false);
     const select = (name: string, label: string, value: string, onChange: (value: string) => void) => (
         <label className="flex min-w-0 flex-col gap-1.5 text-sm font-bold">
@@ -57,7 +60,7 @@ export default function MonthPicker({ action, months, isRange }: Props) {
                     router.get(
                         action,
                         { de: first, ate: last, ...Object.fromEntries(months.otherFields) },
-                        { preserveScroll: true, preserveState: true },
+                        { preserveScroll: true, preserveState: true, ...follow() },
                     );
                 }}
                 className="mt-1 flex flex-col gap-2.5"
@@ -73,6 +76,7 @@ export default function MonthPicker({ action, months, isRange }: Props) {
                 <button type="submit" className="button-link">
                     Comparar esses meses
                 </button>
+                <VisitStatus state={state} />
             </form>
         </details>
     );

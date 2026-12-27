@@ -1,6 +1,9 @@
 import { router } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 
+import { useVisit } from '../lib/visit';
+import VisitStatus from './VisitStatus';
+
 interface Props {
     /** The page that answers, and its parameter for the text. */
     action: string;
@@ -32,6 +35,7 @@ export default function SearchField({
     large = false,
 }: Props) {
     const isOpeningOther = useRef(false);
+    const { state, follow } = useVisit();
 
     // Visits that aren't from this field, such as another filter, must not be interrupted by it...
     useEffect(() => {
@@ -58,11 +62,12 @@ export default function SearchField({
             replace: true,
             preserveScroll: true,
             preserveState: true,
+            ...follow(),
             onSuccess: () => {
                 answered.current = wanted;
             },
         });
-    }, [text, value, action, field, otherFields, answered]);
+    }, [text, value, action, field, otherFields, answered, follow]);
 
     // ...and their answer starts the wait again, now with the filters it brought.
     useEffect(() => {
@@ -100,6 +105,7 @@ export default function SearchField({
                     {large && <Magnifier />}
                 </span>
             </label>
+            <VisitStatus state={state} />
         </form>
     );
 }
