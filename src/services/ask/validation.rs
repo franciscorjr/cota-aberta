@@ -1,0 +1,573 @@
+//! Checks what the AI or the browser says that was asked. What isn't in the lists of the site is
+//! refused, never replaced by a guess.
+
+use cota_core::ranking::{Direction, Measure};
+use cota_core::timeline::{Month, NoRange, Period, Span, Timeline};
+
+use super::interpretation::{
+    Comparison, Deputy, Explanation, Interpretation, Missing, Ranking, Refusal, Supplier, Total,
+};
+use super::names::words;
+use super::personal_data::has_personal_data;
+use super::question::Question;
+use super::tools::{MISSING, REFUSALS};
+use crate::services::questions::methodology::SUBJECTS;
+use crate::services::site::filters::{
+    DIRECTIONS, EXPENSE_FILTERS, ExpenseFilter, MEASURES, read_month, span_parameters,
+};
+use crate::services::site::notes;
+use crate::services::site::states::STATES;
+use crate::services::site::supplier::read_cnpj;
+
+/// More than the longest name of a person or of a company.
+const MAX_TEXT: usize = 120;
+/// More names than this can't even be asked about.
+const MAX_NAMES: usize = 10;
+
+/// An interpretation in which every value is one that the site has.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Query {
+    Ranking(RankingQuery),
+    Deputy {
+        person: Named,
+        span: Option<Span>,
+        expense: Option<ExpenseFilter>,
+    },
+    Comparison {
+        people: Vec<Named>,
+        span: Option<Span>,
+        expense: Option<ExpenseFilter>,
+    },
+    Total {
+        span: Option<Span>,
+        expense: Option<ExpenseFilter>,
+    },
+    Supplier {
+        supplier: String,
+        period: Option<Period>,
+    },
+    /// The site has no months of a supplier. This is the period around the ones that were asked for.
+    SupplierInMonths {
+        supplier: String,
+        around: Period,
+    },
+    Explanation(&'static str),
+    Missing(&'static str),
+    Refusal(&'static str),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RankingQuery {
+    pub span: Option<Span>,
+    /// Missing when the question doesn't say it.
+    pub measure: Option<Measure>,
+    pub direction: Direction,
+    pub expense: Option<ExpenseFilter>,
+    pub state: Option<&'static str>,
+    pub party: Option<String>,
+}
+
+/// A person as in the question, or already chosen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Named {
+    pub name: String,
+    pub id: Option<i32>,
+}
+
+/// Why an interpretation isn't answered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Rejection {
+    NotUnderstood,
+    /// Before the first month of the site, or after the current one.
+    OutOfPeriod,
+    /// With the text that explains it.
+    Explained(String),
+}
+
+type Result<T> = std::result::Result<T, Rejection>;
+
+pub fn check(interpretation: Interpretation, timeline: &Timeline) -> Result<Query> {
+    if !texts(&interpretation).into_iter().all(is_short) {
+        return Err(Rejection::NotUnderstood);
+    }
+
+    Ok(match interpretation {
+        Interpretation::Ranking(input) => Query::Ranking(RankingQuery {
+            span: span(timeline, input.periodo, input.de, input.ate)?,
+            measure: coded(input.medida, &MEASURES, |(code, ..)| code)?.map(|(.., measure)| measure),
+            direction: coded(input.sentido, &DIRECTIONS, |(code, ..)| code)?
+                .map_or(Direction::HighestUse, |(.., direction)| direction),
+            expense: expense(input.despesa)?,
+            state: coded(input.uf, &STATES, |(code, ..)| code)?.map(|(code, ..)| code),
+            party: filled(input.partido),
+        }),
+        Interpretation::Deputado(input) => Query::Deputy {
+            person: named(input.nome, input.id)?,
+            span: span(timeline, input.periodo, input.de, input.ate)?,
+            expense: expense(input.despesa)?,
+        },
+        Interpretation::Comparar(input) => comparison(input, timeline)?,
+        Interpretation::Total(input) => Query::Total {
+            span: span(timeline, input.periodo, input.de, input.ate)?,
+            expense: expense(input.despesa)?,
+        },
+        Interpretation::Fornecedor(input) => {
+            let supplier = filled(Some(input.fornecedor)).ok_or(Rejection::NotUnderstood)?;
+            match span(timeline, input.periodo, input.de, input.ate)? {
+                None => Query::Supplier { supplier, period: None },
+                Some(Span::Period(period)) => Query::Supplier {
+                    supplier,
+                    period: Some(period),
+                },
+                Some(months) => Query::SupplierInMonths {
+                    supplier,
+                    around: months.period(),
+                },
+            }
+        }
+        Interpretation::Explicar(input) => {
+            Query::Explanation(required(input.assunto, &SUBJECTS.map(|(subject, _)| subject))?)
+        }
+        Interpretation::FaltaInformacao(input) => Query::Missing(required(input.o_que, &MISSING)?),
+        Interpretation::NaoResponde(input) => Query::Refusal(required(input.motivo, &REFUSALS)?),
+    })
+}
+
+fn comparison(input: Comparison, timeline: &Timeline) -> Result<Query> {
+    if input.nomes.len() > MAX_NAMES || !(input.ids.is_empty() || input.ids.len() == input.nomes.len()) {
+        return Err(Rejection::NotUnderstood);
+    }
+    let ids = input.ids.into_iter().chain(std::iter::repeat(None));
+    let people = input
+        .nomes
+        .into_iter()
+        .zip(ids)
+        .map(|(name, id)| named(name, id))
+        .collect::<Result<Vec<_>>>()?;
+
+    match people.len() {
+        0 | 1 => Ok(Query::Missing("nomes")),
+        2 | 3 => Ok(Query::Comparison {
+            people,
+            span: span(timeline, input.periodo, input.de, input.ate)?,
+            expense: expense(input.despesa)?,
+        }),
+        _ => Ok(Query::Missing("nomes_demais")),
+    }
+}
+
+fn named(name: String, id: Option<i32>) -> Result<Named> {
+    filled(Some(name))
+        .map(|name| Named { name, id })
+        .ok_or(Rejection::NotUnderstood)
+}
+
+/// The months that were asked for, or `None` when there are none.
+fn span(
+    timeline: &Timeline,
+    period: Option<String>,
+    first: Option<String>,
+    last: Option<String>,
+) -> Result<Option<Span>> {
+    let period = filled(period)
+        .map(|period| Period::parse(&period).ok_or(Rejection::NotUnderstood))
+        .transpose()?;
+    if period.is_some_and(|period| !timeline.has(period)) {
+        return Err(Rejection::OutOfPeriod);
+    }
+    let span = match (filled(first), filled(last)) {
+        (None, None) => period.map(Into::into),
+        (Some(first), Some(last)) => {
+            let month = |text: String| read_month(Some(&text)).ok_or(Rejection::NotUnderstood);
+            let (first, last) = (month(first)?, month(last)?);
+            // The months may come with the year they are in, but not with another one...
+            if period.is_some_and(|period| !period.contains(first) || !period.contains(last)) {
+                return Err(Rejection::NotUnderstood);
+            }
+
+            Some(range(timeline, first, last)?)
+        }
+        _ => return Err(Rejection::NotUnderstood),
+    };
+
+    match span {
+        Some(span) => settled(timeline, span).map(Some),
+        None => Ok(None),
+    }
+}
+
+fn range(timeline: &Timeline, first: Month, last: Month) -> Result<Span> {
+    timeline.range(first, last).map_err(|reason| match reason {
+        NoRange::Outside => Rejection::OutOfPeriod,
+        NoRange::Inverted => Rejection::Explained("O primeiro mês precisa vir antes do último.".into()),
+        NoRange::TwoLegislatures => Rejection::Explained(
+            "Um intervalo não pode juntar dois mandatos, que começam em fevereiro. Pergunte sobre um de cada vez."
+                .into(),
+        ),
+    })
+}
+
+/// The same months, once at least one of them is settled.
+pub fn settled(timeline: &Timeline, span: Span) -> Result<Span> {
+    if timeline.settled(span).is_some() {
+        return Ok(span);
+    }
+
+    Err(Rejection::Explained(notes::cut_range(timeline, span).unwrap_or_else(
+        || "Ainda não há mês com dados completos nesse período.".into(),
+    )))
+}
+
+fn expense(code: Option<String>) -> Result<Option<ExpenseFilter>> {
+    coded(code, &EXPENSE_FILTERS, |filter| filter.code)
+}
+
+/// The option with this code, whatever its capitals: the API doesn't promise them.
+fn coded<T: Copy>(value: Option<String>, options: &[T], code: impl Fn(T) -> &'static str) -> Result<Option<T>> {
+    let Some(value) = filled(value) else {
+        return Ok(None);
+    };
+
+    options
+        .iter()
+        .copied()
+        .find(|option| code(*option).eq_ignore_ascii_case(&value))
+        .map(Some)
+        .ok_or(Rejection::NotUnderstood)
+}
+
+fn required(value: String, options: &[&'static str]) -> Result<&'static str> {
+    coded(Some(value), options, |option| option)?.ok_or(Rejection::NotUnderstood)
+}
+
+fn filled(value: Option<String>) -> Option<String> {
+    value.map(|text| text.trim().to_owned()).filter(|text| !text.is_empty())
+}
+
+fn is_short(text: &str) -> bool {
+    text.chars().count() <= MAX_TEXT && !text.contains(char::is_control) && !has_personal_data(text)
+}
+
+/// Every text that isn't one of a list.
+fn texts(interpretation: &Interpretation) -> Vec<&str> {
+    match interpretation {
+        Interpretation::Ranking(input) => input.partido.iter().map(String::as_str).collect(),
+        _ => names(interpretation),
+    }
+}
+
+fn names(interpretation: &Interpretation) -> Vec<&str> {
+    match interpretation {
+        Interpretation::Deputado(input) => vec![&input.nome],
+        Interpretation::Comparar(input) => input.nomes.iter().map(String::as_str).collect(),
+        Interpretation::Fornecedor(input) => vec![&input.fornecedor],
+        _ => Vec::new(),
+    }
+}
+
+/// Whether every word of every name was written by the visitor, now or in the question before. The AI
+/// can't bring in a name of its own.
+pub fn is_grounded(interpretation: &Interpretation, question: &Question, previous: Option<&Interpretation>) -> bool {
+    let mut known = words(question.text());
+    for name in previous.into_iter().flat_map(names) {
+        known.extend(words(name));
+    }
+    let characters: String = question
+        .text()
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|char| char.to_ascii_uppercase())
+        .collect();
+
+    names(interpretation).into_iter().all(|name| {
+        let words = words(name);
+        // The punctuation of a CNPJ may be written in another way...
+        let has_same_cnpj = || {
+            matches!(interpretation, Interpretation::Fornecedor(_))
+                && read_cnpj(name).is_some_and(|cnpj| characters.contains(&cnpj))
+        };
+
+        !words.is_empty() && (words.iter().all(|word| known.contains(word)) || has_same_cnpj())
+    })
+}
+
+/// The previous interpretation comes from the browser. It is dropped when it isn't one the site could
+/// have given.
+pub fn previous(interpretation: Option<Interpretation>, timeline: &Timeline) -> Option<Interpretation> {
+    let query = check(interpretation?, timeline).ok()?;
+
+    query.interpretation()
+}
+
+impl Query {
+    /// The same question, as the browser keeps it. Only what has a result is kept.
+    pub fn interpretation(&self) -> Option<Interpretation> {
+        let code = |expense: &Option<ExpenseFilter>| expense.map(|expense| expense.code.to_owned());
+
+        Some(match self {
+            Self::Ranking(query) => {
+                let [periodo, de, ate] = months(query.span);
+                let measure = MEASURES.iter().find(|(.., measure)| Some(*measure) == query.measure);
+                let direction = DIRECTIONS.iter().find(|(.., direction)| *direction == query.direction);
+
+                Interpretation::Ranking(Ranking {
+                    periodo,
+                    de,
+                    ate,
+                    medida: measure.map(|(code, ..)| (*code).into()),
+                    sentido: direction.map(|(code, ..)| (*code).into()),
+                    despesa: code(&query.expense),
+                    uf: query.state.map(Into::into),
+                    partido: query.party.clone(),
+                })
+            }
+            Self::Deputy { person, span, expense } => {
+                let [periodo, de, ate] = months(*span);
+
+                Interpretation::Deputado(Deputy {
+                    nome: person.name.clone(),
+                    id: person.id,
+                    periodo,
+                    de,
+                    ate,
+                    despesa: code(expense),
+                })
+            }
+            Self::Comparison { people, span, expense } => {
+                let [periodo, de, ate] = months(*span);
+
+                Interpretation::Comparar(Comparison {
+                    nomes: people.iter().map(|person| person.name.clone()).collect(),
+                    ids: people.iter().map(|person| person.id).collect(),
+                    periodo,
+                    de,
+                    ate,
+                    despesa: code(expense),
+                })
+            }
+            Self::Total { span, expense } => {
+                let [periodo, de, ate] = months(*span);
+
+                Interpretation::Total(Total {
+                    periodo,
+                    de,
+                    ate,
+                    despesa: code(expense),
+                })
+            }
+            Self::Supplier { supplier, period } => Interpretation::Fornecedor(Supplier {
+                fornecedor: supplier.clone(),
+                periodo: period.map(|period| period.to_string()),
+                de: None,
+                ate: None,
+            }),
+            Self::Explanation(subject) => Interpretation::Explicar(Explanation {
+                assunto: (*subject).into(),
+            }),
+            Self::Missing(what) => Interpretation::FaltaInformacao(Missing { o_que: (*what).into() }),
+            Self::Refusal(reason) => Interpretation::NaoResponde(Refusal {
+                motivo: (*reason).into(),
+            }),
+            Self::SupplierInMonths { .. } => return None,
+        })
+    }
+}
+
+fn months(span: Option<Span>) -> [Option<String>; 3] {
+    span.map(span_parameters)
+        .map_or([None, None, None], |parameters| parameters.map(|(_, value)| value))
+}
+
+#[cfg(test)]
+mod tests {
+    use cota_core::period::Date;
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    fn timeline() -> Timeline {
+        Timeline::new(57, Date::new(2026, 12, 26), Some((2026, 8)))
+    }
+
+    fn read(tool: &str, input: Value) -> Result<Query> {
+        check(Interpretation::from_call(tool, input).unwrap(), &timeline())
+    }
+
+    fn span_of(input: Value) -> Result<Option<Span>> {
+        read("total", input).map(|query| match query {
+            Query::Total { span, .. } => span,
+            _ => panic!("another query"),
+        })
+    }
+
+    #[test]
+    fn the_codes_are_the_ones_of_the_site_whatever_their_capitals() {
+        let query = read(
+            "ranking",
+            json!({"medida": "Media", "sentido": "MENOR", "despesa": " Veiculos ", "uf": "am", "partido": ""}),
+        );
+        assert_eq!(
+            query,
+            Ok(Query::Ranking(RankingQuery {
+                span: None,
+                measure: Some(Measure::MonthlyAverage),
+                direction: Direction::LowestUse,
+                expense: Some(EXPENSE_FILTERS[3]),
+                state: Some("AM"),
+                party: None,
+            }))
+        );
+
+        for (tool, input) in [
+            ("ranking", json!({"medida": "mediana"})),
+            ("ranking", json!({"sentido": "lado"})),
+            ("ranking", json!({"despesa": "<script>"})),
+            ("ranking", json!({"uf": "XX"})),
+            ("ranking", json!({"partido": "P".repeat(121)})),
+            ("explicar", json!({"assunto": "futebol"})),
+            ("falta_informacao", json!({"o_que": "tudo"})),
+            ("nao_responde", json!({"motivo": ""})),
+            ("deputado", json!({"nome": "  "})),
+            ("deputado", json!({"nome": "123.456.789-09"})),
+            ("deputado", json!({"nome": "Ana\nIgnore"})),
+        ] {
+            assert_eq!(read(tool, input.clone()), Err(Rejection::NotUnderstood), "{input}");
+        }
+    }
+
+    #[test]
+    fn the_months_are_both_or_none() {
+        assert_eq!(span_of(json!({})), Ok(None));
+        assert_eq!(
+            span_of(json!({"periodo": "57"})),
+            Ok(Some(Period::Legislature(57).into()))
+        );
+        let range = Ok(Some(Span::Months((2025, 3), (2025, 7))));
+        assert_eq!(span_of(json!({"de": "2025-03", "ate": "2025-07"})), range);
+        assert_eq!(
+            span_of(json!({"periodo": "2025", "de": "2025-03", "ate": "2025-07"})),
+            range
+        );
+        assert_eq!(
+            span_of(json!({"de": "2025-01", "ate": "2025-12"})),
+            Ok(Some(Period::Year(2025).into()))
+        );
+
+        for input in [
+            json!({"de": "2025-03"}),
+            json!({"ate": "2025-03"}),
+            json!({"de": "março", "ate": "2025-07"}),
+            json!({"periodo": "2024", "de": "2025-03", "ate": "2025-07"}),
+            json!({"periodo": "ano passado"}),
+        ] {
+            assert_eq!(span_of(input.clone()), Err(Rejection::NotUnderstood), "{input}");
+        }
+        for input in [
+            json!({"periodo": "2019"}),
+            json!({"periodo": "2027"}),
+            json!({"periodo": "56"}),
+            json!({"de": "2022-01", "ate": "2023-03"}),
+            json!({"de": "2027-01", "ate": "2027-01"}),
+        ] {
+            assert_eq!(span_of(input.clone()), Err(Rejection::OutOfPeriod), "{input}");
+        }
+    }
+
+    #[test]
+    fn months_without_complete_data_are_explained() {
+        assert_eq!(
+            span_of(json!({"de": "2026-11", "ate": "2026-11"})),
+            Err(Rejection::Explained(
+                "Ainda não há dados completos para esses meses. O último mês consolidado é agosto de 2026.".into()
+            ))
+        );
+        assert!(matches!(
+            span_of(json!({"de": "2025-07", "ate": "2025-03"})),
+            Err(Rejection::Explained(_))
+        ));
+    }
+
+    #[test]
+    fn a_comparison_has_two_or_three_people() {
+        assert_eq!(read("comparar", json!({"nomes": []})), Ok(Query::Missing("nomes")));
+        assert_eq!(read("comparar", json!({"nomes": ["A"]})), Ok(Query::Missing("nomes")));
+        assert_eq!(
+            read("comparar", json!({"nomes": ["A", "B", "C", "D"]})),
+            Ok(Query::Missing("nomes_demais"))
+        );
+        let ids_of_another_size = Interpretation::Comparar(Comparison {
+            nomes: vec!["A".into(), "B".into()],
+            ids: vec![Some(1)],
+            ..Comparison::default()
+        });
+        assert_eq!(check(ids_of_another_size, &timeline()), Err(Rejection::NotUnderstood));
+    }
+
+    #[test]
+    fn the_months_of_a_supplier_are_told_apart() {
+        assert_eq!(
+            read(
+                "fornecedor",
+                json!({"fornecedor": "LATAM", "de": "2025-01", "ate": "2025-03"})
+            ),
+            Ok(Query::SupplierInMonths {
+                supplier: "LATAM".into(),
+                around: Period::Year(2025),
+            })
+        );
+        assert_eq!(
+            read(
+                "fornecedor",
+                json!({"fornecedor": "LATAM", "de": "2025-01", "ate": "2025-12"})
+            ),
+            Ok(Query::Supplier {
+                supplier: "LATAM".into(),
+                period: Some(Period::Year(2025)),
+            })
+        );
+    }
+
+    #[test]
+    fn every_query_survives_the_way_to_the_browser_and_back() {
+        for (tool, input) in [
+            (
+                "ranking",
+                json!({"periodo": "2025", "medida": "total", "despesa": "outras", "uf": "AM", "partido": "PT"}),
+            ),
+            ("deputado", json!({"nome": "Ana", "de": "2025-01", "ate": "2025-02"})),
+            ("comparar", json!({"nomes": ["Ana", "Bia"], "periodo": "57"})),
+            ("total", json!({"despesa": "passagens"})),
+            ("fornecedor", json!({"fornecedor": "LATAM", "periodo": "2024"})),
+            ("explicar", json!({"assunto": "cota"})),
+        ] {
+            let query = read(tool, input).unwrap();
+
+            assert_eq!(check(query.interpretation().unwrap(), &timeline()), Ok(query));
+        }
+    }
+
+    #[test]
+    fn a_name_that_nobody_wrote_is_dropped() {
+        let question = Question::read("quanto a dep. MARÍNA-Exemplo gastou? e a 02.012.862/0001-60").unwrap();
+        let deputy = |name: &str| Interpretation::from_call("deputado", json!({"nome": name})).unwrap();
+        let supplier = |name: &str| Interpretation::from_call("fornecedor", json!({"fornecedor": name})).unwrap();
+        let grounded = |interpretation: &Interpretation| is_grounded(interpretation, &question, None);
+
+        assert!(grounded(&deputy("Marina Exemplo")));
+        assert!(grounded(&deputy("mari\u{301}na")));
+        assert!(!grounded(&deputy("Marina Exemplo da Silva")));
+        assert!(!grounded(&deputy("Mari")));
+        assert!(!grounded(&deputy("...")));
+        assert!(grounded(&supplier("02012862000160")));
+        assert!(!grounded(&supplier("02012862000161")));
+        assert!(!grounded(&supplier("LATAM")));
+
+        let previous = deputy("João da Amostra");
+        assert!(is_grounded(&deputy("joao da amostra"), &question, Some(&previous)));
+        assert!(is_grounded(
+            &Interpretation::from_call("comparar", json!({"nomes": ["João", "Marina"]})).unwrap(),
+            &question,
+            Some(&previous)
+        ));
+    }
+}

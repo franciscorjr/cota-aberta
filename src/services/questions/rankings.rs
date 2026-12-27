@@ -12,6 +12,8 @@ use crate::services::site::people::plain;
 use crate::services::site::ranking::{Line, Ranking, build};
 use crate::services::site::{overview, people};
 
+/// How the warning about the ties that don't fit starts.
+pub const TIES_LEFT_OUT: &str = "Há mais deputados empatados na posição";
 const DEFAULT_LINES: usize = 10;
 const MAX_LINES: usize = 50;
 
@@ -57,6 +59,10 @@ pub struct Ranked {
     /// In the state and the party that were asked for.
     pub deputados_na_selecao: usize,
     pub deputados: Vec<Position>,
+    /// How many share the first position shown, even the ones that don't fit. Only for the site's own
+    /// questions: other AIs neither receive it nor see it in the schema.
+    #[serde(skip)]
+    pub first: usize,
     /// Of every deputy, compared or not. Missing with a state or a party.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub total_de_todos_os_deputados: Option<Amount>,
@@ -189,6 +195,7 @@ pub async fn rank(input: RankDeputies) -> Result<Answer<Ranked>> {
         deputados_comparados: ranking.compared,
         deputados_na_selecao: ranking.shown,
         deputados: shown.iter().map(Into::into).collect(),
+        first: ranking.first,
         total_de_todos_os_deputados: total.map(Into::into),
     };
     let proof = context.proof("Ranking", &filters.lasting_url(timeline));
@@ -227,9 +234,8 @@ fn ties_left_out(
     );
     let position = shown.last()?.position;
 
-    (next.lines.first()?.position == position).then(|| {
-        format!("Há mais deputados empatados na posição {position}, que não cabem nesta resposta. A tela mostra todos.")
-    })
+    (next.lines.first()?.position == position)
+        .then(|| format!("{TIES_LEFT_OUT} {position}, que não cabem nesta resposta. A tela mostra todos."))
 }
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]

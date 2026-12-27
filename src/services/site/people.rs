@@ -128,6 +128,11 @@ pub fn plain(name: &str) -> String {
     name.ascii().slug()
 }
 
+/// The Chamber writes `S.PART.` for who has no party.
+pub fn party_name(party: &str) -> &str {
+    if party == "S.PART." { "Sem partido" } else { party }
+}
+
 pub const LIFETIME: Duration = Duration::from_secs(3 * 24 * 60 * 60);
 
 /// Everyone in office in the settled months of a period or a range. Nobody, if it has none. There are

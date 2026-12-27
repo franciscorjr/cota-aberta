@@ -58,6 +58,8 @@ pub struct Ranking {
     pub compared: usize,
     /// How many of them the filters show.
     pub shown: usize,
+    /// How many of those share the first position, in every page.
+    pub first: usize,
     pub pages: usize,
     pub lines: Vec<Line>,
     /// Who the name matches, but has no position. Without a name, nobody.
@@ -119,6 +121,7 @@ pub fn build(people: &[Person], mut filters: RankingFilters, min_days: i64) -> R
         .collect();
     let above = above(people, &uses, &filters, min_days);
 
+    let first = shown.partition_point(|(position, ..)| *position == shown[0].0);
     let pages = shown.len().div_ceil(PER_PAGE).max(1);
     if filters.page > pages {
         filters.page = 1;
@@ -146,6 +149,7 @@ pub fn build(people: &[Person], mut filters: RankingFilters, min_days: i64) -> R
         parties: parties.into_iter().map(Into::into).collect(),
         compared,
         shown: shown.len(),
+        first,
         pages,
         lines,
         unranked,

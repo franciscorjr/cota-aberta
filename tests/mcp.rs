@@ -276,3 +276,38 @@ async fn without_data_every_tool_explains_it(app: Application) -> laravel::Resul
 
     Ok(())
 }
+
+/// The site counts the ties for its own questions, and that is not part of what other AIs get.
+#[laravel::test]
+async fn the_ranking_has_nothing_that_only_the_site_uses(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_two(&app).await;
+    let expected = [
+        "medida",
+        "sentido",
+        "despesa",
+        "deputados_comparados",
+        "deputados_na_selecao",
+        "deputados",
+        "total_de_todos_os_deputados",
+    ];
+
+    let answer = call(&app, "ranking", &json!({})).await.json();
+    let answer = answer["result"]["structuredContent"]["resposta"].as_object().unwrap();
+    assert!(answer.keys().eq(expected), "{answer:?}");
+
+    let message = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"});
+    let tools = request(&app, message.to_string()).await.json();
+    let ranking = tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "ranking")
+        .unwrap();
+    let schema = ranking["outputSchema"]["$defs"]["Ranked"]["properties"]
+        .as_object()
+        .unwrap();
+    assert!(schema.keys().eq(expected), "{schema:?}");
+
+    Ok(())
+}
