@@ -10,9 +10,10 @@ interface Props {
 export default function ExternalLink({ href, className, children }: Props) {
     return (
         <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
-            <span className="min-w-0">{children}</span>
+            {/* The text keeps the room of the icon, so the icon never goes to a line of its own. */}
+            <span className="min-w-0 pr-[19px]">{children}</span>
             <svg
-                className="ml-1.5 inline-block flex-none opacity-70"
+                className="-ml-[13px] inline-block flex-none opacity-70"
                 aria-hidden="true"
                 width="13"
                 height="13"

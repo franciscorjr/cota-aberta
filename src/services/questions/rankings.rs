@@ -79,6 +79,9 @@ pub struct Position {
     pub media_por_mes_no_cargo: Amount,
     /// Missing in a range of months.
     pub percentual_da_cota_base: Option<String>,
+    /// Whether the percentage, as shown, is above 100%. Only for the site's own questions.
+    #[serde(skip)]
+    pub is_above_quota: bool,
 }
 
 impl From<&Line> for Position {
@@ -92,6 +95,7 @@ impl From<&Line> for Position {
             total: line.used_cents.into(),
             media_por_mes_no_cargo: line.average_cents.into(),
             percentual_da_cota_base: line.share.map(percent),
+            is_above_quota: line.share.is_some_and(|share| share > 1000),
         }
     }
 }

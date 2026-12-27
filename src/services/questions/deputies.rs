@@ -137,6 +137,9 @@ pub struct Use {
     pub total: Option<Amount>,
     /// The rest is missing for who wasn't in office in the settled months.
     pub percentual_da_cota_base: Option<String>,
+    /// Whether the percentage, as shown, is above 100%. Only for the site's own questions.
+    #[serde(skip)]
+    pub is_above_quota: bool,
     pub cota_base: Option<Amount>,
     pub media_por_mes_no_cargo: Option<Amount>,
     pub dias_no_cargo: i64,
@@ -321,6 +324,7 @@ async fn uses(
             despesa: expense.map_or("Todas as despesas", |expense| expense.label).into(),
             total: used_cents.map(Into::into),
             percentual_da_cota_base: share.map(percent),
+            is_above_quota: share.is_some_and(|share| share > 1000),
             cota_base: totals
                 .filter(|_| !span.is_range())
                 .map(|totals| totals.base_quota_cents.into()),

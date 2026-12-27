@@ -7,10 +7,11 @@ mod site;
 
 use app::services::ask::reply::{Kind, Reply};
 use ask::{ANA_EXEMPLO, FAMOUS, KNOWN, LUCIANA, SMALL, answer, plain, publish_people};
+use chamber::FIRST_DEPUTY;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
-use site::{ANA, BRUNO, CARLA};
+use site::{ANA, BRUNO, CARLA, FEBRUARY, deputy, expense, publish, registry};
 
 const SOURCE: &str = "Dados Abertos da Câmara, verificados em 24/12/2024.";
 
@@ -408,7 +409,10 @@ async fn a_supplier_is_found_by_the_name_that_other_ais_also_find(app: Applicati
     let reply = answer("fornecedor", json!({"fornecedor": "gráfica", "periodo": "2023"})).await;
     assert_eq!(headline(&reply), "Há 2 empresas com esse nome. Qual delas?");
     assert_eq!(questions(&reply), ["GRÁFICA CONHECIDA LTDA", "GRÁFICA FAMOSA"]);
-    assert_eq!(reply.choices[0].detail.as_deref(), Some("CNPJ 11.222.333/0001-81"));
+    assert_eq!(
+        reply.choices[0].detail.as_deref(),
+        Some("CNPJ 11.222.333/0001-81, matriz")
+    );
     let reply = follow(&reply, "GRÁFICA CONHECIDA LTDA").await;
     assert_eq!(understood(&reply), "GRÁFICA CONHECIDA LTDA, 2023");
     assert_eq!(
@@ -548,6 +552,83 @@ async fn no_answer_talks_to_an_ai(app: Application) -> laravel::Result<()> {
     ] {
         assert!(!texts.contains(word), "{word}: {texts}");
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn going_over_the_quota_is_explained_only_next_to_such_a_percentage(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let people = [(ANA, "Ana Quimera", "900000.00"), (BRUNO, "Bruno Quimera", "1000.00")];
+    let deputies = people.map(|(id, name, _)| (id, deputy(id, name, "AM", &[(FEBRUARY, "Exercício", "AAA")])));
+    let expenses = people.map(|(id, _, amount)| expense(id, "2023-05", amount, &[]));
+    publish(&app, &registry(&deputies), &expenses).await;
+
+    let both = json!(["Ana Quimera", "Bruno Quimera"]);
+    for (tool, fields, is_explained) in [
+        ("ranking", json!({"periodo": "2023"}), true),
+        ("ranking", json!({"periodo": "2023", "medida": "total"}), false),
+        ("ranking", json!({"periodo": "2023", "medida": "media"}), false),
+        ("deputado", json!({"nome": "Ana Quimera", "periodo": "2023"}), true),
+        (
+            "deputado",
+            json!({"nome": "Ana Quimera", "periodo": "2023", "despesa": "combustiveis"}),
+            false,
+        ),
+        ("deputado", json!({"nome": "Bruno Quimera", "periodo": "2023"}), false),
+        ("comparar", json!({"nomes": both, "periodo": "2023"}), true),
+        (
+            "comparar",
+            json!({"nomes": both, "periodo": "2023", "despesa": "combustiveis"}),
+            false,
+        ),
+        (
+            "comparar",
+            json!({"nomes": both, "de": "2023-04", "ate": "2023-06"}),
+            false,
+        ),
+    ] {
+        let reply = answer(tool, fields.clone()).await;
+        assert_eq!(reply.kind, Kind::Answer, "{tool} {fields}");
+        assert_eq!(
+            notes(&reply).contains("Passar de 100%"),
+            is_explained,
+            "{tool} {fields}"
+        );
+        assert!(notes(&reply).contains("Usar mais não indica irregularidade."));
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_units_of_a_company_are_not_called_other_companies(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let units = [
+        ("11222333000181", "VOE INVENTADA"),
+        ("11222333001405", "VOE INVENTADA S.A."),
+    ];
+    let mut expenses = Vec::new();
+    for id in FIRST_DEPUTY..FIRST_DEPUTY + 20 {
+        for (cnpj, name) in units {
+            let supplier = [("txtCNPJCPF", cnpj), ("txtFornecedor", name)];
+            expenses.push(expense(id, "2023-07", "20.00", &supplier));
+        }
+    }
+    let ana = deputy(ANA, "Ana Quimera", "AM", &[(FEBRUARY, "Exercício", "AAA")]);
+    publish(&app, &registry(&[(ANA, ana)]), &expenses).await;
+
+    let reply = answer("fornecedor", json!({"fornecedor": "voe", "periodo": "2023"})).await;
+    assert_eq!(headline(&reply), "Há 2 CNPJs com esse nome. Qual deles?");
+    let details: Vec<_> = reply
+        .choices
+        .iter()
+        .map(|choice| choice.detail.as_deref().unwrap())
+        .collect();
+    assert_eq!(
+        details,
+        ["CNPJ 11.222.333/0001-81, matriz", "CNPJ 11.222.333/0014-05, filial"]
+    );
 
     Ok(())
 }

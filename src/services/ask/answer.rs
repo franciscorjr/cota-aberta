@@ -1,8 +1,9 @@
 //! Asks the shared questions and writes the answer with fixed sentences. The numbers are used as they
 //! come, already formatted: nothing is added up or rounded here.
 
-use cota_core::card::{self, LESS_IS_NOT_BETTER, MORE_IS_NOT_WRONG};
+use cota_core::card::{self, LESS_IS_NOT_BETTER, MORE_IS_NOT_WRONG, OVER_QUOTA};
 use cota_core::ranking::{Direction, Measure};
+use cota_core::supplier::{is_headquarters, readable, root};
 use cota_core::timeline::{Month, Period, Span, Timeline};
 
 use super::names::{Found, find};
@@ -19,7 +20,7 @@ use crate::services::site::people::{self, Listed, expenses_url, party_name, plai
 use crate::services::site::profile::Record;
 use crate::services::site::sharing::Site;
 use crate::services::site::states::{self, STATES};
-use crate::services::site::supplier::{self, MIN_DEPUTIES, read_cnpj};
+use crate::services::site::supplier::{self, MIN_DEPUTIES, Searchable, read_cnpj};
 use crate::services::site::version::Version;
 
 const MAX_ROWS: usize = 5;
@@ -128,6 +129,13 @@ impl Answers<'_> {
             notes.push("O lugar é entre os deputados de todo o país.".into());
         }
         notes.extend(ties_note);
+        // The first one is in the headline even when the list doesn't fit...
+        let shows_over_quota = measure == Measure::QuotaShare
+            && ranked
+                .deputados
+                .iter()
+                .take(rows.len().max(1))
+                .any(|person| person.is_above_quota);
         let fairness = match query.direction {
             Direction::HighestUse => MORE_IS_NOT_WRONG,
             Direction::LowestUse => LESS_IS_NOT_BETTER,
@@ -152,7 +160,7 @@ impl Answers<'_> {
             links: links(&answer, |_| link.clone()),
             suggestions: self.after_ranking(&query, ranked),
             interpretation: Query::Ranking(query).interpretation(),
-            notes: self.notes(notes, answer, fairness),
+            notes: self.notes(notes, answer, fairness, shows_over_quota),
             ..Reply::default()
         })
     }
@@ -291,6 +299,7 @@ impl Answers<'_> {
         .await?;
 
         let used = &answer.resposta;
+        let shows_over_quota = is_over_quota_shown(used, expense, months.settled);
         let query = |span: Span, expense| Query::Deputy {
             person: chosen(&deputy),
             span: Some(span),
@@ -345,7 +354,12 @@ impl Answers<'_> {
                 .chain(another_expense)
                 .collect(),
             interpretation: query(months.asked, expense).interpretation(),
-            notes: self.notes(months.note.into_iter().collect(), answer, MORE_IS_NOT_WRONG),
+            notes: self.notes(
+                months.note.into_iter().collect(),
+                answer,
+                MORE_IS_NOT_WRONG,
+                shows_over_quota,
+            ),
             ..Reply::default()
         })
     }
@@ -399,6 +413,9 @@ impl Answers<'_> {
         .await?;
 
         let uses = &answer.resposta.deputados;
+        let shows_over_quota = uses
+            .iter()
+            .any(|used| is_over_quota_shown(used, expense, months.settled));
         let names: Vec<_> = uses.iter().map(|used| used.deputado.nome.as_str()).collect();
         let query = |span: Span| Query::Comparison {
             people: people.clone(),
@@ -451,6 +468,7 @@ impl Answers<'_> {
                 months.note.into_iter().collect(),
                 answer,
                 &format!("{MORE_IS_NOT_WRONG} {LESS_IS_NOT_BETTER}"),
+                shows_over_quota,
             ),
             ..Reply::default()
         })
@@ -514,7 +532,7 @@ impl Answers<'_> {
                 .chain(who_most)
                 .collect(),
             interpretation: query(months.asked).interpretation(),
-            notes: self.notes(months.note.into_iter().collect(), answer, MORE_IS_NOT_WRONG),
+            notes: self.notes(months.note.into_iter().collect(), answer, MORE_IS_NOT_WRONG, false),
             ..Reply::default()
         })
     }
@@ -572,7 +590,7 @@ impl Answers<'_> {
             links: links(&answer, |_| "Conferir na página da empresa".into()),
             suggestions: self.another_period(months.asked, query).into_iter().collect(),
             interpretation: query(period).interpretation(),
-            notes: self.notes(months.note.into_iter().collect(), answer, ""),
+            notes: self.notes(months.note.into_iter().collect(), answer, "", false),
             ..Reply::default()
         })
     }
@@ -591,11 +609,16 @@ impl Answers<'_> {
         Ok(match find(&companies, text, |company| &company.name) {
             Found::One(company) => Ok(company.cnpj),
             Found::Several(companies) => Err(Reply {
-                headline: Some(format!("Há {} empresas com esse nome. Qual delas?", companies.len())),
+                headline: Some(which_company(&companies)),
                 choices: companies
                     .into_iter()
                     .filter_map(|company| {
-                        let detail = cota_core::supplier::readable(&company.cnpj).map(|cnpj| format!("CNPJ {cnpj}"));
+                        let unit = if is_headquarters(&company.cnpj) {
+                            "matriz"
+                        } else {
+                            "filial"
+                        };
+                        let detail = readable(&company.cnpj).map(|cnpj| format!("CNPJ {cnpj}, {unit}"));
 
                         Some(Suggestion {
                             question: company.name,
@@ -702,12 +725,19 @@ impl Answers<'_> {
 
     /// What has to be said with the numbers: the choices the site made, the warnings that fit the
     /// question, and the source.
-    fn notes<T>(&self, mut notes: Vec<String>, answer: Answer<T>, fairness: &str) -> Vec<String> {
+    fn notes<T>(
+        &self,
+        mut notes: Vec<String>,
+        answer: Answer<T>,
+        fairness: &str,
+        shows_over_quota: bool,
+    ) -> Vec<String> {
         let both = format!("{MORE_IS_NOT_WRONG} {LESS_IS_NOT_BETTER}");
         notes.extend(
             answer
                 .avisos
                 .into_iter()
+                .filter(|text| shows_over_quota || text != OVER_QUOTA)
                 .filter(|text| text != NO_SHARE_IN_RANGE && !text.starts_with(TIES_LEFT_OUT))
                 .map(|text| {
                     if text == both {
@@ -821,6 +851,10 @@ fn share(used: &Use, expense: Option<ExpenseFilter>, span: Span) -> Option<Strin
         .filter(|_| expense.is_none() && !span.is_range())
 }
 
+fn is_over_quota_shown(used: &Use, expense: Option<ExpenseFilter>, span: Span) -> bool {
+    used.is_above_quota && share(used, expense, span).is_some()
+}
+
 /// The party, the state and the position.
 fn place_of(used: &Use) -> String {
     let mandate = mandate(&used.deputado.partido, &used.deputado.estado);
@@ -838,6 +872,19 @@ fn supplier_headline(used: &SupplierUse, during: &str) -> String {
     match &used.total_recebido {
         Some(total) => format!("{} recebeu {} da cota {during}.", used.nome, amount(total)),
         None => format!("{} não recebeu da cota {during}.", used.nome),
+    }
+}
+
+/// The same company may have been paid through several of its units.
+fn which_company(companies: &[Searchable]) -> String {
+    let count = companies.len();
+    if companies
+        .iter()
+        .all(|company| root(&company.cnpj) == root(&companies[0].cnpj))
+    {
+        format!("Há {count} CNPJs com esse nome. Qual deles?")
+    } else {
+        format!("Há {count} empresas com esse nome. Qual delas?")
     }
 }
 

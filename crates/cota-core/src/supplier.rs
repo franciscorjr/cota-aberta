@@ -56,6 +56,18 @@ pub fn readable(document: &str) -> Option<String> {
     }
 }
 
+/// The part of a CNPJ that all the units of a company share.
+#[must_use]
+pub fn root(cnpj: &str) -> &str {
+    cnpj.get(..8).unwrap_or(cnpj)
+}
+
+/// Whether a CNPJ is the one of the headquarters, and not of another unit of the company.
+#[must_use]
+pub fn is_headquarters(cnpj: &str) -> bool {
+    cnpj.get(8..12) == Some("0001")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -65,6 +77,14 @@ mod tests {
         assert_eq!(key("11222333000181", "LOJA A"), key("11222333000181", "LOJA B"));
         assert_eq!(readable("11222333000181").as_deref(), Some("11.222.333/0001-81"));
         assert_eq!(readable("12ABC34501DE35").as_deref(), Some("12.ABC.345/01DE-35"));
+    }
+
+    #[test]
+    fn the_units_of_a_company_share_the_start_of_the_cnpj() {
+        assert_eq!(root("11222333000181"), root("11222333001405"));
+        assert_ne!(root("11222333000181"), root("11222334000181"));
+        assert!(is_headquarters("11222333000181"));
+        assert!(!is_headquarters("11222333001405"));
     }
 
     #[test]
