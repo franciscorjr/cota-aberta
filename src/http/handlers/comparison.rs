@@ -49,6 +49,7 @@ pub async fn show(Query(query): Query<ComparisonQuery>) -> laravel::Result<Respo
             period => PeriodChoices::new(&timeline, &timeline.legislatures(), choices.period, |period| {
                 Choices { period, search: None, ..choices.clone() }.url(&timeline)
             }),
+            periodDays => timeline.settled_days(choices.period),
             categories => EXPENSE_FILTERS.map(|filter| filter.label),
             search => choices.search.as_deref().unwrap_or_default(),
             otherFields => choices.fields_without_search(&timeline),

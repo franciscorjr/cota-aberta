@@ -1,6 +1,6 @@
 //! Two or three deputies side by side, in the order they were chosen.
 
-use cota_core::ranking::{MIN_EXERCISE_DAYS, share_tenths};
+use cota_core::ranking::share_tenths;
 use cota_core::timeline::{Period, Timeline};
 use serde::Serialize;
 
@@ -144,8 +144,7 @@ pub struct Usage {
     pub used_cents: i64,
     pub average_cents: i64,
     pub base_quota_cents: i64,
-    /// Only for who was in office for too few days to be ranked.
-    pub few_days: Option<i64>,
+    pub exercise_days: i64,
     pub categories: Vec<CategoryPart>,
 }
 
@@ -170,7 +169,7 @@ impl Usage {
             used_cents: totals.used_cents,
             average_cents: totals.monthly_average_cents().unwrap_or_default(),
             base_quota_cents: totals.base_quota_cents,
-            few_days: (totals.exercise_days < MIN_EXERCISE_DAYS).then_some(totals.exercise_days),
+            exercise_days: totals.exercise_days,
             categories: EXPENSE_FILTERS
                 .iter()
                 .map(|filter| {

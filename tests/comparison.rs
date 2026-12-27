@@ -113,7 +113,7 @@ async fn each_deputy_has_the_same_numbers_as_in_the_profile(app: Application) ->
         .equals("deputies.1.name", "Ana Quimera")
         .equals("deputies.1.url", "/deputados/900001-ana-quimera")
         .equals("deputies.1.usage.usedCents", 40_000)
-        .equals("deputies.1.usage.fewDays", json!(null))
+        .equals("deputies.1.usage.exerciseDays", 334)
         .equals("categories.0", "Passagens aéreas")
         .equals(
             "deputies.1.usage.categories.0",
@@ -170,8 +170,9 @@ async fn who_has_no_share_says_why(app: Application) -> laravel::Result<()> {
     app.get("/comparar?ids=900001,900003,900005")
         .await
         .assert_inertia()
+        .equals("periodDays", 334)
         .equals("deputies.1.status", "settled")
-        .equals("deputies.1.usage.fewDays", 89)
+        .equals("deputies.1.usage.exerciseDays", 89)
         .equals("deputies.1.usage.usedCents", -1000)
         .equals("deputies.1.usage.categories.4.usedCents", -1000)
         .equals("deputies.1.usage.categories.4.share", json!(null))

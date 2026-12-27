@@ -8,7 +8,7 @@ import QuotaBar from '../components/QuotaBar';
 import SearchField from '../components/SearchField';
 import SearchResults, { type Results } from '../components/SearchResults';
 import UsageBar from '../components/UsageBar';
-import { money, percent, settledText } from '../lib/format';
+import { money, partOfPeriod, percent, settledText } from '../lib/format';
 import { NOT_A_JUDGEMENT, OVER_QUOTA } from '../lib/texts';
 import type { PeriodChoices } from '../lib/types';
 
@@ -18,7 +18,7 @@ interface Usage {
     usedCents: number;
     averageCents: number;
     baseQuotaCents: number;
-    fewDays: number | null;
+    exerciseDays: number;
     /** In the order of the page's categories. */
     categories: { usedCents: number; share: number | null; url: string }[];
 }
@@ -40,6 +40,8 @@ interface Props {
     minimum: number;
     maximum: number;
     period: PeriodChoices;
+    /** How many days the settled months have. */
+    periodDays: number | null;
     categories: string[];
     search: string;
     otherFields: [string, string][];
@@ -134,7 +136,9 @@ function Chooser(props: Props) {
     );
 }
 
-function Shares({ deputies, period }: { deputies: Deputy[]; period: PeriodChoices }) {
+function Shares({ deputies, period, periodDays }: Props) {
+    const partOf = (usage: Usage | null) => usage && partOfPeriod(usage.exerciseDays, periodDays);
+
     return (
         <section className="bg-tint px-5 py-6 max-wide:-mx-5 wide:rounded-lg wide:p-7">
             <h2 className="section-title">
@@ -166,15 +170,17 @@ function Shares({ deputies, period }: { deputies: Deputy[]; period: PeriodChoice
                         ) : (
                             <p className="mt-2">{STATUS_TEXT[status]}</p>
                         )}
-                        {usage?.fewDays && (
-                            <p className="mt-2 text-sm">
-                                Ficou {usage.fewDays} {usage.fewDays === 1 ? 'dia' : 'dias'} no cargo neste período.
-                            </p>
-                        )}
+                        {partOf(usage) && <p className="mt-2 text-sm font-bold">{partOf(usage)}</p>}
                     </div>
                 ))}
             </div>
-            {deputies.some(({ usage }) => usage) && <p className="mt-4.5 text-sm text-tx2">{settledText(period)}</p>}
+            <p className="mt-5 rounded-md bg-card p-3.5 font-bold">{NOT_A_JUDGEMENT}</p>
+            {deputies.some(({ usage }) => usage) && (
+                <p className="mt-3 text-sm text-tx2">
+                    A linha em cada barra marca 100% da cota-base, o valor que a Câmara define para cada estado.{' '}
+                    {settledText(period)}
+                </p>
+            )}
             {deputies.some(({ usage }) => usage && usage.share > 1000) && <p className="mt-3 text-sm">{OVER_QUOTA}</p>}
         </section>
     );
@@ -266,7 +272,7 @@ function Categories({ deputies, labels }: { deputies: ComparedDeputy[]; labels: 
 }
 
 export default function Comparison(props: Props) {
-    const { deputies, minimum, period } = props;
+    const { deputies, minimum } = props;
     const withUsage = deputies.filter((deputy): deputy is ComparedDeputy => deputy.usage !== null);
 
     return (
@@ -285,22 +291,19 @@ export default function Comparison(props: Props) {
                     <p className="rounded-md bg-soft p-5">{missingText(deputies)}</p>
                 ) : (
                     <>
-                        <Shares deputies={deputies} period={period} />
+                        <Shares {...props} />
                         {withUsage.length > 0 && (
                             <>
                                 <Amounts deputies={withUsage} />
                                 <Categories deputies={withUsage} labels={props.categories} />
                             </>
                         )}
-                        <div>
-                            <p className="mb-4.5 text-sm text-tx2">{NOT_A_JUDGEMENT}</p>
-                            <CopyLink
-                                key={props.shareUrl}
-                                url={props.shareUrl}
-                                label="Copiar link desta comparação"
-                                fieldLabel="Endereço desta comparação"
-                            />
-                        </div>
+                        <CopyLink
+                            key={props.shareUrl}
+                            url={props.shareUrl}
+                            label="Copiar link desta comparação"
+                            fieldLabel="Endereço desta comparação"
+                        />
                     </>
                 )}
             </div>
