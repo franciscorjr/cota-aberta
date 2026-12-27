@@ -1,6 +1,6 @@
 # Cota Aberta: especificação
 
-Versão 1.5, 26/12/2026. "Cota Aberta" é nome provisório.
+Versão 1.6, 27/12/2026. "Cota Aberta" é nome provisório.
 
 Site gratuito e sem anúncios que mostra quanto cada deputado federal usou da cota parlamentar (CEAP), só com dados oficiais da Câmara e as mesmas regras para todos.
 
@@ -83,7 +83,7 @@ cota-aberta/
 - Ferramentas: PhpStorm e Claude Code, no macOS.
 - O Laravel Boost oficial é para PHP e não será usado. O projeto Laravel Rust já traz `AGENTS.md`, `CLAUDE.md`, skills em `.agents/skills/` e os guias da versão instalada.
 - As regras deste projeto ficam em uma seção própria do `AGENTS.md`, que manda ler esta especificação antes de programar.
-- Antes de cada commit: `cargo test --workspace`, `cargo fmt`, `cargo clippy --workspace --all-targets`, `npm run types:check` e `npm run check`.
+- Antes de cada commit: `cargo test --workspace`, `cargo fmt`, `cargo clippy --workspace --all-targets`, `npm run types:check`, `npm run check` e `npm test`.
 - Um commit por tarefa, em inglês. Nenhuma regra de cálculo muda sem mudar antes a metodologia.
 
 ## 4. Fontes de dados
@@ -152,6 +152,7 @@ O uso de um mês pode ser negativo. Não limite a zero.
 - Licença sem convocação de suplente não reduz a cota-base.
 - Adicionais por cargo ficam fora da conta. Os cargos que podem gerar adicional aparecem só no perfil, com nome e datas. O ranking e o cartão não os mostram, porque alcançariam cerca de dois terços dos deputados.
 - Percentual acima de 100% é mantido e explicado: o valor real aparece sempre, sem corte e sem cor de alerta. A ordem segue o percentual, com a mesma regra para todos.
+- **Barra da cota-base:** vai de 0% a 150%, igual no ranking, no perfil e no comparador, com uma linha vertical em 100%. Abaixo de 0% fica vazia e acima de 150% fica cheia; o número ao lado mostra sempre o valor real. As barras de tipo de despesa mostram partes de um total e vão de 0% a 100%, sem a linha.
 - O total em reais de um ano soma todos os deputados com exercício na legislatura, mesmo sem exercício naquele ano, para a soma dos anos ser igual ao total da legislatura. Contagem, ranking e medianas usam só quem teve exercício no período.
 - Arredonde só na exibição: uma casa no percentual, duas em reais. A ordenação usa o valor sem arredondar.
 
@@ -170,11 +171,14 @@ Um mês é consolidado quando já passaram 90 dias do seu último dia. Em 23/12/
 - Ordem padrão: percentual da cota-base. Alternativas: total usado e média por mês.
 - Valores iguais recebem a mesma posição.
 - Filtros: nome, estado, partido no fim do período e tipo de despesa. O filtro de despesa tem seis opções: "Passagens aéreas" soma as de missão oficial.
-- Texto fixo no topo: "Passar de 100% não indica irregularidade. Alguns cargos dão direito a um valor adicional, que não está nesta conta. O gasto também pode passar do limite, e o excedente é descontado da remuneração do deputado." No perfil com percentual exibido acima de 100,0%, a mesma explicação aparece dentro de "Entenda este número".
+- **Explicação de 100%:** "Passar de 100% não indica irregularidade. Alguns cargos dão direito a um valor adicional, que não está nesta conta. O gasto também pode passar do limite, e o excedente é descontado da remuneração do deputado." Aparece sempre visível no perfil e no comparador com percentual exibido acima de 100,0%.
+- No ranking, um aviso curto aparece acima da lista só quando alguém da página passa de 100,0%: "Passar de 100% não indica irregularidade. Entenda como acontece", com link para a explicação.
+- **Parte do período:** quem ficou no cargo menos dias que o período consolidado mostra "Ficou 900 de 1.308 dias no cargo", sem cor. Vale para ano, legislatura e intervalo, no ranking e no comparador.
+- Abaixo da lista, a tela diz que a posição usa o valor exato, com mais casas do que as mostradas.
 - São 50 deputados por página, com `pagina` na URL.
 - **Nome:** ignora acentos, maiúsculas e pontuação. Todas as palavras digitadas precisam aparecer no nome, inteiras ou em parte, em qualquer ordem. Como o estado e o partido, não muda a posição. Se achar quem ficou menos de 90 dias, a tela mostra até cinco pessoas fora do ranking, com os dias.
 - Quem não entra continua no perfil e na busca, com o motivo.
-- **Total de todos os deputados:** uma linha mostra a soma do período, com o filtro de despesa, pela regra da seção 5.2. O texto diz que é de todos. Ela some com filtro de estado, partido ou nome, para não parecer a soma de um grupo.
+- **Total de todos os deputados:** uma linha, abaixo da lista, mostra a soma do período, com o filtro de despesa, pela regra da seção 5.2. O texto diz que é de todos. Ela some com filtro de estado, partido ou nome, para não parecer a soma de um grupo.
 
 **Intervalo de meses**
 
@@ -217,6 +221,12 @@ Suas despesas não são atribuídas a nenhum deputado e ficam fora do ranking e 
 ### 5.9 Pessoas sem mandato na legislatura
 
 Algumas pessoas têm lançamentos sem ter exercido mandato na legislatura: são acertos de mandatos anteriores. Elas ficam fora da contagem de deputados, do ranking e das medianas.
+
+### 5.10 Partido e notas nas telas
+
+- **Sem partido:** a Câmara usa a sigla "S.PART.". As telas e o filtro do ranking mostram "Sem partido". O endereço, o servidor MCP e o cartão continuam com "S.PART.".
+- **SIGEPA** é o Sistema de Gestão de Passagens Aéreas, em que o gabinete reserva e emite as passagens, com débito direto na cota. Fonte: [guia da Câmara sobre a cota parlamentar](https://www2.camara.leg.br/comunicacao/assessoria-de-imprensa/guia-para-jornalistas/cota-parlamentar). A página de despesas explica a sigla uma vez, quando ela aparece.
+- **Despesa sem nota:** nos dados de 2023 a 2026, nenhuma despesa de telefonia, de auxílio-moradia nem de passagem emitida por SIGEPA ou RPA tem o arquivo. Com alguma delas sem nota na página, a lista termina com: "A Câmara não publica o arquivo da nota de telefonia, do auxílio-moradia nem da maioria das passagens aéreas. Isso vale para todos os deputados." Se só outros tipos estiverem sem nota: "Sem nota: a Câmara não publicou o arquivo dessa despesa."
 
 ## 6. Cota-base mensal (R$)
 
@@ -381,7 +391,10 @@ Três regras:
 - "Menor uso" na página inicial abre o ranking já nesse sentido.
 - A busca ignora acentos e maiúsculas. Aceita nome, estado e partido. Uma palavra igual a uma sigla de estado ou partido procura só a sigla, ou um nome que tenha essa palavra inteira.
 - Fornecedor é somado pelo CNPJ, mesmo com nomes diferentes. Os outros nomes aparecem na página.
-- Despesa sem nota publicada mostra essa informação, sem link.
+- Despesa sem nota publicada mostra "Sem nota", sem link, com a explicação da seção 5.10.
+- **Gráfico do perfil:** abre no último mês consolidado em que a pessoa estava no cargo ou, na legislatura, no último ano com um mês assim. Sem nenhum, no último em que estava no cargo e, sem esse, no último do período. O valor nunca decide.
+- **Tipos de despesa** do perfil e do comparador levam às despesas daquele tipo e período, com o mesmo total. O perfil separa a missão oficial e o comparador a soma às passagens, portanto cada um leva ao seu filtro.
+- **Despesas fora do cargo:** a tela diz "Não ocupou o cargo", sem "0 despesas" nem "R$ 0,00". Se houver acertos de períodos anteriores, mostra a lista e explica. Vale para os meses mostrados.
 - **Cartão:** é sempre claro. Traz deputado, partido e estado do período, percentual, valores, período, situação, data da verificação, fonte e endereço do site. Não traz foto, porque ela e o número grande juntos lembram cartaz de acusação, nem posição no ranking, porque não há espaço para explicar os adicionais de cargo.
 - Todo cartão traz um aviso contra a leitura errada. Acima de 100,0% exibido, traz a explicação da seção 5.5. Com menos de 90 dias no cargo, mostra os dias.
 - **Não há cartão** sem mês consolidado, sem exercício no período ou com total negativo. Total zero tem cartão, com 0,0%.
@@ -425,11 +438,13 @@ O botão fica em todas as páginas e a escolha vai para o `localStorage`. Na pri
 
 ### Acessibilidade
 
-- Contraste mínimo de 4,5:1 nos textos, nos dois temas.
+- Contraste mínimo de 4,5:1 nos textos, nos dois temas. No gráfico, a barra não escolhida tem pelo menos 3:1 com o fundo e com a escolhida: `#a08a9f` no tema claro e `#745e73` no escuro.
+- Com a letra padrão do navegador em 200%, títulos e números crescem e nada passa da largura da tela. Tamanhos de letra e o ponto de mudança do layout usam `rem`.
+- Enquanto um filtro ou uma busca espera a resposta, a escolha e o texto digitado ficam na tela. Depois de 300 ms aparece "Buscando...", anunciado para leitores de tela. Se falhar, a escolha volta e a tela pede para conferir a conexão.
 - Navegação completa por teclado, com foco visível.
 - O primeiro item do teclado é o link "Pular para o conteúdo", visível só com o foco.
 - Ao trocar de página, inclusive pelo botão de voltar, o foco vai para o `h1`. Filtro, período, busca e paginação não mudam o caminho do endereço, então não levam o foco ao `h1`. Links com âncora também não. O comparador e a paginação continuam levando o foco para o título da própria lista.
-- "Ver nota na Câmara" diz também o fornecedor, a data e o valor, só para leitores de tela.
+- "Ver nota" diz também que ela está na Câmara, o fornecedor, a data e o valor, só para leitores de tela.
 - Gráficos também têm os valores em texto.
 - Todo link para fora do site abre em nova guia, com `rel="noopener noreferrer"`, um ícone discreto e o texto "(abre em nova guia)" para leitores de tela. Só o componente `ExternalLink` cria esses links, e um teste falha se aparecer outro. Links internos, âncoras, `mailto` e o download da imagem abrem na mesma guia.
 
@@ -576,6 +591,8 @@ Pronto quando a imagem do cartão é gerada, a prévia aparece no WhatsApp e os 
 Pronto quando os números de `reference_ranges.csv` conferem, e a mesma pergunta tem a mesma resposta no ranking e no MCP, a partir da nuvem.
 
 A **parte B, as perguntas em português dentro do site, foi adiada em 26/12/2026.** O desenho continua em `phases/phase-6.md`, e as perguntas de teste em `tests/fixtures/questions.jsonl`.
+
+A etapa visual, com as melhorias do diagnóstico de 27/12/2026, está em `phases/phase-6-visual.md`.
 
 ### Fase 7: lançamento
 
