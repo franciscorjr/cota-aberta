@@ -2,10 +2,12 @@ import { Link } from '@inertiajs/react';
 
 import ChoiceSelect from '../components/ChoiceSelect';
 import ExpenseRow, { type Expense } from '../components/ExpenseRow';
+import InvoiceNotes from '../components/InvoiceNotes';
 import Layout from '../components/Layout';
 import Pagination from '../components/Pagination';
 import PeriodPicker from '../components/PeriodPicker';
 import { capitalize, integer, money, monthLabel, monthName, settledText } from '../lib/format';
+import { ONLY_ADJUSTMENTS } from '../lib/texts';
 import type { Choice, PeriodChoices } from '../lib/types';
 
 interface Props {
@@ -16,6 +18,8 @@ interface Props {
     categories: Choice[];
     supplier: { name: string; removeUrl: string } | null;
     clearUrl: string | null;
+    /** In the months shown. */
+    wasInOffice: boolean;
     hasSettled: boolean;
     hasPartial: boolean;
     settledCents: number;
@@ -44,7 +48,13 @@ function byMonth(expenses: Expense[]): Expense[][] {
 }
 
 export default function DeputyExpenses(props: Props) {
-    const { name, period, hasSettled, hasPartial, count, supplier, clearUrl } = props;
+    const { name, period, wasInOffice, count, supplier, clearUrl } = props;
+    const isEmptyOutOfOffice = !wasInOffice && count === 0;
+    const hasSettled = props.hasSettled && !isEmptyOutOfOffice;
+    const hasPartial = props.hasPartial && !isEmptyOutOfOffice;
+    const chosenMonth = props.months.slice(1).find((month) => month.selected);
+    const when = chosenMonth ? monthLabel(chosenMonth.label).toLowerCase() : period.label;
+    const hasOtherFilters = supplier !== null || !props.categories[0].selected;
     const [allMonths, ...months] = props.months;
     const row = 'amount-row items-baseline [&+&]:border-t [&+&]:border-line [&+&]:pt-3';
 
@@ -107,8 +117,9 @@ export default function DeputyExpenses(props: Props) {
                 <section className="min-w-0">
                     <div aria-live="polite">
                         <h2 id="despesas" tabIndex={-1} className="section-title mb-4">
-                            {integer(count)} {count === 1 ? 'despesa' : 'despesas'} {period.isYear ? 'em' : 'de'}{' '}
-                            {period.label}
+                            {isEmptyOutOfOffice
+                                ? `Não ocupou o cargo ${when.includes(' a ') ? 'de' : 'em'} ${when}`
+                                : `${integer(count)} ${count === 1 ? 'despesa' : 'despesas'} ${period.isYear ? 'em' : 'de'} ${period.label}`}
                         </h2>
                         <div className="flex flex-col gap-3">
                             {hasSettled && (
@@ -137,7 +148,8 @@ export default function DeputyExpenses(props: Props) {
                             </p>
                         )}
                     </div>
-                    {count === 0 && (
+                    {!wasInOffice && count > 0 && <p className="mt-5 rounded-md bg-soft p-5">{ONLY_ADJUSTMENTS}</p>}
+                    {count === 0 && (wasInOffice || hasOtherFilters) && (
                         <p className="mt-5 rounded-md bg-soft p-5">
                             {clearUrl ? 'Nenhuma despesa combina com esses filtros.' : 'Nenhuma despesa neste período.'}
                         </p>
@@ -159,6 +171,7 @@ export default function DeputyExpenses(props: Props) {
                             </section>
                         );
                     })}
+                    <InvoiceNotes expenses={props.expenses} />
                     <Pagination {...props} headingId="despesas" />
                 </section>
             </div>

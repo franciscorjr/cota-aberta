@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 
-import InvoiceLink from '../components/InvoiceLink';
+import { AmountRow } from '../components/ExpenseRow';
+import InvoiceNotes from '../components/InvoiceNotes';
 import Layout from '../components/Layout';
 import Pagination from '../components/Pagination';
 import PeriodPicker from '../components/PeriodPicker';
@@ -41,6 +42,7 @@ interface Payment {
     issuedOn: string | null;
     usedCents: number;
     invoiceUrl: string | null;
+    isWithheld: boolean;
     isPartial: boolean;
 }
 
@@ -205,30 +207,16 @@ function Payments({ payments, supplier }: { payments: Payment[]; supplier: strin
             <h2 className="section-title mb-2">Pagamentos mais recentes</h2>
             <ul>
                 {payments.map((payment, index) => (
-                    <li key={index} className="amount-row border-b border-line pt-3.5 pb-1.5">
-                        <div className="min-w-0">
-                            <Link href={payment.deputyUrl} className="font-semibold break-words">
-                                {payment.deputy}
-                            </Link>
-                            <div className="text-sm text-tx2">{payment.kind}</div>
-                            <div className="text-sm text-tx3">
-                                {payment.issuedOn ? date(payment.issuedOn) : 'Sem data'}
-                            </div>
-                            {payment.isPartial && <div className="text-sm text-tx2">Mês parcial</div>}
-                            {payment.usedCents < 0 && (
-                                <div className="text-sm text-tx2">Crédito ou estorno, reduz o total</div>
-                            )}
-                            <InvoiceLink
-                                url={payment.invoiceUrl}
-                                supplier={supplier}
-                                issuedOn={payment.issuedOn}
-                                usedCents={payment.usedCents}
-                            />
-                        </div>
-                        <div className="font-bold whitespace-nowrap">{money(payment.usedCents)}</div>
-                    </li>
+                    <AmountRow key={index} {...payment} supplier={supplier}>
+                        <Link href={payment.deputyUrl} className="font-semibold break-words">
+                            {payment.deputy}
+                        </Link>
+                        <div className="text-sm text-tx2">{payment.kind}</div>
+                        <div className="text-sm text-tx3">{payment.issuedOn ? date(payment.issuedOn) : 'Sem data'}</div>
+                    </AmountRow>
                 ))}
             </ul>
+            <InvoiceNotes expenses={payments} />
         </section>
     );
 }

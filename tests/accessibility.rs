@@ -37,12 +37,9 @@ fn every_page_has_one_title_for_the_focus() {
 fn every_invoice_link_names_its_expense() {
     for (path, source) in components() {
         let is_invoice_link = path.ends_with("components/InvoiceLink.tsx");
-        assert_eq!(
-            source.contains("Ver nota na Câmara"),
-            is_invoice_link,
-            "{}",
-            path.display()
-        );
+        assert_eq!(source.contains("Ver nota<"), is_invoice_link, "{}", path.display());
     }
-    assert!(component("components/InvoiceLink.tsx").contains("<span className=\"sr-only\">: {expense}</span>"));
+    assert!(
+        component("components/InvoiceLink.tsx").contains("<span className=\"sr-only\"> na Câmara: {expense}</span>")
+    );
 }

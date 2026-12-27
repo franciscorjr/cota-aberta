@@ -273,3 +273,76 @@ async fn both_kinds_of_flight_can_be_added_up_in_a_period(app: Application) -> l
 
     Ok(())
 }
+
+/// Ana left in March of 2023, and April had a late adjustment.
+#[laravel::test]
+async fn the_months_out_of_office_are_known(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let registry = registry(&[(
+        ANA,
+        deputy(
+            ANA,
+            "Ana Inventada",
+            "SP",
+            &[(FEBRUARY, "Exercício", "AAA"), ("2023-03-10T10:00", "Licença", "AAA")],
+        ),
+    )]);
+    let expenses = [
+        expense(ANA, "2023-02", "10.00", &[]),
+        expense(ANA, "2023-04", "-5.00", &[]),
+    ];
+    publish(&app, &registry, &expenses).await;
+
+    for (query, was_in_office, count) in [
+        ("?periodo=2023", true, 2),
+        ("?periodo=57", true, 2),
+        ("?periodo=2024", false, 0),
+        ("?periodo=2023&mes=2023-03", true, 0),
+        ("?periodo=2023&mes=2023-04", false, 1),
+        ("?periodo=2023&mes=2023-05", false, 0),
+        ("?de=2023-04&ate=2023-05", false, 1),
+    ] {
+        app.get(format!("{PAGE}{query}"))
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("wasInOffice", was_in_office)
+            .equals("count", count);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_missing_invoice_says_if_it_is_the_rule_of_its_kind(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let expenses = ["3", "9", "10", "40", "996", "998", "999"].map(|code| {
+        expense(
+            ANA,
+            "2023-05",
+            "1.00",
+            &[("numSubCota", code), ("txtDescricao", code), ("urlDocumento", "")],
+        )
+    });
+    let published = expense(
+        ANA,
+        "2023-05",
+        "2.00",
+        &[("numSubCota", "9"), ("urlDocumento", INVOICE)],
+    );
+    publish_ana(&app, &[&expenses[..], &[published]].concat()).await;
+
+    app.get(PAGE)
+        .await
+        .assert_inertia()
+        .satisfies("expenses", |expenses: Vec<Value>| {
+            expenses.len() == 8
+                && expenses.iter().all(|expense| {
+                    let is_withheld = expense["kind"] != "3" && expense["invoiceUrl"].is_null();
+
+                    expense["isWithheld"] == is_withheld
+                })
+        });
+
+    Ok(())
+}

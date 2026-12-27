@@ -5,13 +5,14 @@ import DaysList, { type Days } from '../components/DaysList';
 import DeputyPhoto from '../components/DeputyPhoto';
 import ExpenseRow, { documentText, SupplierName, type Expense } from '../components/ExpenseRow';
 import ExternalLink from '../components/ExternalLink';
+import InvoiceNotes from '../components/InvoiceNotes';
 import Layout from '../components/Layout';
 import PeriodPicker from '../components/PeriodPicker';
 import QuotaBar, { QuotaScale } from '../components/QuotaBar';
 import UsageChart from '../components/UsageChart';
 import type { Bar } from '../lib/chart';
 import { integer, money, percent, settledText } from '../lib/format';
-import { NOT_A_JUDGEMENT, OVER_QUOTA } from '../lib/texts';
+import { NOT_A_JUDGEMENT, ONLY_ADJUSTMENTS, OVER_QUOTA } from '../lib/texts';
 import type { Choice, PeriodChoices } from '../lib/types';
 
 interface Usage {
@@ -62,7 +63,7 @@ interface Props {
 
 const STATUS_TEXT = {
     unsettled: 'Ainda não há mês consolidado neste período.',
-    adjustments: 'Não ocupou o cargo neste período. Os valores são acertos de períodos anteriores.',
+    adjustments: ONLY_ADJUSTMENTS,
     absent: 'Não ocupou o cargo neste período.',
 };
 
@@ -269,6 +270,7 @@ export default function Profile(props: Props) {
                                         <ExpenseRow key={index} expense={expense} showPartial />
                                     ))}
                                 </ul>
+                                <InvoiceNotes expenses={expenses} />
                                 <Link href={props.expensesUrl} className="button-link mt-4">
                                     Ver todas as despesas
                                 </Link>

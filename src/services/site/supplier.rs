@@ -12,7 +12,7 @@ use laravel::time::civil::{self, DateTime};
 use serde::{Deserialize, Serialize};
 
 use super::choices::{Choice, PeriodChoices};
-use super::expenses::{invoice_url, kind};
+use super::expenses::{invoice_url, is_withheld, kind};
 use super::filters::url_with;
 use super::people::{self, Listed, Person, plain};
 use super::profile::category_label;
@@ -174,12 +174,14 @@ pub struct Payment {
     pub issued_on: Option<civil::Date>,
     pub used_cents: i64,
     pub invoice_url: Option<String>,
+    pub is_withheld: bool,
     pub is_partial: bool,
 }
 
 #[derive(db::FromRow)]
 struct PaymentRow {
     deputy_id: i32,
+    category_code: i32,
     category_name: String,
     year: i16,
     month: i16,
@@ -234,7 +236,7 @@ impl Supplier {
         let legislature = period.legislature();
 
         db::query!(
-            "SELECT deputy_id, category_name, year, month, issued_at, used_cents, source_url
+            "SELECT deputy_id, category_code, category_name, year, month, issued_at, used_cents, source_url
              FROM expenses
              WHERE import_id IN (SELECT import_id FROM snapshot_imports WHERE snapshot_id = {snapshot_id})
                AND supplier_document = {cnpj}
@@ -451,6 +453,7 @@ fn payment(row: PaymentRow, deputies: &Deputies, timeline: &Timeline) -> laravel
         kind: kind(&row.category_name),
         issued_on: row.issued_at.map(DateTime::date),
         used_cents: row.used_cents,
+        is_withheld: is_withheld(row.category_code, row.source_url.as_deref()),
         invoice_url: invoice_url(row.source_url),
         is_partial: !timeline.is_settled((i32::from(row.year), row.month as u8)),
     })

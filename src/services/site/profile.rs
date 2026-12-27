@@ -318,6 +318,11 @@ impl Record {
             .filter(move |month| (first..=last).contains(&month.month))
     }
 
+    /// Whether the deputy was in office in any of these months.
+    pub fn was_in_office(&self, months: (Month, Month)) -> bool {
+        self.sum(months).is_deputy()
+    }
+
     fn sum(&self, months: (Month, Month)) -> PeriodUse {
         self.months_between(months).fold(
             PeriodUse {
@@ -361,7 +366,7 @@ impl Record {
         let settled = timeline.settled(period);
         let settled_use = settled.map(|months| self.sum(months)).unwrap_or_default();
         let has_expenses = self.months_between(started).any(|month| month.totals.used_cents != 0);
-        let was_in_office = self.sum(started).is_deputy();
+        let was_in_office = self.was_in_office(started);
         let status = match (settled_use.is_deputy(), was_in_office, has_expenses) {
             (true, ..) => Status::Settled,
             (_, true, _) => Status::Unsettled,

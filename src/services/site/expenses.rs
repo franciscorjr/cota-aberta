@@ -11,6 +11,8 @@ use serde::Serialize;
 
 /// The only place invoices are linked to.
 const INVOICES: &str = "https://www.camara.leg.br/";
+/// Phone bills, housing allowance and flights, whose invoices the Chamber doesn't publish, or almost never.
+const WITHHELD_CODES: [i32; 6] = [9, 10, 40, 996, 998, 999];
 /// Words of the Chamber's upper case names that keep some of it.
 const PROPER: [(&str, &str); 3] = [
     ("sigepa", "SIGEPA"),
@@ -45,12 +47,14 @@ pub struct Expense {
     pub issued_on: Option<civil::Date>,
     pub used_cents: i64,
     pub invoice_url: Option<String>,
+    pub is_withheld: bool,
     /// Whether its month isn't settled.
     pub is_partial: bool,
 }
 
 #[derive(db::FromRow)]
 struct Row {
+    category_code: i32,
     category_name: String,
     supplier_name: String,
     supplier_document: String,
@@ -80,7 +84,7 @@ pub async fn list(
     let (codes, are_excluded) = codes(scope.categories);
     let (limit, offset) = (limit as i64, offset as i64);
     let rows: Vec<Row> = db::query!(
-        "SELECT category_name, supplier_name, supplier_document, year, month, issued_at, used_cents, source_url
+        "SELECT category_code, category_name, supplier_name, supplier_document, year, month, issued_at, used_cents, source_url
          FROM expenses
          WHERE import_id IN (SELECT import_id FROM snapshot_imports WHERE snapshot_id = {snapshot_id})
            AND deputy_id = {deputy_id}
@@ -109,6 +113,7 @@ pub async fn list(
                 month: month.1,
                 issued_on: row.issued_at.map(DateTime::date),
                 used_cents: row.used_cents,
+                is_withheld: is_withheld(row.category_code, row.source_url.as_deref()),
                 invoice_url: invoice_url(row.source_url),
                 is_partial: !timeline.is_settled(month),
             }
@@ -118,6 +123,11 @@ pub async fn list(
 
 pub fn invoice_url(url: Option<String>) -> Option<String> {
     url.filter(|url| url.starts_with(INVOICES))
+}
+
+/// Whether an expense has no invoice because of its kind, as it happens to every deputy.
+pub fn is_withheld(category_code: i32, url: Option<&str>) -> bool {
+    WITHHELD_CODES.contains(&category_code) && !url.is_some_and(|url| url.starts_with(INVOICES))
 }
 
 /// The sums of the expenses of a scope, and how many there are.
