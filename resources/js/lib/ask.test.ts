@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 
 import {
     countQuestions,
     hasPersonalData,
     lastInterpretation,
     mayBeSentAgain,
+    send,
     shareOf,
     type Interpretation,
     type Item,
@@ -85,4 +86,50 @@ void test('companies, years and amounts are not personal data', () => {
     ]) {
         assert.ok(!hasPersonalData(text), text);
     }
+});
+
+/** As Safari was until 17.4. */
+function withoutNewSignals(context: TestContext) {
+    for (const name of ['any', 'timeout'] as const) {
+        const original = Object.getOwnPropertyDescriptor(AbortSignal, name);
+        assert.ok(original);
+        Reflect.deleteProperty(AbortSignal, name);
+        context.after(() => Object.defineProperty(AbortSignal, name, original));
+    }
+    assert.ok(!('any' in AbortSignal));
+}
+
+/** A server that never answers, but notices that the browser gave up. */
+function silence(_: unknown, init?: RequestInit): Promise<Response> {
+    return new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+    });
+}
+
+void test('a question is sent by a browser without the new signals', async (context) => {
+    withoutNewSignals(context);
+    context.mock.method(globalThis, 'fetch', () => Promise.resolve(Response.json({ kind: 'answer' })));
+    const controller = new AbortController();
+
+    assert.deepEqual(await send({ pergunta: 'quanto?' }, controller, 10), { kind: 'answer' });
+    // The limit doesn't outlive the answer.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.ok(!controller.signal.aborted);
+});
+
+void test('a question that takes too long or is canceled has no reply', async (context) => {
+    withoutNewSignals(context);
+    context.mock.method(globalThis, 'fetch', silence);
+
+    assert.equal(await send({}, new AbortController(), 10), null);
+    const controller = new AbortController();
+    const sent = send({}, controller);
+    controller.abort();
+    assert.equal(await sent, null);
+});
+
+void test('an error of the server is no reply', async (context) => {
+    context.mock.method(globalThis, 'fetch', () => Promise.resolve(new Response('', { status: 503 })));
+
+    assert.equal(await send({}, new AbortController()), null);
 });

@@ -10,6 +10,7 @@ import {
     hasPersonalData,
     lastInterpretation,
     mayBeSentAgain,
+    send,
     type Interpretation,
     type Item,
     type Reply,
@@ -25,9 +26,6 @@ interface Props {
     unsent: Reply;
     unavailable: Reply;
 }
-
-/** Longer than the server takes to give up. */
-const LONGEST_WAIT = 30_000;
 
 /** The conversation is only here: nothing is stored, and it ends with the page. */
 export default function Ask({ examples, maxCharacters, maxQuestions, reply, unsent, unavailable }: Props) {
@@ -50,7 +48,11 @@ export default function Ask({ examples, maxCharacters, maxQuestions, reply, unse
     const newest = useRef<HTMLElement>(null);
     const lastId = useRef(0);
     const request = useRef<AbortController | null>(null);
-    useEffect(() => () => request.current?.abort(), []);
+    const cancel = () => {
+        request.current?.abort();
+        request.current = null;
+    };
+    useEffect(() => cancel, []);
 
     const last = items.at(-1);
     const isWaiting = last?.reply === null;
@@ -84,10 +86,10 @@ export default function Ask({ examples, maxCharacters, maxQuestions, reply, unse
                     interpretacao: interpretation,
                     anterior: lastInterpretation(items),
                 },
-                controller.signal,
+                controller,
             );
             // Who cleared the conversation doesn't want the answer anymore...
-            if (controller.signal.aborted) {
+            if (request.current !== controller) {
                 return;
             }
             answer(reply ?? unavailable);
@@ -111,7 +113,7 @@ export default function Ask({ examples, maxCharacters, maxQuestions, reply, unse
         }
     };
     const clear = () => {
-        request.current?.abort();
+        cancel();
         // A full conversation has no field to focus until the page changes...
         flushSync(() => {
             setItems([]);
@@ -244,20 +246,4 @@ function Examples({ examples, onAsk }: { examples: Suggestion[]; onAsk: (example
             </ul>
         </form>
     );
-}
-
-/** The reply of the server, or nothing if it didn't come. */
-async function send(body: Record<string, unknown>, signal: AbortSignal): Promise<Reply | null> {
-    try {
-        const response = await fetch('/perguntar', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify(body),
-            signal: AbortSignal.any([signal, AbortSignal.timeout(LONGEST_WAIT)]),
-        });
-
-        return response.ok ? ((await response.json()) as Reply) : null;
-    } catch {
-        return null;
-    }
 }

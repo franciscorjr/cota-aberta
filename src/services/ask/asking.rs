@@ -31,9 +31,9 @@ const WITH_AI_PER_DAY: u32 = 30;
 const CALLS: usize = 4;
 const LONGEST_WAIT: Duration = Duration::from_secs(3);
 /// Of the site's own part, after the AI.
-const LONGEST_ANSWER: Duration = Duration::from_secs(10);
-/// More than everything above together, with some time to spare.
-pub const LONGEST_REQUEST: Duration = Duration::from_secs(25);
+const LONGEST_ANSWER: Duration = Duration::from_secs(5);
+/// More than everything above and the AI together, and less than the 20 seconds of the hosting.
+pub const LONGEST_REQUEST: Duration = Duration::from_secs(18);
 
 static PLACES: LazyLock<Semaphore> = LazyLock::new(|| Semaphore::new(CALLS));
 
@@ -254,4 +254,18 @@ async fn interpret(
     }
 
     Ok(Interpreted::Known(interpretation, reading.usage, waited))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The hosting cuts any request that takes longer, and the visitor would get its error page.
+    const HOSTING_LIMIT: Duration = Duration::from_secs(20);
+
+    #[test]
+    fn every_wait_fits_in_the_time_of_a_request() {
+        assert!(LONGEST_WAIT + api::LONGEST_CALL + LONGEST_ANSWER <= LONGEST_REQUEST);
+        assert!(LONGEST_REQUEST < HOSTING_LIMIT);
+    }
 }

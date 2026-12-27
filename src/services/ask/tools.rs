@@ -18,9 +18,9 @@ pub static TOOLS: LazyLock<Value> = LazyLock::new(|| {
     json!([
         tool(
             "ranking",
-            "Compara os deputados entre si e mostra quem usou mais ou menos a cota, no total ou em um tipo de despesa. \
-             Serve para quem mais gastou, quem menos usou, maiores gastos, quem passou de 100% e ranking, também dentro \
-             de um estado ou partido. Não serve para somar um grupo nem para comparar partidos ou estados.",
+            "Compara os deputados entre si e os põe em ordem de uso da cota, no geral ou em um tipo de despesa. Serve \
+             para achar os primeiros ou os últimos da lista, ou os que passaram da cota-base, também dentro de um estado \
+             ou partido. Não serve para somar um grupo nem para comparar partidos ou estados.",
             &[],
             json!({
                 "periodo": period(), "de": first_month(), "ate": last_month(),
@@ -32,7 +32,7 @@ pub static TOOLS: LazyLock<Value> = LazyLock::new(|| {
                 "sentido": {
                     "type": "string",
                     "enum": DIRECTIONS.map(|(code, ..)| code),
-                    "description": "maior para quem mais usou, menor para quem menos usou"
+                    "description": "maior: começa pelo uso mais alto. menor: começa pelo mais baixo"
                 },
                 "despesa": expense(),
                 "uf": {
@@ -56,7 +56,7 @@ pub static TOOLS: LazyLock<Value> = LazyLock::new(|| {
         ),
         tool(
             "comparar",
-            "Põe lado a lado duas ou três pessoas citadas pelo nome. Serve também para quem gastou mais entre elas. Com \
+            "Põe lado a lado duas ou três pessoas citadas pelo nome. Serve também para saber qual delas usou mais. Com \
              um nome só, ou com quatro ou mais, use falta_informacao.",
             &["nomes"],
             json!({
@@ -70,14 +70,14 @@ pub static TOOLS: LazyLock<Value> = LazyLock::new(|| {
         ),
         tool(
             "total",
-            "Soma o que todos os deputados juntos usaram, com a divisão por tipo de despesa. Serve para quanto a Câmara \
-             gastou e para com o que os deputados mais gastam. Não serve para a soma de um partido ou de um estado.",
+            "Soma o que todos os deputados juntos usaram, com a divisão por tipo de despesa. Serve para a \
+             soma da Câmara inteira e para o peso de cada tipo de despesa. Não serve para a soma de um partido ou de um estado.",
             &[],
             json!({"periodo": period(), "de": first_month(), "ate": last_month(), "despesa": expense()}),
         ),
         tool(
             "fornecedor",
-            "Mostra quanto uma empresa recebeu da cota e quem mais pagou a ela. Serve para perguntas sobre uma empresa \
+            "Mostra quanto uma empresa recebeu da cota e os deputados que pagaram. Serve para perguntas sobre uma empresa \
              citada pelo nome ou pelo CNPJ. Para os fornecedores de um deputado, use deputado.",
             &["fornecedor"],
             json!({
@@ -87,11 +87,12 @@ pub static TOOLS: LazyLock<Value> = LazyLock::new(|| {
         ),
         tool(
             "explicar",
-            "Explica as regras do site, sem falar de uma pessoa. cota: o que ela é e o que paga. conta: como o \
-             percentual é calculado. acima-de-100: por que alguém passa de 100%. fontes: de onde vêm os dados. cota-base: por que o valor muda conforme o estado. consolidados: por que os meses \
-             recentes não aparecem. quem-entra: quem está no ranking. correcao: como avisar de um erro. privacidade: o \
-             que o site guarda. negativo: meses com valor negativo. fornecedores: quem recebe e por que há nomes \
-             ocultos. limites: o que o site não faz.",
+            "Explica as regras do site, sem falar de uma pessoa. cota: definição e despesas que ela cobre. conta: \
+             cálculo do percentual. acima-de-100: uso maior que a cota-base. fontes: origem dos dados. cota-base: \
+             diferença de valor entre os estados. consolidados: prazo das notas e meses que ainda não contam. quem-entra: \
+             critério para participar do ranking. correcao: contato para corrigir um dado. privacidade: o que o site \
+             guarda de quem visita. negativo: créditos e totais abaixo de zero. fornecedores: empresas e pessoas pagas, e \
+             nomes ocultos. limites: o que o site não faz.",
             &["assunto"],
             json!({"assunto": {"type": "string", "enum": SUBJECTS.map(|(subject, _)| subject)}}),
         ),
@@ -128,15 +129,15 @@ fn tool(name: &str, description: &str, required: &[&str], properties: Value) -> 
 }
 
 fn period() -> Value {
-    json!({"type": "string", "description": "Ano, como 2025, ou legislatura, como 57"})
+    json!({"type": "string", "description": "Ano, com quatro dígitos, ou o número da legislatura"})
 }
 
 fn first_month() -> Value {
-    json!({"type": "string", "description": "Primeiro mês, como 2025-03, junto com ate"})
+    json!({"type": "string", "description": "Primeiro mês, no formato AAAA-MM, junto com ate"})
 }
 
 fn last_month() -> Value {
-    json!({"type": "string", "description": "Último mês, como 2025-07, junto com de"})
+    json!({"type": "string", "description": "Último mês, no formato AAAA-MM, junto com de"})
 }
 
 fn expense() -> Value {

@@ -12,7 +12,7 @@ pub enum Found<T> {
     One(T),
     /// Up to [`MAX_CHOICES`], in the given order.
     Several(Vec<T>),
-    TooMany(usize),
+    TooMany(Vec<T>),
 }
 
 /// The words of a text, without accents, capitals or punctuation.
@@ -54,8 +54,16 @@ pub fn find<T: Clone>(all: &[T], text: &str, name: impl Fn(&T) -> &str) -> Found
     match (found.as_slice(), exact.as_slice()) {
         ([], _) => Found::None,
         ([(_, one)], _) | (_, [(_, one)]) => Found::One((*one).clone()),
-        _ if found.len() > MAX_CHOICES => Found::TooMany(found.len()),
-        _ => Found::Several(found.into_iter().map(|(_, item)| (*item).clone()).collect()),
+        _ => {
+            let is_too_many = found.len() > MAX_CHOICES;
+            let found = found.into_iter().map(|(_, item)| (*item).clone()).collect();
+
+            if is_too_many {
+                Found::TooMany(found)
+            } else {
+                Found::Several(found)
+            }
+        }
     }
 }
 
@@ -135,6 +143,6 @@ mod tests {
     fn more_than_five_are_only_counted() {
         let people: Vec<_> = (0..6).map(|number| format!("Ana {number}")).collect();
 
-        assert_eq!(find(&people, "ana", String::as_str), Found::TooMany(6));
+        assert_eq!(find(&people, "ana", String::as_str), Found::TooMany(people.clone()));
     }
 }

@@ -633,9 +633,16 @@ impl Answers<'_> {
                     .collect(),
                 ..Reply::default()
             }),
-            Found::TooMany(count) => Err(Reply::message(format!(
-                "Há {count} empresas com esse nome. Escreva mais do nome, ou o CNPJ."
-            ))),
+            Found::TooMany(companies) => {
+                let count = companies.len();
+
+                // More of the name wouldn't tell the units of a company apart...
+                Err(Reply::message(if is_one_company(&companies) {
+                    format!("Há {count} CNPJs com esse nome. Escreva o CNPJ completo.")
+                } else {
+                    format!("Há {count} empresas com esse nome. Escreva mais do nome, ou o CNPJ.")
+                }))
+            }
             Found::None => Err(Reply::message(format!(
                 "Não encontrei essa empresa. Pelo nome, só aparecem as que pelo menos {MIN_DEPUTIES} deputados pagaram \
                  em um mesmo mandato. Para as outras, escreva o CNPJ completo."
@@ -875,13 +882,16 @@ fn supplier_headline(used: &SupplierUse, during: &str) -> String {
     }
 }
 
+fn is_one_company(companies: &[Searchable]) -> bool {
+    companies
+        .windows(2)
+        .all(|pair| root(&pair[0].cnpj) == root(&pair[1].cnpj))
+}
+
 /// The same company may have been paid through several of its units.
 fn which_company(companies: &[Searchable]) -> String {
     let count = companies.len();
-    if companies
-        .iter()
-        .all(|company| root(&company.cnpj) == root(&companies[0].cnpj))
-    {
+    if is_one_company(companies) {
         format!("Há {count} CNPJs com esse nome. Qual deles?")
     } else {
         format!("Há {count} empresas com esse nome. Qual delas?")
@@ -952,7 +962,10 @@ fn who(found: Found<Listed>, name: Option<&str>, query: impl Fn(&Listed) -> Quer
                 .collect(),
             ..Reply::default()
         },
-        Found::TooMany(count) => Reply::message(format!("Há {count} pessoas com {called}. Escreva o nome completo.")),
+        Found::TooMany(deputies) => Reply::message(format!(
+            "Há {} pessoas com {called}. Escreva o nome completo.",
+            deputies.len()
+        )),
         Found::None | Found::One(_) => Reply::message(format!(
             "Não encontrei {called} entre os deputados desde fevereiro de 2023. Confira a grafia."
         )),

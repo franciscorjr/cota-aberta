@@ -50,6 +50,35 @@ export function shareOf(text: string): number {
     return Number(text.replace('.', '').replace(',', '.').replace('%', '')) * 10;
 }
 
+/** Longer than the server takes to give up. */
+const LONGEST_WAIT = 30_000;
+
+/**
+ * The reply of the server, or nothing if it didn't come in time or was canceled. `AbortSignal.any` would
+ * join the two reasons, but Safari only has it since 17.4.
+ */
+export async function send(
+    body: Record<string, unknown>,
+    controller: AbortController,
+    longestWait = LONGEST_WAIT,
+): Promise<Reply | null> {
+    const timer = setTimeout(() => controller.abort(), longestWait);
+    try {
+        const response = await fetch('/perguntar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify(body),
+            signal: controller.signal,
+        });
+
+        return response.ok ? ((await response.json()) as Reply) : null;
+    } catch {
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 const EMAIL = /[\p{L}\d]\s?[@＠]\s?[\p{L}\d-]+\.[\p{L}\d]/u;
 const WRITTEN_CPF = /(?<!\d[.\-/ ]?)\d{3}\.\d{3}\.\d{3}[-. ]?\d{2}(?![.\-/ ]?\d)/;
 const DIGITS = /(?<!\d)\d{11}(?!\d)/g;

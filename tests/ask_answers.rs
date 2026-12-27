@@ -632,3 +632,32 @@ async fn the_units_of_a_company_are_not_called_other_companies(app: Application)
 
     Ok(())
 }
+
+#[laravel::test]
+async fn too_many_units_of_a_company_ask_for_the_cnpj(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let mut expenses = Vec::new();
+    for id in FIRST_DEPUTY..FIRST_DEPUTY + 20 {
+        for unit in 1..=6 {
+            let same = format!("11222333{unit:04}81");
+            let other = format!("{unit}2333444000181");
+            for (cnpj, name) in [(same, "VOE INVENTADA"), (other, "POSTO INVENTADO")] {
+                let supplier = [("txtCNPJCPF", cnpj.as_str()), ("txtFornecedor", name)];
+                expenses.push(expense(id, "2023-07", "20.00", &supplier));
+            }
+        }
+    }
+    let ana = deputy(ANA, "Ana Quimera", "AM", &[(FEBRUARY, "Exercício", "AAA")]);
+    publish(&app, &registry(&[(ANA, ana)]), &expenses).await;
+
+    for (name, text) in [
+        ("voe", "Há 6 CNPJs com esse nome. Escreva o CNPJ completo."),
+        ("posto", "Há 6 empresas com esse nome. Escreva mais do nome, ou o CNPJ."),
+    ] {
+        let reply = answer("fornecedor", json!({"fornecedor": name})).await;
+        assert_eq!((reply.kind, reply.texts), (Kind::Message, vec![text.to_owned()]));
+        assert!(reply.choices.is_empty());
+    }
+
+    Ok(())
+}

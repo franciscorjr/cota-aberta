@@ -87,6 +87,37 @@ fn escape(text: &str) -> String {
 mod tests {
     use super::*;
     use crate::services::ask::interpretation::Ranking;
+    use crate::services::ask::names::words;
+
+    const QUESTIONS: &str = include_str!("../../../tests/fixtures/questions.jsonl");
+
+    /// Whether the words of a question are, together and in order, in a text.
+    fn repeats(text: &str, question: &str) -> bool {
+        let spaced = |text: &str| format!(" {} ", words(text).join(" "));
+
+        spaced(text).contains(&spaced(question))
+    }
+
+    /// An example taken from the questions would make the AI look better than it is.
+    #[test]
+    fn nothing_the_ai_reads_repeats_a_question_that_measures_it() {
+        let read = format!("{INSTRUCTIONS} {}", *TOOLS);
+        let mut checked = 0;
+        for line in QUESTIONS.lines() {
+            let case: Value = serde_json::from_str(line).unwrap();
+            let question = case["question"].as_str().unwrap();
+            if case["expected"]["names"] == json!([question]) {
+                continue;
+            }
+
+            assert!(!repeats(&read, question), "{question}");
+            checked += 1;
+        }
+
+        assert_eq!(checked, 99);
+        assert!(repeats("Serve para \"e, em 2024\" também", "E em 2024?"));
+        assert!(!repeats("e em 20245", "E em 2024?"));
+    }
 
     fn facts() -> Facts {
         Facts {
