@@ -4,9 +4,13 @@
 .env.*
 !.env.example
 /.cargo/config.local.toml
+/.claude/agents/impeccable-*.md
+/.claude/settings.local.json
+/.claude/skills/impeccable/
 /.codex
 /.cursor/
 /.idea
+/.impeccable/
 /.nova
 /.vite
 /.vscode
