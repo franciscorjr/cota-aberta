@@ -31,8 +31,6 @@ const monthOf = ([year, month]: Month) => `${monthName(month)} de ${year}`;
 export default function Home({ search, results, overview, categories, quota }: Props) {
     const [text, setText] = useState(search);
     const answered = useRef<string | null>(null);
-    const pair =
-        'grid grid-cols-1 gap-7 max-wide:pb-8 wide:grid-cols-2 wide:items-start wide:gap-20 wide:py-14 [&+&]:border-line wide:[&+&]:border-t';
 
     return (
         <Layout>
@@ -59,7 +57,7 @@ export default function Home({ search, results, overview, categories, quota }: P
                 </div>
             </section>
             <div className="wrap max-wide:pt-8">
-                <div className={pair}>
+                <div className="grid grid-cols-1 gap-7 max-wide:pb-8 wide:grid-cols-2 wide:grid-rows-[auto_1fr] wide:items-start wide:gap-x-20 wide:gap-y-11 wide:pt-14">
                     <section>
                         <h2 className="section-title">Veja o ranking</h2>
                         <p className="mt-1.5 mb-4 text-tx2">
@@ -78,22 +76,6 @@ export default function Home({ search, results, overview, categories, quota }: P
                         </Link>
                         <p className="mt-3.5 text-sm text-tx2">{NOT_A_JUDGEMENT}</p>
                     </section>
-                    {overview && (
-                        <section className="section-line">
-                            <h2 className="section-title">Para onde foi a cota de todos os deputados</h2>
-                            <p className="mt-2.5 mb-5">
-                                De {monthOf(overview.first)} a {monthOf(overview.last)}, {integer(overview.deputies)}{' '}
-                                deputados usaram{' '}
-                                <strong className="whitespace-nowrap">{largeMoney(overview.usedCents)}</strong>.
-                            </p>
-                            <CategoryRows categories={categories} format={largeMoney} />
-                            <p className="mt-4.5 text-sm text-tx3">
-                                Só meses consolidados. Não inclui as lideranças partidárias.
-                            </p>
-                        </section>
-                    )}
-                </div>
-                <div className={pair}>
                     <section className="section-line">
                         <h2 className="section-title">O que é a cota parlamentar?</h2>
                         <p className="mt-2.5">
@@ -113,17 +95,31 @@ export default function Home({ search, results, overview, categories, quota }: P
                             Salário, verba de gabinete e emendas são outros recursos e não aparecem aqui.
                         </p>
                     </section>
-                    <section className="section-line">
+                    {overview && (
+                        <section className="section-line wide:col-start-2 wide:row-span-2 wide:row-start-1">
+                            <h2 className="section-title">Para onde foi a cota de todos os deputados</h2>
+                            <p className="mt-2.5 mb-5">
+                                De {monthOf(overview.first)} a {monthOf(overview.last)}, {integer(overview.deputies)}{' '}
+                                deputados usaram{' '}
+                                <strong className="whitespace-nowrap">{largeMoney(overview.usedCents)}</strong>.
+                            </p>
+                            <CategoryRows categories={categories} format={largeMoney} />
+                            <p className="mt-4.5 text-sm text-tx3">
+                                Só meses consolidados. Não inclui as lideranças partidárias.
+                            </p>
+                        </section>
+                    )}
+                    <section className="section-line wide:col-span-2 wide:border-line wide:border-t wide:py-12">
                         <h2 className="section-title">Por que confiar nos números</h2>
-                        <dl className="mt-1.5">
+                        <dl className="mt-1.5 wide:mt-5 wide:grid wide:grid-cols-3 wide:gap-16">
                             {REASONS.map(([title, text]) => (
-                                <div key={title} className="border-b border-line py-3.5">
+                                <div key={title} className="border-b border-line py-3.5 wide:border-0 wide:py-0">
                                     <dt className="font-bold">{title}</dt>
                                     <dd className="text-tx2">{text}</dd>
                                 </div>
                             ))}
                         </dl>
-                        <Link href="/metodologia" className="button-link mt-5">
+                        <Link href="/metodologia" className="button-link mt-5 wide:mt-8 wide:max-w-80">
                             Ler a metodologia
                         </Link>
                     </section>

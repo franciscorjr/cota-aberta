@@ -85,18 +85,40 @@ export default function SearchField({
             ))}
             <label className={`flex min-w-0 flex-col gap-1.5 font-bold ${large ? '' : 'text-sm'}`}>
                 {label}
-                <input
-                    type="search"
-                    name={field}
-                    value={text}
-                    onChange={(event) => onChange(event.target.value)}
-                    maxLength={60}
-                    autoComplete="off"
-                    spellCheck={false}
-                    enterKeyHint="search"
-                    className={`w-full rounded-md bg-card px-3 font-medium text-tx ${large ? 'min-h-14 border-2 border-tx text-[1.0625rem]' : 'min-h-12 border border-field text-base'}`}
-                />
+                <span className="relative">
+                    <input
+                        type="search"
+                        name={field}
+                        value={text}
+                        onChange={(event) => onChange(event.target.value)}
+                        maxLength={60}
+                        autoComplete="off"
+                        spellCheck={false}
+                        enterKeyHint="search"
+                        className={`w-full rounded-md bg-card font-medium text-tx ${large ? 'min-h-14 border-2 border-tx pr-3 pl-12 text-[1.0625rem]' : 'min-h-12 border border-field px-3 text-base'}`}
+                    />
+                    {large && <Magnifier />}
+                </span>
             </label>
         </form>
+    );
+}
+
+function Magnifier() {
+    return (
+        <svg
+            className="pointer-events-none absolute inset-y-0 left-4 my-auto"
+            aria-hidden="true"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+        >
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="M15.5 15.5L21 21" />
+        </svg>
     );
 }
