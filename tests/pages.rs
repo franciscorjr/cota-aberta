@@ -36,6 +36,17 @@ async fn the_theme_is_chosen_before_the_first_paint(app: Application) {
     assert!(!html[..script].contains("stylesheet"));
 }
 
+#[laravel::test]
+async fn the_page_has_the_icons_of_the_site(app: Application) {
+    support::publish_empty().await;
+    let page = app.get("/").await;
+
+    for icon in ["favicon.ico", "favicon.svg", "apple-touch-icon.png"] {
+        assert!(page.text().contains(&format!("href=\"/{icon}\"")), "{icon}");
+        app.get(format!("/{icon}")).await.assert_ok();
+    }
+}
+
 /// Ana used exactly the base quota of São Paulo in 2023, Bruno 0.1% more and Carla nothing. The other
 /// deputies of the registry have small amounts.
 async fn publish_three(app: &Application) {
