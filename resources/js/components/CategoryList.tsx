@@ -1,3 +1,5 @@
+import { Link } from '@inertiajs/react';
+
 import { money, percent } from '../lib/format';
 import UsageBar from './UsageBar';
 
@@ -6,6 +8,8 @@ export interface CategoryUse {
     usedCents: number;
     /** In tenths of a percentage point. Missing when the total isn't positive. */
     share: number | null;
+    /** The expenses of a deputy that add up to it. */
+    url?: string;
 }
 
 interface Props {
@@ -16,10 +20,12 @@ interface Props {
 export function CategoryRows({ categories, format = money }: Props) {
     return (
         <ul className="flex flex-col gap-4">
-            {categories.map(({ label, usedCents, share }) => (
+            {categories.map(({ label, usedCents, share, url }) => (
                 <li key={label}>
                     <div className="amount-row items-baseline">
-                        <span className="font-semibold break-words">{label}</span>
+                        <span className="font-semibold break-words">
+                            {url ? <Link href={url}>{label}</Link> : label}
+                        </span>
                         <span className="font-bold whitespace-nowrap">{format(usedCents)}</span>
                     </div>
                     {share !== null && (

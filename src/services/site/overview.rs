@@ -112,6 +112,7 @@ impl Overview {
                 label,
                 used_cents,
                 share: share_tenths(used_cents, self.used_cents),
+                url: None,
             })
             .collect()
     }

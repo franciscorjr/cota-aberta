@@ -20,7 +20,7 @@ interface Usage {
     baseQuotaCents: number;
     fewDays: number | null;
     /** In the order of the page's categories. */
-    categories: { usedCents: number; share: number | null }[];
+    categories: { usedCents: number; share: number | null; url: string }[];
 }
 
 interface Deputy {
@@ -227,22 +227,31 @@ function Categories({ deputies, labels }: { deputies: ComparedDeputy[]; labels: 
                         <h3 className="mb-2 font-bold">{label}</h3>
                         <ul>
                             {deputies.map(({ name, url, usage }) => {
-                                const { usedCents, share } = usage.categories[index];
+                                const part = usage.categories[index];
 
                                 return (
                                     <li key={url} className="py-1.5 text-sm">
                                         <div className="amount-row">
-                                            <span className="min-w-0 break-words text-tx2">{name}</span>
-                                            <strong className="whitespace-nowrap">{money(usedCents)}</strong>
+                                            <span className="min-w-0 break-words">
+                                                {part.usedCents === 0 ? (
+                                                    <span className="text-tx2">{name}</span>
+                                                ) : (
+                                                    <Link href={part.url}>
+                                                        {name}
+                                                        <span className="sr-only">, despesas com {label}</span>
+                                                    </Link>
+                                                )}
+                                            </span>
+                                            <strong className="whitespace-nowrap">{money(part.usedCents)}</strong>
                                         </div>
-                                        {share === null ? (
+                                        {part.share === null ? (
                                             <div className="text-tx2">Sem gasto no período</div>
                                         ) : (
                                             <div className="mt-1 flex items-center gap-2.5">
                                                 <div className="flex-1">
-                                                    <UsageBar share={share} />
+                                                    <UsageBar share={part.share} />
                                                 </div>
-                                                <span className="w-14 text-right">{percent(share)}</span>
+                                                <span className="w-14 text-right">{percent(part.share)}</span>
                                             </div>
                                         )}
                                     </li>

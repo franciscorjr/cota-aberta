@@ -13,7 +13,7 @@ use serde::Serialize;
 use super::choices::{Choice, PeriodChoices};
 use super::comparison::Choices;
 use super::expenses::{self, Expense, ExpenseScope, Supplier};
-use super::filters::{ExpenseFilters, RankingFilters, month_code, span_parameters, url_with};
+use super::filters::{DEPUTY_EXPENSES, ExpenseFilters, RankingFilters, month_code, span_parameters, url_with};
 use super::sharing::Site;
 use super::version::Version;
 use super::{people, states};
@@ -150,6 +150,9 @@ pub struct CategoryUse {
     pub used_cents: i64,
     /// Missing when the total isn't positive.
     pub share: Option<i64>,
+    /// The expenses that add up to it. Only a deputy has them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
 }
 
 pub const fn category_label(category: Category) -> &'static str {
@@ -497,7 +500,7 @@ pub async fn build(version: &Version, record: &Record, period: Period) -> larave
         supplier: None,
     };
     let categories = match settled {
-        Some(months) => categories(version.snapshot_id, record.id, months).await?,
+        Some(months) => categories(version, record, period, months).await?,
         None => Vec::new(),
     };
     let usage = match status {
@@ -595,10 +598,12 @@ async fn usage(version: &Version, period: Period, settled_use: &PeriodUse) -> la
 
 /// From the most to the least used, without the ones that add up to nothing.
 async fn categories(
-    snapshot_id: i64,
-    deputy_id: i32,
+    version: &Version,
+    record: &Record,
+    period: Period,
     (first, last): (Month, Month),
 ) -> laravel::Result<Vec<CategoryUse>> {
+    let (snapshot_id, deputy_id, timeline) = (version.snapshot_id, record.id, version.timeline());
     let ((first_year, first_month), (last_year, last_month)) = (first, last);
     let (first_month, last_month) = (i32::from(first_month), i32::from(last_month));
     let rows: Vec<(String, i64)> = db::query!(
@@ -614,10 +619,19 @@ async fn categories(
     Ok(rows
         .into_iter()
         .filter_map(|(code, used_cents)| {
+            let category = Category::from_code(&code)?;
+            let filters = ExpenseFilters {
+                expense: DEPUTY_EXPENSES
+                    .into_iter()
+                    .find(|filter| filter.categories == [category]),
+                ..ExpenseFilters::new(period)
+            };
+
             Some(CategoryUse {
-                label: category_label(Category::from_code(&code)?),
+                label: category_label(category),
                 used_cents,
                 share: share_tenths(used_cents, total),
+                url: Some(record.expenses_url(&timeline, &filters)),
             })
         })
         .collect())

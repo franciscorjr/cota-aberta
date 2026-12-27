@@ -156,10 +156,12 @@ pub struct CategoryPart {
     pub used_cents: i64,
     /// Missing when the total isn't positive.
     pub share: Option<i64>,
+    /// The expenses that add up to it.
+    pub url: String,
 }
 
 impl Usage {
-    fn new(person: &Person) -> Self {
+    fn new(person: &Person, period: Period) -> Self {
         let totals = person.period_use(None);
 
         Self {
@@ -177,6 +179,7 @@ impl Usage {
                     CategoryPart {
                         used_cents,
                         share: share_tenths(used_cents, totals.used_cents),
+                        url: person.expenses_url(period.into(), Some(*filter)),
                     }
                 })
                 .collect(),
@@ -220,7 +223,7 @@ pub async fn build(version: &Version, choices: &Choices, everyone: &[Listed]) ->
                 status,
                 usage: person
                     .filter(|_| status == Status::Settled)
-                    .map(|person| Usage::new(&person)),
+                    .map(|person| Usage::new(&person, choices.period)),
             })
         })
         .collect())

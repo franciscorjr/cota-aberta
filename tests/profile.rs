@@ -198,6 +198,42 @@ async fn a_negative_category_keeps_its_sign(app: Application) -> laravel::Result
 }
 
 #[laravel::test]
+async fn each_category_leads_to_the_expenses_that_add_up_to_it(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let mut expenses = expenses();
+    expenses.push(expense(ANA, "2023-09", "80.00", &[("numSubCota", "996")]));
+    publish(&app, &people(), &expenses).await;
+
+    for (query, count) in [("?periodo=2023", 3), ("?periodo=2024", 1), ("?periodo=57", 3)] {
+        let mut categories: Vec<Value> = Vec::new();
+        app.get(format!("{ANA_PAGE}{query}"))
+            .await
+            .assert_inertia()
+            .satisfies("categories", |found: Vec<Value>| {
+                categories = found;
+                true
+            });
+
+        assert_eq!(categories.len(), count, "{query}");
+        for category in categories {
+            // The months that aren't settled are apart in both pages.
+            app.get(category["url"].as_str().unwrap())
+                .await
+                .assert_ok()
+                .assert_inertia()
+                .equals("settledCents", category["usedCents"].clone())
+                .satisfies("categories", |choices: Vec<Value>| {
+                    choices
+                        .iter()
+                        .any(|choice| choice["selected"] == true && choice["label"] == category["label"])
+                });
+        }
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn partial_months_are_only_in_the_chart_and_the_expenses(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
     publish_people(&app).await;

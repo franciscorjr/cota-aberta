@@ -117,9 +117,14 @@ async fn each_deputy_has_the_same_numbers_as_in_the_profile(app: Application) ->
         .equals("categories.0", "Passagens aéreas")
         .equals(
             "deputies.1.usage.categories.0",
-            json!({ "usedCents": 10_000, "share": 250 }),
+            json!({
+                "usedCents": 10_000,
+                "share": 250,
+                "url": "/deputados/900001-ana-quimera/despesas?periodo=2023&despesa=passagens-e-missao",
+            }),
         )
-        .equals("deputies.1.usage.categories.1", json!({ "usedCents": 0, "share": 0 }))
+        .equals("deputies.1.usage.categories.1.usedCents", 0)
+        .equals("deputies.1.usage.categories.1.share", 0)
         .has_count("deputies.1.usage.categories", 6);
     for (index, profile) in ["900002-bruno-quimera", "900001-ana-quimera"].into_iter().enumerate() {
         let page = app.get(format!("/deputados/{profile}")).await;
@@ -133,6 +138,21 @@ async fn each_deputy_has_the_same_numbers_as_in_the_profile(app: Application) ->
                     true
                 });
         }
+    }
+    let mut categories: Vec<Value> = Vec::new();
+    app.get("/comparar?ids=900001,900002").await.assert_inertia().satisfies(
+        "deputies.0.usage.categories",
+        |found: Vec<Value>| {
+            categories = found;
+            true
+        },
+    );
+    for category in categories {
+        app.get(category["url"].as_str().unwrap())
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("settledCents", category["usedCents"].clone());
     }
     app.get("/deputados/900001-ana-quimera?periodo=57")
         .await
@@ -153,10 +173,8 @@ async fn who_has_no_share_says_why(app: Application) -> laravel::Result<()> {
         .equals("deputies.1.status", "settled")
         .equals("deputies.1.usage.fewDays", 89)
         .equals("deputies.1.usage.usedCents", -1000)
-        .equals(
-            "deputies.1.usage.categories.4",
-            json!({ "usedCents": -1000, "share": null }),
-        )
+        .equals("deputies.1.usage.categories.4.usedCents", -1000)
+        .equals("deputies.1.usage.categories.4.share", json!(null))
         .equals("deputies.2.status", "absent")
         .equals("deputies.2.state", "Rio de Janeiro")
         .equals("deputies.2.party", "BBB")
