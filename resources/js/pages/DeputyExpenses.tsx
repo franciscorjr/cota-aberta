@@ -7,7 +7,7 @@ import Layout from '../components/Layout';
 import Pagination from '../components/Pagination';
 import PeriodPicker from '../components/PeriodPicker';
 import { capitalize, integer, money, monthLabel, monthName, settledText } from '../lib/format';
-import { ONLY_ADJUSTMENTS } from '../lib/texts';
+import { CHOOSE_ANOTHER_PERIOD, ONLY_ADJUSTMENTS } from '../lib/texts';
 import type { Choice, PeriodChoices } from '../lib/types';
 
 interface Props {
@@ -149,6 +149,7 @@ export default function DeputyExpenses(props: Props) {
                         )}
                     </div>
                     {!wasInOffice && count > 0 && <p className="mt-5 rounded-md bg-soft p-5">{ONLY_ADJUSTMENTS}</p>}
+                    {isEmptyOutOfOffice && !hasOtherFilters && <p className="mt-3">{CHOOSE_ANOTHER_PERIOD}</p>}
                     {count === 0 && (wasInOffice || hasOtherFilters) && (
                         <p className="mt-5 rounded-md bg-soft p-5">
                             {clearUrl ? 'Nenhuma despesa combina com esses filtros.' : 'Nenhuma despesa neste período.'}

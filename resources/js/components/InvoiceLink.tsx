@@ -11,7 +11,7 @@ interface Props {
 /** The document of an expense. A list of links says nothing by itself, so each one names its expense. */
 export default function InvoiceLink({ url, supplier, issuedOn, usedCents }: Props) {
     if (!url) {
-        return <div className="text-sm text-tx3">Sem nota</div>;
+        return <div className="flex min-h-11 items-center text-sm text-tx3">Sem nota</div>;
     }
     const expense = [
         supplier || 'fornecedor não informado',

@@ -5,5 +5,8 @@ export const OVER_QUOTA =
 /** Shown with the expenses of who wasn't in office. */
 export const ONLY_ADJUSTMENTS = 'Não ocupou o cargo neste período. Os valores são acertos de períodos anteriores.';
 
+/** Shown with the empty list of who wasn't in office. */
+export const CHOOSE_ANOTHER_PERIOD = 'Escolha outro período para ver as despesas.';
+
 /** Shown wherever deputies are compared. */
 export const NOT_A_JUDGEMENT = 'Usar menos não significa trabalhar melhor. Usar mais não indica irregularidade.';
