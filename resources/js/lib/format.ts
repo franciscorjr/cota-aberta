@@ -34,14 +34,15 @@ export function money(cents: number): string {
     return `${cents < 0 ? MINUS : ''}R$${NBSP}${integer(Math.floor(absolute / 100))},${fraction}`;
 }
 
-/** Formats a sum of millions with a decimal, such as `R$ 920,4 milhões`, and a smaller one in full. */
+/** Formats a sum of millions with a decimal, such as `R$ 920,4 milhões`, and a smaller one in full. The unit may go to
+ * the next line, because with large letters the whole amount is wider than a small screen. */
 export function largeMoney(cents: number): string {
     const tenths = Math.round(Math.abs(cents) / 10_000_000);
     if (tenths < 10) {
         return money(cents);
     }
 
-    return `${cents < 0 ? MINUS : ''}R$${NBSP}${decimal(tenths)}${NBSP}${tenths < 20 ? 'milhão' : 'milhões'}`;
+    return `${cents < 0 ? MINUS : ''}R$${NBSP}${decimal(tenths)} ${tenths < 20 ? 'milhão' : 'milhões'}`;
 }
 
 function decimal(tenths: number): string {

@@ -131,8 +131,7 @@ export default function Home({ asks, search, results, overview, categories, quot
                             <h2 className="section-title">Para onde foi a cota de todos os deputados</h2>
                             <p className="mt-2.5 mb-5">
                                 De {monthOf(overview.first)} a {monthOf(overview.last)}, {integer(overview.deputies)}{' '}
-                                deputados usaram{' '}
-                                <strong className="whitespace-nowrap">{largeMoney(overview.usedCents)}</strong>.
+                                deputados usaram <strong>{largeMoney(overview.usedCents)}</strong>.
                             </p>
                             <CategoryRows categories={categories} format={largeMoney} />
                             <p className="mt-4.5 text-sm text-tx3">
