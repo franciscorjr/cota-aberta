@@ -431,6 +431,8 @@ Três regras:
 - **O que a IA devolve não é confiável.** Nome ou fornecedor que não está na pergunta nem na consulta anterior é descartado, e todo filtro passa pela validação.
 - **Busca de nomes:** primeiro, pessoas que têm todas as palavras inteiras. Só sem nenhuma, palavras que começam com o que foi escrito. Nunca no meio de uma palavra.
 - **Período padrão:** o de cada tela. Quando ele muda conforme a pessoa ou a empresa, a resposta diz qual foi usado. Uma comparação tem um período só.
+- **Percentual em meses:** a resposta usa o total em reais. Só explica o motivo quando a pergunta escrita fala em percentual, porcentagem, "por cento" ou "%", ou quando a resposta anterior tinha percentual, também pelos botões. Em meses, não avisa que faltou dizer a medida.
+- **Tempo:** até 3 segundos de espera por uma vaga, 10 da API e 5 da consulta. O pedido inteiro para em 19 segundos, antes dos 20 da hospedagem.
 - **Erros:** "Não entendi" vale só para problema na pergunta. Falha nossa ou da API, demora e limite do site mostram que as perguntas estão indisponíveis, e o que foi escrito volta para o campo.
 - **Limites:** por visitante, 5 perguntas com IA por minuto e 30 por dia, e 60 pedidos por minuto no total. Do site inteiro, `ASK_DAILY_LIMIT` por dia e `ASK_MONTHLY_BUDGET_CENTS` por mês, em `question_budgets`. Cada processo faz até 4 chamadas ao mesmo tempo. Exemplos, continuações e escolha de nome não usam a IA.
 - **A conversa fica só na memória da página**, com até 15 perguntas. Sem JavaScript, o formulário abre a página com uma resposta.
@@ -642,7 +644,7 @@ A etapa visual, com as melhorias do diagnóstico de 27/12/2026, está em `phases
 | CSVs da Câmara sem os tipos 998 e 996 em 24/12/2026: importar de novo quando voltarem, sem aceitar a variação | Dados novos |
 | Prazo de 5 dias úteis para correções | Lançamento |
 | Confirmar na nuvem o endereço IP que o limite do MCP usa, e se a proteção contra robôs aceita clientes do MCP | Divulgar o MCP |
-| Medir as perguntas com a API de verdade, inclusive o tempo da primeira chamada do dia, hoje com limite de 8 segundos | Ligar as perguntas |
+| Medir as perguntas com a API de verdade, inclusive o tempo da primeira chamada do dia, hoje com limite de 10 segundos | Ligar as perguntas |
 | Revisão de advogado: envio das perguntas a uma empresa dos Estados Unidos | Ligar as perguntas |
 | Revisão de advogado: LGPD, direito de resposta e linguagem | Lançamento |
 | Revisão de advogado: a busca de fornecedores do MCP pelo nome encontra CNPJs que levam o nome de uma pessoa, sem CPF, quando pelo menos 20 deputados pagaram. A regra foi mantida em 26/12/2026 | Lançamento |

@@ -30,8 +30,9 @@ use super::site::version::Version;
 /// How many examples follow a question that wasn't understood.
 const EXAMPLES_AFTER_DOUBT: usize = 2;
 
-/// Answers what the AI or the browser says was asked.
-pub async fn reply_to(interpretation: Interpretation, version: &Version) -> Reply {
+/// Answers what the AI or the browser says was asked. Who expects a percentage, because of the question
+/// or of the answer before it, is told why some months have none.
+pub async fn reply_to(interpretation: Interpretation, expects_share: bool, version: &Version) -> Reply {
     let timeline = version.timeline();
     let tool = interpretation.kind();
     // Before the rest, because no period or number of names would make it a comparison of people...
@@ -46,7 +47,7 @@ pub async fn reply_to(interpretation: Interpretation, version: &Version) -> Repl
         }
     }
     let reply = match validation::check(interpretation, &timeline) {
-        Ok(query) => answer::answer(query, version).await,
+        Ok(query) => answer::answer(query, expects_share, version).await,
         Err(rejection) => Err(rejection.into()),
     };
 

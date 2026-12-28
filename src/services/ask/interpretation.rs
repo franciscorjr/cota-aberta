@@ -150,6 +150,17 @@ impl Interpretation {
         }
     }
 
+    /// Whether its answer has percentages of the base quota.
+    pub fn has_share(&self) -> bool {
+        match self {
+            Self::Ranking(input) => input.medida.as_deref() == Some("percentual"),
+            Self::Deputado(Deputy { de, despesa, .. }) | Self::Comparar(Comparison { de, despesa, .. }) => {
+                de.is_none() && despesa.is_none()
+            }
+            _ => false,
+        }
+    }
+
     /// What the AI reads of the question before: only what the tools take, and in the same way.
     pub fn for_the_ai(&self) -> String {
         let mut fields = match serde_json::to_value(self) {

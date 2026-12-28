@@ -33,7 +33,7 @@ const LONGEST_WAIT: Duration = Duration::from_secs(3);
 /// Of the site's own part, after the AI.
 const LONGEST_ANSWER: Duration = Duration::from_secs(5);
 /// More than everything above and the AI together, and less than the 20 seconds of the hosting.
-pub const LONGEST_REQUEST: Duration = Duration::from_secs(18);
+pub const LONGEST_REQUEST: Duration = Duration::from_secs(19);
 
 static PLACES: LazyLock<Semaphore> = LazyLock::new(|| Semaphore::new(CALLS));
 
@@ -110,20 +110,23 @@ async fn answer(asked: Asked, previous: Option<Interpretation>, network: &str, t
         return Ok(Reply::unavailable().into());
     };
     let timeline = version.timeline();
+    let previous = validation::previous(previous, &timeline);
+    let had_share = previous.as_ref().is_some_and(Interpretation::has_share);
 
-    let ending = match asked {
+    let (ending, expects_share) = match asked {
         Asked::Ready(interpretation) => {
             return Ok(Ending {
                 tool: Some(interpretation.kind()),
-                ..Ending::from(consult(interpretation, &version).await)
+                ..Ending::from(consult(interpretation, had_share, &version).await)
             });
         }
         Asked::Written(text) => match Question::read(&text) {
             Err(Unsent::Length) => return Ok(not_understood(&timeline).into()),
             Err(Unsent::PersonalData) => return Ok(Reply::unsent().into()),
             Ok(question) => {
-                let previous = validation::previous(previous, &timeline);
-                interpret(&question, previous.as_ref(), network, today, &version).await?
+                let interpreted = interpret(&question, previous.as_ref(), network, today, &version).await?;
+
+                (interpreted, had_share || question.asks_for_share())
             }
         },
     };
@@ -131,7 +134,7 @@ async fn answer(asked: Asked, previous: Option<Interpretation>, network: &str, t
     Ok(match ending {
         Interpreted::Known(interpretation, usage, waited) => Ending {
             tool: Some(interpretation.kind()),
-            reply: consult(interpretation, &version).await,
+            reply: consult(interpretation, expects_share, &version).await,
             usage,
             waited,
         },
@@ -149,10 +152,10 @@ async fn answer(asked: Asked, previous: Option<Interpretation>, network: &str, t
     })
 }
 
-async fn consult(interpretation: Interpretation, version: &Version) -> Reply {
+async fn consult(interpretation: Interpretation, expects_share: bool, version: &Version) -> Reply {
     let tool = interpretation.kind();
 
-    timeout(LONGEST_ANSWER, reply_to(interpretation, version))
+    timeout(LONGEST_ANSWER, reply_to(interpretation, expects_share, version))
         .await
         .unwrap_or_else(|_| {
             tracing::error!(tool, "a question of the visitor took too long inside of the site");

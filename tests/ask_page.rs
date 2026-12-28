@@ -122,6 +122,47 @@ async fn a_question_and_an_example_are_answered(app: Application) -> laravel::Re
     Ok(())
 }
 
+/// Whoever wrote about a percentage, or had one in the answer before, is told why some months have none.
+#[laravel::test(app = on)]
+async fn months_without_a_share_are_explained_only_to_who_expects_one(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish_people(&app).await;
+    let months = json!({"de": "2023-05", "ate": "2023-06", "medida": "percentual"});
+    let _http = client::fake().with(API, chooses("ranking", &months));
+    let explains = async |body: Value| {
+        let reply = send(&app, &body).await.json();
+        assert_eq!(reply["understood"], "maio a junho de 2023, maior total", "{body}");
+
+        reply["notes"].to_string().contains("não tem percentual da cota-base")
+    };
+    let share = json!({"ferramenta": "ranking", "periodo": "2023", "medida": "percentual"});
+    let total = json!({"ferramenta": "ranking", "periodo": "2023", "medida": "total"});
+    let deputy = json!({"ferramenta": "deputado", "nome": "Ana Quimera", "periodo": "2023"});
+    let flights = json!({"ferramenta": "deputado", "nome": "Ana Quimera", "periodo": "2023", "despesa": "passagens"});
+    let ready = json!({"ferramenta": "ranking", "de": "2023-05", "ate": "2023-06", "medida": "total"});
+
+    for (body, is_explained) in [
+        (json!({"pergunta": "maior percentual de maio a junho de 2023"}), true),
+        (json!({"pergunta": "quem mais usou de maio a junho de 2023"}), false),
+        (json!({"pergunta": "e de maio a junho?", "anterior": share}), true),
+        (json!({"pergunta": "e de maio a junho?", "anterior": total}), false),
+        (json!({"interpretacao": ready}), false),
+        (json!({"interpretacao": ready, "anterior": share}), true),
+        (json!({"interpretacao": ready, "anterior": total}), false),
+        (json!({"interpretacao": ready, "anterior": deputy}), true),
+        (json!({"interpretacao": ready, "anterior": flights}), false),
+    ] {
+        assert_eq!(explains(body.clone()).await, is_explained, "{body}");
+    }
+
+    let form = send_form(&app, "pergunta=maior+porcentagem+de+maio+a+junho+de+2023").await;
+    assert!(form.text().contains("não tem percentual da cota-base"));
+    let form = send_form(&app, "pergunta=quem+mais+usou+de+maio+a+junho+de+2023").await;
+    assert!(!form.text().contains("não tem percentual da cota-base"));
+
+    Ok(())
+}
+
 #[laravel::test(app = on)]
 async fn another_site_can_not_ask(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;

@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use super::names::words;
 use super::personal_data::has_personal_data;
 
 pub const MIN_CHARACTERS: usize = 2;
@@ -35,6 +36,18 @@ impl Question {
     pub fn text(&self) -> &str {
         &self.0
     }
+
+    /// Whether it has a word for a percentage, also in the plural or in its other spellings.
+    pub fn asks_for_share(&self) -> bool {
+        const STARTS: [&str; 5] = ["percentua", "porcentua", "porcentage", "percentage", "porcento"];
+        let words = words(&self.0);
+
+        self.0.contains('%')
+            || words.windows(2).any(|pair| pair == ["por", "cento"])
+            || words
+                .iter()
+                .any(|word| STARTS.iter().any(|start| word.starts_with(start)))
+    }
 }
 
 impl fmt::Debug for Question {
@@ -62,6 +75,28 @@ mod tests {
             Question::read("o CPF 123.456.789-09 é de quem?").unwrap_err(),
             Unsent::PersonalData
         );
+    }
+
+    #[test]
+    fn a_question_may_ask_for_a_percentage() {
+        for text in [
+            "maior percentual",
+            "os PERCENTUAIS",
+            "que porcentagem usou",
+            "quantos por cento?",
+            "quantos por  Cento",
+            "passou de 50%",
+        ] {
+            assert!(Question::read(text).unwrap().asks_for_share(), "{text}");
+        }
+        for text in [
+            "quem mais gastou",
+            "cento e dez por mês",
+            "por centos",
+            "quem passou do limite",
+        ] {
+            assert!(!Question::read(text).unwrap().asks_for_share(), "{text}");
+        }
     }
 
     #[test]

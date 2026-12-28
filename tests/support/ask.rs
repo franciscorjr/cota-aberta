@@ -70,11 +70,20 @@ pub async fn publish_people(app: &Application) {
 
 /// The reply to what the browser sends.
 pub async fn answer(tool: &str, fields: Value) -> Reply {
+    reply(tool, fields, false).await
+}
+
+/// The same, for who asked for a percentage or has just seen one.
+pub async fn answer_expecting_share(tool: &str, fields: Value) -> Reply {
+    reply(tool, fields, true).await
+}
+
+async fn reply(tool: &str, fields: Value, expects_share: bool) -> Reply {
     let mut interpretation = fields;
     interpretation["ferramenta"] = json!(tool);
     let version = version::current().await.unwrap().unwrap();
 
-    reply_to(serde_json::from_value(interpretation).unwrap(), &version).await
+    reply_to(serde_json::from_value(interpretation).unwrap(), expects_share, &version).await
 }
 
 /// The same, with every space as a common one.

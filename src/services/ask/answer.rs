@@ -70,9 +70,10 @@ enum Person {
     Unknown(Found<Listed>),
 }
 
-pub async fn answer(query: Query, version: &Version) -> Result<Reply> {
+pub async fn answer(query: Query, expects_share: bool, version: &Version) -> Result<Reply> {
     let site = Answers {
         version,
+        expects_share,
         timeline: version.timeline(),
     };
 
@@ -91,13 +92,15 @@ pub async fn answer(query: Query, version: &Version) -> Result<Reply> {
 
 struct Answers<'a> {
     version: &'a Version,
+    /// Whether the visitor asked for a percentage, or has just seen one.
+    expects_share: bool,
     timeline: Timeline,
 }
 
 impl Answers<'_> {
     async fn ranking(&self, query: RankingQuery) -> Result<Reply> {
         let months = self.months(query.span, self.timeline.default_period())?;
-        let (measure, measure_note) = measure(&query, months.asked);
+        let (measure, measure_note) = measure(&query, months.asked, self.expects_share);
         let party = match query.party.as_deref() {
             Some(party) => Some(self.party(party, months.settled).await?),
             None => None,
@@ -362,12 +365,7 @@ impl Answers<'_> {
                 .chain(another_expense)
                 .collect(),
             interpretation: query(months.asked, expense).interpretation(),
-            notes: self.notes(
-                months.note.into_iter().collect(),
-                answer,
-                MORE_IS_NOT_WRONG,
-                shows_over_quota,
-            ),
+            notes: self.notes(self.notes_of_use(months), answer, MORE_IS_NOT_WRONG, shows_over_quota),
             ..Reply::default()
         })
     }
@@ -473,7 +471,7 @@ impl Answers<'_> {
                 .collect(),
             interpretation: query(months.asked).interpretation(),
             notes: self.notes(
-                months.note.into_iter().collect(),
+                self.notes_of_use(months),
                 answer,
                 &format!("{MORE_IS_NOT_WRONG} {LESS_IS_NOT_BETTER}"),
                 shows_over_quota,
@@ -780,6 +778,13 @@ impl Answers<'_> {
         }
     }
 
+    /// The first notes of an answer about people, which has percentages except in some months.
+    fn notes_of_use(&self, months: Months) -> Vec<String> {
+        let no_share = (self.expects_share && months.asked.is_range()).then(|| NO_SHARE_IN_RANGE.into());
+
+        months.note.into_iter().chain(no_share).collect()
+    }
+
     /// What has to be said with the numbers: the choices the site made, the warnings that fit the
     /// question, and the source.
     fn notes<T>(
@@ -814,15 +819,17 @@ impl Answers<'_> {
     }
 }
 
-/// The measure of a ranking, and why it isn't what was asked for.
-fn measure(query: &RankingQuery, span: Span) -> (Measure, Option<String>) {
+/// The measure of a ranking, and why it isn't what was asked for. Some months have no percentage, which
+/// is only worth explaining to who expects one.
+fn measure(query: &RankingQuery, span: Span, expects_share: bool) -> (Measure, Option<String>) {
     match query.measure {
-        Some(Measure::QuotaShare) if span.is_range() => (
+        Some(Measure::MonthlyAverage) => (Measure::MonthlyAverage, None),
+        _ if span.is_range() => (
             Measure::TotalUsed,
-            Some(format!("{NO_SHARE_IN_RANGE} Por isso, usei o total em reais.")),
+            expects_share.then(|| format!("{NO_SHARE_IN_RANGE} Por isso, usei o total em reais.")),
         ),
         Some(measure) => (measure, None),
-        None if span.is_range() || query.expense.is_some() => (
+        None if query.expense.is_some() => (
             Measure::TotalUsed,
             Some("Você não disse a medida, então usei o total em reais.".into()),
         ),

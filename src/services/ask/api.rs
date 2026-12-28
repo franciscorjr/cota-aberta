@@ -13,7 +13,7 @@ use crate::config::ask::Secret;
 const URL: &str = "https://api.anthropic.com/v1/messages";
 const VERSION: &str = "2023-06-01";
 /// Of both attempts together.
-pub const LONGEST_CALL: Duration = Duration::from_secs(8);
+pub const LONGEST_CALL: Duration = Duration::from_secs(10);
 pub const ATTEMPTS: u32 = 2;
 const PAUSE: Duration = Duration::from_millis(300);
 

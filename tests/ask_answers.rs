@@ -6,13 +6,14 @@ mod chamber;
 mod site;
 
 use app::services::ask::reply::{Kind, Reply};
-use ask::{ANA_EXEMPLO, FAMOUS, KNOWN, LUCIANA, SMALL, answer, plain, publish_people};
+use ask::{ANA_EXEMPLO, FAMOUS, KNOWN, LUCIANA, SMALL, answer, answer_expecting_share, plain, publish_people};
 use chamber::FIRST_DEPUTY;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 use site::{ANA, BRUNO, CARLA, FEBRUARY, deputy, expense, publish, registry};
 
+const NO_SHARE: &str = "Um intervalo de meses não tem percentual da cota-base.";
 const SOURCE: &str = "Dados Abertos da Câmara, verificados em 24/12/2024.";
 
 fn headline(reply: &Reply) -> String {
@@ -153,15 +154,41 @@ async fn what_the_question_does_not_say_is_said_in_the_answer(app: Application) 
         "Ana Quimera foi quem mais usou a cota com passagens aéreas no mandato de 2023 a 2027: R$ 1.000,00."
     );
 
-    // A share of some months would mislead.
-    let reply = answer(
-        "ranking",
+    // A share of some months would mislead, which only matters to who expects one.
+    for fields in [
+        json!({"de": "2023-05", "ate": "2023-06"}),
         json!({"de": "2023-05", "ate": "2023-06", "medida": "percentual"}),
-    )
-    .await;
-    assert_eq!(understood(&reply), "maio a junho de 2023, maior total");
-    assert!(reply.notes[0].starts_with("Um intervalo de meses não tem percentual"));
-    assert!(reply.notes[0].ends_with("Por isso, usei o total em reais."));
+        json!({"de": "2023-05", "ate": "2023-06", "medida": "total"}),
+    ] {
+        let reply = answer("ranking", fields.clone()).await;
+        assert_eq!(understood(&reply), "maio a junho de 2023, maior total");
+        assert!(!notes(&reply).contains("percentual"), "{fields}");
+        assert!(!notes(&reply).contains("Você não disse"), "{fields}");
+
+        let reply = answer_expecting_share("ranking", fields.clone()).await;
+        assert_eq!(understood(&reply), "maio a junho de 2023, maior total");
+        assert!(reply.notes[0].starts_with(NO_SHARE), "{fields}");
+        assert!(reply.notes[0].ends_with("Por isso, usei o total em reais."), "{fields}");
+    }
+    let months = json!({"de": "2023-05", "ate": "2023-06", "medida": "media"});
+    let reply = answer_expecting_share("ranking", months).await;
+    assert!(!notes(&reply).contains("percentual"));
+    for (tool, mut fields) in [
+        ("deputado", json!({"nome": "luciana"})),
+        ("comparar", json!({"nomes": ["luciana", "bruno"]})),
+    ] {
+        fields["periodo"] = json!("2023");
+        let year = answer_expecting_share(tool, fields.clone()).await;
+        assert!(!notes(&year).contains(NO_SHARE), "{tool}");
+
+        fields["periodo"] = Value::Null;
+        fields["de"] = json!("2023-05");
+        fields["ate"] = json!("2023-06");
+        assert!(!notes(&answer(tool, fields.clone()).await).contains(NO_SHARE), "{tool}");
+        let months = answer_expecting_share(tool, fields).await;
+        assert_eq!(notes(&months).matches(NO_SHARE).count(), 1, "{tool}");
+    }
+    let reply = answer("ranking", json!({"de": "2023-05", "ate": "2023-06"})).await;
     assert_eq!(
         headline(&reply),
         "Ana Quimera foi quem mais usou a cota de maio a junho de 2023: R$ 1.234,50."
