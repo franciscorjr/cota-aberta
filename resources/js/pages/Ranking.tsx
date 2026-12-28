@@ -23,6 +23,8 @@ interface Props extends Filters {
     expense: string | null;
     isScoped: boolean;
     compared: number;
+    /** Why the months are too few to compare anyone. */
+    whyNobody: string | null;
     shown: number;
     page: number;
     pages: number;
@@ -53,9 +55,10 @@ export default function Ranking(props: Props) {
     const needsEveryDay = minExerciseDays < FULL_MINIMUM;
     const direction = directions.find((choice) => choice.selected)?.label;
     const kind = expense?.toLowerCase();
-    const summary = isScoped
+    const scope = isScoped
         ? `Mostrando ${integer(shown)} de ${deputies(compared)}. A posição é a do país inteiro.`
         : `${deputies(compared)} ${compared === 1 ? 'comparado' : 'comparados'}.`;
+    const summary = props.whyNobody ? `Ninguém entrou na comparação. ${props.whyNobody}` : scope;
 
     return (
         <Layout>

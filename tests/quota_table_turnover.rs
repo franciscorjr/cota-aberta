@@ -412,6 +412,23 @@ async fn with_the_new_table_the_new_legislature_begins(app: Application) -> lara
         )
     );
 
+    // The page gives the same reason, whatever the filters are, and only when the months are too few.
+    let reason = "É preciso ter pelo menos 90 dias no cargo em meses consolidados, e até agora esse período só tem 89.";
+    for filters in ["", "&uf=SP", "&nome=ninguem"] {
+        app.get(format!("/ranking?periodo=58{filters}"))
+            .await
+            .assert_inertia()
+            .equals("compared", 0)
+            .equals("whyNobody", reason);
+    }
+    for filters in ["", "&uf=SP", "&nome=ninguem"] {
+        app.get(format!("/ranking?periodo=2026{filters}"))
+            .await
+            .assert_inertia()
+            .equals("compared", 513)
+            .equals("whyNobody", Value::Null);
+    }
+
     // May settles, and the 58th has a ranking and takes the home page.
     let expected = "default 2026, until 2027-08
          home 2027-05 555500, quota 5000000 now

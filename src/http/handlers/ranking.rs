@@ -109,6 +109,8 @@ pub async fn index(Query(query): Query<RankingQuery>) -> laravel::Result<Page> {
             isScoped => is_scoped,
             totalCents => total_cents,
             compared => ranking.compared,
+            // A filter never empties the comparison, because the positions are the ones of the whole country...
+            whyNobody => (ranking.compared == 0).then(|| notes::too_few_days(&timeline, filters.span)).flatten(),
             shown => ranking.shown,
             page => filters.page,
             pages => ranking.pages,

@@ -403,7 +403,7 @@ Três regras:
 - **Período padrão do ranking:** o ano mais recente com todos os meses consolidados.
 - **Período padrão do perfil:** o mais recente desses anos em que o deputado teve exercício. Se não houver, o ano mais recente em que teve exercício, mesmo parcial.
 - "Para onde foi a cota de todos os deputados", no Início, soma a legislatura mais nova que já tem ranking, com 90 dias consolidados. Até lá, mostra a anterior, com o período dela.
-- Quando ninguém completou o mínimo de dias, a resposta das perguntas e do MCP diz quantos dias o período tem.
+- Quando ninguém completou o mínimo de dias, o ranking, a resposta das perguntas e a do MCP dizem quantos dias o período tem. Uma lista vazia por causa de um filtro ou de uma busca continua com a mensagem dela.
 - "Menor uso" na página inicial abre o ranking já nesse sentido.
 - A busca ignora acentos e maiúsculas. Aceita nome, estado e partido. Uma palavra igual a uma sigla de estado ou partido procura só a sigla, ou um nome que tenha essa palavra inteira.
 - Fornecedor é somado pelo CNPJ, mesmo com nomes diferentes. Os outros nomes aparecem na página.
@@ -659,7 +659,7 @@ A etapa visual, com as melhorias do diagnóstico de 27/12/2026, está em `phases
 | ~~Prazo de 5 dias úteis para correções~~: está na metodologia, com o roteiro em `pedido-de-correcao.md` | Resolvida |
 | Confirmar na nuvem o endereço IP que o limite do MCP usa, e se a proteção contra robôs aceita clientes do MCP | Divulgar o MCP |
 | Medir as perguntas com a API de verdade, inclusive o tempo da primeira chamada do dia, hoje com limite de 10 segundos | Ligar as perguntas |
-| Revisão de advogado: envio das perguntas a uma empresa dos Estados Unidos | Ligar as perguntas |
-| Revisão de advogado: LGPD, direito de resposta e linguagem | Lançamento |
-| Revisão de advogado: a busca de fornecedores do MCP pelo nome encontra CNPJs que levam o nome de uma pessoa, sem CPF, quando pelo menos 20 deputados pagaram. A regra foi mantida em 26/12/2026 | Lançamento |
+| ~~Revisão de advogado: envio das perguntas a uma empresa dos Estados Unidos~~: concluída sem pendências, conforme o responsável pelo projeto informou em 28/12/2026 | Resolvida |
+| ~~Revisão de advogado: LGPD, direito de resposta e linguagem~~: concluída sem pendências, conforme o responsável pelo projeto informou em 28/12/2026 | Resolvida |
+| ~~Revisão de advogado: a busca de fornecedores do MCP pelo nome encontra CNPJs que levam o nome de uma pessoa, sem CPF, quando pelo menos 20 deputados pagaram. A regra foi mantida em 26/12/2026~~: concluída sem pendências, conforme o responsável pelo projeto informou em 28/12/2026 | Resolvida |
 | Conferir automaticamente todos os deputados com a página oficial | Lançamento |
