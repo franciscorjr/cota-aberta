@@ -10,7 +10,7 @@ use super::{Amount, Answer, Context, Result, money, question, read_expense, read
 use crate::services::site::filters::{DIRECTIONS, EXPENSE_FILTERS, MEASURES, RankingFilters};
 use crate::services::site::people::plain;
 use crate::services::site::ranking::{Line, Ranking, build};
-use crate::services::site::{overview, people};
+use crate::services::site::{notes, overview, people};
 
 /// How the warning about the ties that don't fit starts.
 pub const TIES_LEFT_OUT: &str = "Há mais deputados empatados na posição";
@@ -154,7 +154,10 @@ pub async fn rank(input: RankDeputies) -> Result<Answer<Ranked>> {
     if let Some(ties) = ties_left_out(&people, &ranking, &filters, shown, min_days) {
         warnings.push(ties);
     }
-    warnings.push(if min_days == cota_core::ranking::MIN_EXERCISE_DAYS {
+    let too_few_days = notes::too_few_days(timeline, asked.settled);
+    warnings.push(if let Some(reason) = too_few_days {
+        reason
+    } else if min_days == cota_core::ranking::MIN_EXERCISE_DAYS {
         format!("Compara só quem ficou pelo menos {min_days} dias no cargo no período.")
     } else {
         format!("Compara só quem ficou no cargo em todos os {min_days} dias do intervalo.")

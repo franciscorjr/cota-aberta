@@ -35,8 +35,6 @@ const REASONS = [
 ];
 
 const monthOf = ([year, month]: Month) => `${monthName(month)} de ${year}`;
-const monthsOf = ({ first, last }: { first: Month; last: Month }) =>
-    monthOf(first) === monthOf(last) ? `Em ${monthOf(first)}` : `De ${monthOf(first)} a ${monthOf(last)}`;
 
 export default function Home({ asks, search, results, overview, categories, quota }: Props) {
     const [text, setText] = useState(search);
@@ -139,8 +137,8 @@ export default function Home({ asks, search, results, overview, categories, quot
                         <section className="section-line wide:col-start-2 wide:row-span-3 wide:row-start-1">
                             <h2 className="section-title">Para onde foi a cota de todos os deputados</h2>
                             <p className="mt-2.5 mb-5">
-                                {monthsOf(overview)}, {integer(overview.deputies)} deputados usaram{' '}
-                                <strong>{largeMoney(overview.usedCents)}</strong>.
+                                De {monthOf(overview.first)} a {monthOf(overview.last)}, {integer(overview.deputies)}{' '}
+                                deputados usaram <strong>{largeMoney(overview.usedCents)}</strong>.
                             </p>
                             <CategoryRows categories={categories} format={largeMoney} />
                             <p className="mt-4.5 text-sm text-tx3">

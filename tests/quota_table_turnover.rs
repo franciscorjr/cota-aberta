@@ -13,7 +13,7 @@ use app::services::ask::reply::{Kind, Reply};
 use app::services::ingestion::runs::{self, Alert, Run, RunStatus};
 use app::services::ingestion::{pipeline, snapshots};
 use app::services::questions::Problem;
-use app::services::questions::rankings::{AddEveryone, total};
+use app::services::questions::rankings::{AddEveryone, rank, total};
 use app::services::site::version;
 use ask::{answer, plain};
 use chamber::{Deputy, FIRST_DEPUTY, Registry, Row, event_with, file, listed, url};
@@ -28,8 +28,7 @@ use site::{ANA, FEBRUARY, deputy, expense, registry};
 const NOVA: i32 = FIRST_DEPUTY + 700;
 /// Paid only in February 2027.
 const NEW_COMPANY: &str = "22333444000181";
-const WITHHELD: &str =
-    "Os dados a partir de fevereiro de 2027 aparecem quando a Câmara publicar os novos valores da cota.";
+const WITHHELD: &str = "Os dados a partir de fevereiro de 2027 aparecem depois que incluirmos os novos valores da cota, definidos pela Câmara.";
 const SP_2023: i64 = 4_283_733;
 const SP_2026: i64 = 4_872_746;
 /// Invented: the real amounts aren't known.
@@ -331,7 +330,7 @@ async fn without_the_new_table_the_site_stops_in_january(app: Application) -> la
     assert!(
         seen(&app)
             .await
-            .starts_with("default 2026, until 2027-05\nhome 2027-02 555500, quota 5000000 now")
+            .starts_with("default 2026, until 2027-05\nhome 2027-01 44100, quota 5000000 now")
     );
 
     Ok(())
@@ -381,8 +380,16 @@ async fn with_the_new_table_the_new_legislature_begins(app: Application) -> lara
             RunStatus::Published,
             2026,
             "2027-05",
-            "2027-02 555500",
-            "Ninguém entrou na comparação em fevereiro de 2027.",
+            "2027-01 44100",
+            "Ninguém entrou na comparação em fevereiro de 2027. É preciso ter pelo menos 90 dias no cargo em meses consolidados, e até agora esse período só tem 28.",
+        ),
+        (
+            "2027-08-28",
+            RunStatus::Published,
+            2026,
+            "2027-08",
+            "2027-01 44100",
+            "Ninguém entrou na comparação de fevereiro a abril de 2027. É preciso ter pelo menos 90 dias no cargo em meses consolidados, e até agora esse período só tem 89.",
         ),
     ];
     for (day, status, year, until, home, chat) in days {
@@ -396,10 +403,27 @@ async fn with_the_new_table_the_new_legislature_begins(app: Application) -> lara
         walk(&app, &[(day, status, &expected)], true).await?;
     }
 
+    let short = rank(serde_json::from_value(json!({"periodo": "58"}))?).await.unwrap();
+    assert_eq!(short.resposta.deputados_comparados, 0);
+    assert!(
+        short.avisos.contains(
+            &"É preciso ter pelo menos 90 dias no cargo em meses consolidados, e até agora esse período só tem 89."
+                .to_owned()
+        )
+    );
+
+    // May settles, and the 58th has a ranking and takes the home page.
+    let expected = "default 2026, until 2027-08
+         home 2027-05 555500, quota 5000000 now
+         ranking 2026 513, 2027 513, 2027 513
+         chat Ana Quimera foi quem mais usou a cota em 2026: R$ 110,00.
+         chat 2027 Nova Fictícia foi quem mais usou a cota de fevereiro a maio de 2027: R$ 3.333,00.";
+    walk(&app, &[("2027-08-29", RunStatus::Published, expected)], true).await?;
+
     for (period, used_cents, base_quota_cents) in [
         ("57", 44_100, 37 * SP_2023 + 11 * SP_2026),
-        ("2027", 222_200, SP_2027),
-        ("58", 222_200, SP_2027),
+        ("2027", 222_200, 4 * SP_2027),
+        ("58", 222_200, 4 * SP_2027),
     ] {
         app.get(format!("/deputados/900001-ana-quimera?periodo={period}"))
             .await

@@ -6,13 +6,23 @@ use cota_core::timeline::{Span, Timeline};
 pub const NO_SHARE_IN_RANGE: &str = "Um intervalo de meses não tem percentual da cota-base. A sobra de um mês pode ser usada nos seguintes do mesmo ano, então o percentual de parte do ano poderia enganar.";
 pub const SINGLE_MONTH: &str = "Um mês isolado pode concentrar despesas de vários meses.";
 
-/// Why the newest months aren't in the site, while the Chamber hasn't published their base quota.
+/// Why the newest months aren't in the site, while it doesn't have their base quota.
 pub fn withheld(timeline: &Timeline) -> Option<String> {
     let first = timeline.withheld_from?;
 
     Some(format!(
-        "Os dados a partir de {} aparecem quando a Câmara publicar os novos valores da cota.",
+        "Os dados a partir de {} aparecem depois que incluirmos os novos valores da cota, definidos pela Câmara.",
         months_text(first, first)
+    ))
+}
+
+/// Why nobody is compared in a period that is too short yet.
+pub fn too_few_days(timeline: &Timeline, span: Span) -> Option<String> {
+    let min_days = timeline.min_exercise_days(span);
+    let days = timeline.settled_days(span).filter(|days| *days < min_days)?;
+
+    Some(format!(
+        "É preciso ter pelo menos {min_days} dias no cargo em meses consolidados, e até agora esse período só tem {days}."
     ))
 }
 

@@ -12,7 +12,7 @@ Não entram aqui, porque são configuração feita depois: ligar o domínio, HST
 
 1. Uma migração nova fecha a tabela atual em **31/1/2027**. Não altere a migração antiga.
 2. Um mês com deputado em exercício e sem tabela não pode parar tudo, como faria hoje com `NoBaseQuota`. O cálculo **para no último mês com tabela**: os meses seguintes ficam fora da versão publicada, e os anteriores continuam sendo atualizados.
-3. Enquanto houver meses de fora por isso, o rodapé de dados e a Metodologia dizem: "Os dados a partir de fevereiro de 2027 aparecem quando a Câmara publicar os novos valores da cota." O mês vem do cálculo, não de um texto fixo.
+3. Enquanto houver meses de fora por isso, o rodapé de dados e a Metodologia dizem: "Os dados a partir de fevereiro de 2027 aparecem depois que incluirmos os novos valores da cota, definidos pela Câmara." O mês vem do cálculo, não de um texto fixo.
 4. Um alerta novo, `MissingBaseQuota`, com o primeiro mês sem tabela.
 5. A tabela nova entrará por migração, com a fonte oficial em um comentário. Deixe o passo a passo em `docs/`, com os testes que precisam ser atualizados.
 6. Um mês de outro período sem tabela, como 2024, continua sendo erro que bloqueia. A tolerância vale só para o fim da série.
@@ -25,20 +25,11 @@ Teste com o relógio em 1º/1, 31/1, 1º/2, 28/2, 1º/3 e 29/5/2027, com e sem a
 - ranking, comparador, cartões e "mandato" continuam certos;
 - nada mostra valor de 2027 com tabela de 2026.
 
-Para o que `phase-2.md` já lista como bloqueio na virada (lista vazia da 58ª depois de fevereiro, deputado sem estado e arquivo de 2027 inexistente), mantenha o bloqueio. A versão anterior continua no ar, e o aviso do item 2 chega por e-mail.
+Para o que `phase-2.md` já lista como bloqueio na virada (lista vazia da 58ª depois de fevereiro, deputado sem estado e arquivo de 2027 inexistente), mantenha o bloqueio. A versão anterior continua no ar, e o motivo fica no log e em `expenses:status`.
 
-# 2. Avisos por e-mail
+# 2. Avisos por e-mail (cancelado)
 
-Hoje, uma importação rejeitada só aparece no log. Com o site aberto, o responsável precisa saber.
-
-- Enviar para `ALERT_EMAIL` quando: a importação do dia falhar ou for rejeitada; terminar com um alerta que não existia na execução anterior; ou não houver execução concluída nas últimas 30 horas.
-- Só repetir o mesmo problema depois de 24 horas. Avisar uma vez quando voltar ao normal.
-- Conteúdo: número da execução, etapa, ano, motivo e o comando para ver os detalhes. **Nunca** conteúdo de linha, nome, documento, chave ou endereço de conexão.
-- Falha no envio não pode derrubar nem marcar como falha a importação.
-- Use o recurso de e-mail do próprio framework, com `resend`. Sem biblioteca nova. O padrão é `MAIL_MAILER=log`, e sem `ALERT_EMAIL` nada é enviado.
-- `alerts:test` envia um e-mail de teste.
-
-A verificação das 30 horas é uma tarefa agendada, uma vez por dia, em horário diferente da importação.
+Cancelado em 28/12/2026. O site não envia e-mail nenhum. O motivo de uma rejeição e os alertas, inclusive o de tipo de despesa desconhecido, ficam no log e em `expenses:status`.
 
 # 3. Deputado que sumiu da lista
 
@@ -65,7 +56,7 @@ Os pedidos dos conectores saem dos servidores da Anthropic, então muitas pessoa
 `SITE_OWNER` e `CONTACT_EMAIL` já existem. Os valores ficam só nas variáveis de ambiente, nunca no repositório.
 
 - Em "Correções", na Metodologia: responsável, e-mail, **resposta em até 5 dias úteis** e o que enviar (link da página, o que está errado e, se houver, o documento que mostra o valor certo).
-- O link de e-mail já abre com o assunto "Correção no Linceu Parlamentar".
+- O contato é só um link `mailto:`, que já abre com o assunto "Correção no Linceu Parlamentar". Sem formulário.
 - Diga que o site não pede CPF nem documento pessoal para receber uma correção.
 - No rodapé: "Responsável: {nome}" e "Pedir uma correção".
 - `docs/` ganha o roteiro para tratar um pedido: conferir com a Câmara, responder e registrar.
@@ -112,7 +103,7 @@ Mostre a tabela e o primeiro gargalo. Corrija só o que for simples e seguro. O 
 
 # Ordem
 
-Um commit por item, de 1 a 8. Pare depois do **item 1** e me mostre o resultado dos testes de datas. Depois da minha aprovação, siga até o fim, sem push.
+Um commit por item, de 1 a 8, menos o 2, que foi cancelado. Pare depois do **item 1** e me mostre o resultado dos testes de datas. Depois da minha aprovação, siga até o fim, sem push.
 
 # Relatório final
 

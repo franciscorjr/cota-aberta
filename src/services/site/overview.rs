@@ -15,7 +15,7 @@ use super::stored;
 use super::version::Version;
 use crate::services::periods;
 
-/// The settled months of the newest legislature that has any.
+/// The settled months of the newest legislature with a ranking.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Overview {
     pub first: Month,
@@ -41,13 +41,8 @@ fn key(version: &Version) -> String {
 
 async fn find(version: &Version) -> laravel::Result<Option<Overview>> {
     let timeline = version.timeline();
-    let newest = timeline
-        .legislatures()
-        .into_iter()
-        .rev()
-        .map(Period::Legislature)
-        .find_map(|period| Some((period, timeline.settled(period)?)));
-    let Some((period, (first, last))) = newest else {
+    let newest = timeline.newest_compared_legislature();
+    let Some((period, (first, last))) = newest.and_then(|period| Some((period, timeline.settled(period)?))) else {
         return Ok(None);
     };
     let people = people::in_office(version, period).await?;

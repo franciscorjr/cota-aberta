@@ -149,7 +149,7 @@ O uso de um mês pode ser negativo. Não limite a zero.
 | Percentual da cota-base | Total ÷ soma das cotas-base mensais × 100 |
 
 - A cota-base do mês usa o estado do deputado, a tabela vigente e os dias de exercício.
-- O cálculo para no último mês com tabela. Os meses seguintes ficam fora do site, inclusive os valores e as notas, até a Câmara publicar os novos valores. O rodapé e a Metodologia explicam. Uma tabela que falta antes do fim da série, ou só para um estado, impede a publicação.
+- O cálculo para no último mês com tabela. Os meses seguintes ficam fora do site, inclusive os valores e as notas, até a tabela nova entrar. O rodapé e a Metodologia explicam. Uma tabela que falta antes do fim da série, ou só para um estado, impede a publicação.
 - O dia da entrada e o da saída contam como dias de exercício (Ato da Mesa 43/2009, art. 11 e 12). Na suspensão, o dia em que ela começa não conta.
 - Licença sem convocação de suplente não reduz a cota-base.
 - Adicionais por cargo ficam fora da conta. Os cargos que podem gerar adicional aparecem só no perfil, com nome e datas. O ranking e o cartão não os mostram, porque alcançariam cerca de dois terços dos deputados.
@@ -395,6 +395,8 @@ Três regras:
 - Toda combinação de filtros tem URL própria, que pode ser compartilhada.
 - **Período padrão do ranking:** o ano mais recente com todos os meses consolidados.
 - **Período padrão do perfil:** o mais recente desses anos em que o deputado teve exercício. Se não houver, o ano mais recente em que teve exercício, mesmo parcial.
+- "Para onde foi a cota de todos os deputados", no Início, soma a legislatura mais nova que já tem ranking, com 90 dias consolidados. Até lá, mostra a anterior, com o período dela.
+- Quando ninguém completou o mínimo de dias, a resposta das perguntas e do MCP diz quantos dias o período tem.
 - "Menor uso" na página inicial abre o ranking já nesse sentido.
 - A busca ignora acentos e maiúsculas. Aceita nome, estado e partido. Uma palavra igual a uma sigla de estado ou partido procura só a sigla, ou um nome que tenha essa palavra inteira.
 - Fornecedor é somado pelo CNPJ, mesmo com nomes diferentes. Os outros nomes aparecem na página.
@@ -642,7 +644,7 @@ A etapa visual, com as melhorias do diagnóstico de 27/12/2026, está em `phases
 | Limite de 90 minutos por execução: cabem 23 jobs no pior caso. São 13 hoje, e 16 em 2027 com até 1.050 deputados. Rever se a cadeia passar de 20 | A cada ano novo |
 | Deputado que sumir da lista bloqueia a publicação: criar um comando para aceitar o caso após conferência manual | Lançamento |
 | Domínio definitivo antes de divulgar os cartões: cada imagem mostra o endereço do site | Lançamento |
-| Avisar o responsável quando uma importação for rejeitada | Lançamento |
+| ~~Avisar o responsável quando uma importação for rejeitada~~: sem e-mail, por decisão de 28/12/2026. O motivo e os alertas ficam no log e em `expenses:status` | Resolvida |
 | CSVs da Câmara sem os tipos 998 e 996 em 24/12/2026: importar de novo quando voltarem, sem aceitar a variação | Dados novos |
 | Prazo de 5 dias úteis para correções | Lançamento |
 | Confirmar na nuvem o endereço IP que o limite do MCP usa, e se a proteção contra robôs aceita clientes do MCP | Divulgar o MCP |

@@ -287,6 +287,25 @@ impl Timeline {
         self.is_settled(span.into().months().1)
     }
 
+    /// The newest legislature with enough settled days to have a ranking. Before there is one, the newest
+    /// with a settled month.
+    #[must_use]
+    pub fn newest_compared_legislature(&self) -> Option<Period> {
+        let settled: Vec<_> = self
+            .legislatures()
+            .into_iter()
+            .rev()
+            .map(Period::Legislature)
+            .filter_map(|period| Some((period, self.settled_days(period)?)))
+            .collect();
+
+        settled
+            .iter()
+            .find(|(_, days)| *days >= MIN_EXERCISE_DAYS)
+            .or(settled.first())
+            .map(|(period, _)| *period)
+    }
+
     /// The period the ranking opens in: the last closed year. Before there is one, the last year.
     #[must_use]
     pub fn default_period(&self) -> Period {
@@ -405,6 +424,25 @@ mod tests {
         assert_eq!(start.settled(Period::Year(2027)), None);
         assert_eq!(start.settled(Period::Legislature(58)), None);
         assert_eq!(start.default_period(), Period::Year(2025));
+    }
+
+    #[test]
+    fn a_new_legislature_waits_for_its_ranking() {
+        for (today, expected) in [
+            ((2023, 7, 1), Some(57)),  // the first one of the site doesn't wait for anything
+            ((2027, 5, 29), Some(57)), // 28 days, only February
+            ((2027, 8, 28), Some(57)), // 89 days, until April
+            ((2027, 8, 29), Some(58)),
+        ] {
+            let (year, month, day) = today;
+            assert_eq!(
+                on(year, month, day).newest_compared_legislature(),
+                expected.map(Period::Legislature),
+                "{today:?}"
+            );
+        }
+        let start = Timeline::new(57, Date::new(2023, 3, 1), None);
+        assert_eq!(start.newest_compared_legislature(), None);
     }
 
     #[test]

@@ -18,7 +18,7 @@ use crate::services::questions::rankings::{AddEveryone, Position, RankDeputies, 
 use crate::services::questions::suppliers::{SupplierInPeriod, SupplierUse, supplier as use_of_supplier};
 use crate::services::questions::{Amount, Answer, Problem, Proof};
 use crate::services::site::filters::{DIRECTIONS, EXPENSE_FILTERS, ExpenseFilter, MEASURES, span_parameters, url_with};
-use crate::services::site::notes::{NO_SHARE_IN_RANGE, range_label};
+use crate::services::site::notes::{NO_SHARE_IN_RANGE, range_label, too_few_days};
 use crate::services::site::people::{self, Listed, expenses_url, party_name, plain};
 use crate::services::site::profile::Record;
 use crate::services::site::sharing::Site;
@@ -166,7 +166,13 @@ impl Answers<'_> {
             links: links(&answer, |_| link.clone()),
             suggestions: self.after_ranking(&query, ranked),
             interpretation: Query::Ranking(query).interpretation(),
-            notes: self.notes(notes, answer, fairness, shows_over_quota),
+            notes: {
+                // Already in the headline...
+                let reason = too_few_days(&self.timeline, months.settled);
+                let mut notes = self.notes(notes, answer, fairness, shows_over_quota);
+                notes.retain(|note| Some(note) != reason.as_ref());
+                notes
+            },
             ..Reply::default()
         })
     }
@@ -181,7 +187,12 @@ impl Answers<'_> {
         let with = with(query.expense);
         let during = self.during(span);
         let Some(first) = ranked.deputados.first() else {
-            return capitalized(&format!("{place}ninguém entrou na comparação {during}."));
+            let nobody = capitalized(&format!("{place}ninguém entrou na comparação {during}."));
+
+            return match too_few_days(&self.timeline, span) {
+                Some(reason) => format!("{nobody} {reason}"),
+                None => nobody,
+            };
         };
         let value = value(first, measure);
         let most = match query.direction {
