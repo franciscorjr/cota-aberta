@@ -428,6 +428,7 @@ Três regras:
 - A rota fica fora do grupo `web`: sem cookie, Inertia nem cache de HTML, e com `Cache-Control: no-store`.
 - `Host` e `Origin` são conferidos com `APP_URL`. O corpo tem até 64 KB. Depois de 10 segundos, a resposta pede para tentar de novo.
 - **Limite por visitante:** 60 pedidos por minuto e 1.000 por dia, repostos aos poucos. Acima disso, 429 com `Retry-After`.
+- **Redes compartilhadas:** os pedidos dos conectores do Claude saem dos servidores da Anthropic, então muitas pessoas dividem o mesmo endereço. As redes de `MCP_SHARED_NETWORKS` (padrão `160.79.104.0/21,153.61.216.0/21`, [fonte](https://platform.claude.com/docs/en/api/ip-addresses)) têm uma contagem só delas, somadas: 600 por minuto e 20.000 por dia. O endereço é o mesmo que o limite por visitante usa, então um cabeçalho inventado não coloca ninguém nelas. Um valor inválido impede o início.
 - `MCP_ENABLED=false` faz a rota responder 404.
 
 ### Perguntas

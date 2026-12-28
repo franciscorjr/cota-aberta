@@ -116,3 +116,26 @@ async fn a_visitor_has_a_thousand_questions_a_day(app: Application) {
     app.travel(1.day());
     from(&app, "192.0.2.1").await.assert_ok();
 }
+
+#[laravel::test(app = behind_a_proxy)]
+async fn the_connectors_of_claude_have_a_count_of_their_own(app: Application) {
+    start_day(&app);
+    // Every address of both networks is in the same count.
+    let addresses = ["160.79.104.1", "160.79.111.254", "153.61.216.9", "153.61.223.1"];
+    for address in addresses.iter().cycle().take(600) {
+        from(&app, address).await.assert_ok();
+    }
+    for address in addresses {
+        let refused = from(&app, address).await;
+        refused.assert_status(429);
+        assert!(refused.header("Retry-After").is_some());
+    }
+    from(&app, "192.0.2.1").await.assert_ok();
+    from(&app, "160.79.112.1").await.assert_ok();
+
+    // Writing one of their addresses in the header changes nothing.
+    for _ in 0..59 {
+        from(&app, "160.79.104.1, 192.0.2.1").await.assert_ok();
+    }
+    from(&app, "160.79.104.1, 192.0.2.1").await.assert_status(429);
+}
