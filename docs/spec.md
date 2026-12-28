@@ -392,8 +392,11 @@ Três regras:
 | `/deputados/{id}-{nome}/compartilhar` | Cartão e botões |
 | `/cartoes/{marca}/{id}/{periodo}/{formato}.png` | Imagem do cartão, nos formatos `cartao` (1080 × 1350) e `previa` (1200 × 630) |
 | `/cartoes/{marca}/site.png` | Imagem das outras páginas, 1200 × 630 |
-| `/perguntar` | Perguntas em português, descritas abaixo. `GET` abre a página e `POST` responde. Só existe com `ASK_MODE` em `preview` ou `on`, com `noindex` |
+| `/perguntar` | Perguntas em português, descritas abaixo. `GET` abre a página e `POST` responde. Só existe com `ASK_MODE` em `preview`, com `noindex`, ou `on` |
 | `POST /mcp` | Servidor MCP, descrito abaixo |
+| `/sitemap.xml` | Início, Ranking, Metodologia, "Conectar uma IA", o perfil de cada deputado e, com `ASK_MODE=on`, Perguntar. Sem fornecedores, comparações, despesas nem filtros |
+| `/robots.txt` | Libera tudo e indica o mapa. O `noindex` só funciona em página que pode ser lida |
+| `/.well-known/security.txt` | Contato para problemas de segurança. Só existe com `CONTACT_EMAIL` |
 | `/up` | Verificação de saúde |
 
 - Toda combinação de filtros tem URL própria, que pode ser compartilhada.
@@ -427,7 +430,7 @@ Três regras:
 - `comparar_deputados` com intervalo ou tipo de despesa traz um endereço para cada deputado, porque o comparador não tem essa tela.
 - Protocolo `2026-07-28` e os de 2025, sem sessão. `GET` e `DELETE` respondem 405.
 - A rota fica fora do grupo `web`: sem cookie, Inertia nem cache de HTML, e com `Cache-Control: no-store`.
-- `Host` e `Origin` são conferidos com `APP_URL`. O corpo tem até 64 KB. Depois de 10 segundos, a resposta pede para tentar de novo.
+- `Host` e `Origin` são conferidos com `APP_URL`. `MCP_OTHER_HOSTS` lista outros endereços aceitos em `Host`: depois da troca de domínio, o antigo, para não quebrar conectores. O corpo tem até 64 KB. Depois de 10 segundos, a resposta pede para tentar de novo.
 - **Limite por visitante:** 60 pedidos por minuto e 1.000 por dia, repostos aos poucos. Acima disso, 429 com `Retry-After`.
 - **Redes compartilhadas:** os pedidos dos conectores do Claude saem dos servidores da Anthropic, então muitas pessoas dividem o mesmo endereço. As redes de `MCP_SHARED_NETWORKS` (padrão `160.79.104.0/21,153.61.216.0/21`, [fonte](https://platform.claude.com/docs/en/api/ip-addresses)) têm uma contagem só delas, somadas: 600 por minuto e 20.000 por dia. O endereço é o mesmo que o limite por visitante usa, então um cabeçalho inventado não coloca ninguém nelas. Um valor inválido impede o início.
 - `MCP_ENABLED=false` faz a rota responder 404, assim como `/conectar-ia`, e tira os links para ela.
@@ -485,6 +488,7 @@ O botão fica em todas as páginas e a escolha vai para o `localStorage`. Na pri
 - Nome de passageiro nunca é gravado nem exibido.
 - Notas fiscais são só links para a Câmara. O site não guarda cópia.
 - Antes do lançamento, o site fica sem senha no endereço `*.laravel.cloud`, que não será divulgado. O Laravel Cloud já envia `noindex` nesse endereço.
+- **Endereço oficial:** com `REDIRECT_TO_APP_URL=true`, uma página aberta em outro endereço vai para o mesmo caminho em `APP_URL`, com 301. Só vale para GET e HEAD. O destino nunca vem do pedido. `/mcp` nunca redireciona e responde nos dois endereços, com o antigo em `MCP_OTHER_HOSTS`, e `/up` responde antes de tudo. Ligue só depois que o domínio funcionar.
 - Um domínio próprio não recebe esse `noindex`. Só o conecte na fase 7.
 - A aplicação não grava cookies. A hospedagem pode gravar `__cf_bm` e `_cfuvid`, técnicos, de segurança.
 - O responsável e o e-mail de contato vêm de `SITE_OWNER` e `CONTACT_EMAIL`, que podem ficar vazios até o lançamento. O nome aparece no rodapé, e o contato, na metodologia.

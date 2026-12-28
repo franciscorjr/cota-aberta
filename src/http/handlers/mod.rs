@@ -9,4 +9,6 @@ pub mod mcp;
 pub mod methodology;
 pub mod questions;
 pub mod ranking;
+pub mod search_engines;
+pub mod security_contact;
 pub mod suppliers;

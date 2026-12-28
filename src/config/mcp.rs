@@ -13,6 +13,43 @@ pub struct Mcp {
     /// https://platform.claude.com/docs/en/api/ip-addresses
     #[env("MCP_SHARED_NETWORKS", default = Networks::of_claude())]
     pub shared_networks: Networks,
+
+    /// Where it also answers, besides `APP_URL`: the previous address, so that no connector breaks.
+    #[env("MCP_OTHER_HOSTS", default = Hosts::default())]
+    pub other_hosts: Hosts,
+}
+
+/// Names separated by commas, such as `old.example.com`, without `https://`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Hosts(Vec<String>);
+
+impl Hosts {
+    pub fn iter(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(String::as_str)
+    }
+}
+
+impl FromStr for Hosts {
+    type Err = &'static str;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        if text.trim().is_empty() {
+            return Ok(Self::default());
+        }
+        let hosts: Vec<_> = text.split(',').map(|host| host.trim().to_ascii_lowercase()).collect();
+        let is_host = |host: &String| {
+            !host.is_empty()
+                && host
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
+        };
+
+        if hosts.iter().all(is_host) {
+            Ok(Self(hosts))
+        } else {
+            Err("use names separated by commas, such as old.example.com, without https://")
+        }
+    }
 }
 
 /// Networks separated by commas, such as `192.0.2.0/24,2001:db8::/32`. None when it is empty.
@@ -122,6 +159,23 @@ mod tests {
             assert!(!networks(network).contain(outside.parse().unwrap()), "{network}");
         }
         assert!(!networks("").contain("192.0.2.1".parse().unwrap()));
+    }
+
+    #[test]
+    fn other_hosts_are_only_names() {
+        let hosts: Hosts = " Old.example.com , other.example".parse().unwrap();
+        assert!(hosts.iter().eq(["old.example.com", "other.example"]));
+        assert_eq!("".parse(), Ok(Hosts::default()));
+
+        for text in [
+            "https://old.example.com",
+            "*",
+            "*.example.com",
+            "a.example,",
+            "a.example/mcp",
+        ] {
+            assert!(text.parse::<Hosts>().is_err(), "{text}");
+        }
     }
 
     #[test]

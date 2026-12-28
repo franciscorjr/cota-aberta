@@ -21,6 +21,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::questions::Problem;
 use super::site::sharing::Site;
+use crate::config::mcp::Mcp;
 
 pub const MAX_BODY_BYTES: usize = 64 * 1024;
 /// How long a question may take. The database may be waking up.
@@ -139,11 +140,13 @@ async fn ask(answer: impl Future<Output = Result<Value, Problem>>) -> Result<Val
 /// Only the address of the site is accepted, so that no page of another one reaches the server through
 /// a visitor's browser. Programs that aren't browsers send no origin.
 fn config(site: &Site) -> StreamableHttpServerConfig {
+    let settings = laravel::config();
+    let other_hosts = settings.section::<Mcp>().other_hosts.iter();
     StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_json_response(true)
         .with_max_request_body_bytes(MAX_BODY_BYTES)
-        .with_allowed_hosts([site.host()])
+        .with_allowed_hosts(other_hosts.chain([site.host()]))
         .with_allowed_origins([site.absolute("")])
         .enforce_origin_validation()
 }

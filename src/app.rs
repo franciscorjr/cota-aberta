@@ -5,7 +5,9 @@ use laravel::http::middleware::{HandleCors, PreventRequestForgery};
 use laravel::session::StartSession;
 use laravel::{Application, inertia};
 
-use crate::http::middleware::{HandleInertiaRequests, page_cache, plain_addresses, secure_pages, with_page_limits};
+use crate::http::middleware::{
+    HandleInertiaRequests, official_address, page_cache, plain_addresses, secure_pages, with_page_limits,
+};
 use crate::routes;
 use crate::services::build::Build;
 use crate::services::site::error_titles::{ERROR_TITLES, OTHER_ERROR_TITLE, error_title};
@@ -17,10 +19,11 @@ pub fn configure() -> ApplicationBuilder {
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
         .with_routing(|routing, _| {
-            // The images and the MCP server have no session, cookie, Inertia or cached HTML...
+            // The images, the files for programs and the MCP server have no session, cookie, Inertia or cached HTML...
             routing
                 .web(routes::web::routes)
                 .routes(routes::cards::routes)
+                .routes(routes::files::routes)
                 .routes(routes::mcp::routes)
                 .health("/up");
         })
@@ -47,6 +50,7 @@ pub fn configure() -> ApplicationBuilder {
                 .remove::<HandleCors>()
                 .prepend(plain_addresses)
                 .prepend(secure_pages)
+                .append(official_address)
                 .web(|web| {
                     // Without cookies there is nothing for another site to forge. The only form checks where it
                     // came from by itself...

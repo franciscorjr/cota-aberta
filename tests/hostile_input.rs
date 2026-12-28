@@ -26,7 +26,7 @@ const FORGED: [(&str, &str); 4] = [
 ];
 
 /// What each page reads from its address.
-const PARAMETERS: [(&str, &[&str]); 10] = [
+const PARAMETERS: [(&str, &[&str]); 13] = [
     ("/", &["busca"]),
     (
         "/ranking",
@@ -37,6 +37,9 @@ const PARAMETERS: [(&str, &[&str]); 10] = [
     ("/comparar", &["ids", "periodo", "busca"]),
     ("/metodologia", &["qualquer"]),
     ("/conectar-ia", &["qualquer"]),
+    ("/sitemap.xml", &["qualquer"]),
+    ("/robots.txt", &["qualquer"]),
+    ("/.well-known/security.txt", &["qualquer"]),
     (ANA_PAGE, &["periodo"]),
     (
         "/deputados/900001-deputada-inventada/despesas",

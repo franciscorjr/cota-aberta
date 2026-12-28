@@ -1,6 +1,6 @@
 use laravel::config::Section;
 
-/// Who answers for the site. Both may be missing until the launch.
+/// Who answers for the site, which may be missing until the launch, and its address.
 #[derive(Clone, Section)]
 pub struct Site {
     #[env("SITE_OWNER")]
@@ -8,6 +8,10 @@ pub struct Site {
 
     #[env("CONTACT_EMAIL")]
     contact_email: Option<String>,
+
+    /// Whether a page opened at another address goes to `APP_URL`.
+    #[env("REDIRECT_TO_APP_URL", default = false)]
+    pub redirects_to_app_url: bool,
 }
 
 impl Site {

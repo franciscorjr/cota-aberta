@@ -89,6 +89,7 @@ async fn a_question_and_an_example_are_answered(app: Application) -> laravel::Re
     publish_people(&app).await;
     let http = client::fake().with(API, chooses("total", &json!({"periodo": "2023"})));
     app.get("/").await.assert_inertia().equals("asks", true);
+    app.get("/perguntar").await.assert_header_missing("X-Robots-Tag");
 
     let response = send(&app, &json!({"pergunta": "quanto usaram em 2023?"})).await;
     response
