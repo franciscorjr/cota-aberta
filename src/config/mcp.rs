@@ -37,12 +37,9 @@ impl FromStr for Hosts {
             return Ok(Self::default());
         }
         let hosts: Vec<_> = text.split(',').map(|host| host.trim().to_ascii_lowercase()).collect();
-        let is_host = |host: &String| {
-            !host.is_empty()
-                && host
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
-        };
+        let is_part =
+            |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-');
+        let is_host = |host: &String| host.split('.').all(is_part);
 
         if hosts.iter().all(is_host) {
             Ok(Self(hosts))
@@ -174,7 +171,10 @@ mod tests {
             "a.example,",
             "a.example/mcp",
         ] {
-            assert!(text.parse::<Hosts>().is_err(), "{text}");
+            let env = Env::from_iter([("MCP_OTHER_HOSTS", text)]);
+            Mcp::from_env(&env);
+
+            assert!(env.validate().is_err(), "{text}");
         }
     }
 

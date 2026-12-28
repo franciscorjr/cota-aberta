@@ -151,17 +151,59 @@ async fn other_addresses_lead_to_the_official_one(app: Application) {
     }
     app.get("/up").header("Host", "10.0.0.1").await.assert_ok();
     app.post("/").header("Host", "hosting.example").await.assert_status(405);
-    // The connectors work at both addresses, and at no other.
     app.get("/mcp")
         .header("Host", "hosting.example")
         .await
         .assert_status(405);
+}
+
+/// Any other host, including the ones that only look like an accepted one.
+const REFUSED: [&str; 7] = [
+    "evil.example",
+    "a.hosting.example",
+    "nothosting.example",
+    "hosting.example.evil.example",
+    "a.site.example",
+    "notsite.example",
+    "example",
+];
+
+async fn assert_connectors(app: &Application, host: &str, status: u16) {
     let list = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#;
-    for (host, status) in [("site.example", 200), ("hosting.example", 200), ("evil.example", 403)] {
-        mcp::request(&app, list)
-            .header("Host", host)
-            .await
-            .assert_status(status);
+    assert_eq!(
+        mcp::request(app, list).header("Host", host).await.status(),
+        status,
+        "{host}"
+    );
+}
+
+#[laravel::test(app = redirecting)]
+async fn the_connectors_work_at_the_listed_addresses_and_at_no_other(app: Application) {
+    for host in [
+        "site.example",
+        "hosting.example",
+        "HOSTING.example",
+        "hosting.example:443",
+    ] {
+        assert_connectors(&app, host, 200).await;
+    }
+    for host in REFUSED {
+        assert_connectors(&app, host, 403).await;
+    }
+    // The list is only of hosts: a page of the other address is still another site.
+    let list = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#;
+    mcp::request(&app, list)
+        .header("Host", "hosting.example")
+        .header("Origin", "https://hosting.example")
+        .await
+        .assert_status(403);
+}
+
+#[laravel::test(app = official)]
+async fn without_a_list_the_connectors_only_work_at_the_official_address(app: Application) {
+    assert_connectors(&app, "site.example", 200).await;
+    for host in REFUSED.into_iter().chain(["hosting.example"]) {
+        assert_connectors(&app, host, 403).await;
     }
 }
 
