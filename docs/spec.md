@@ -542,6 +542,11 @@ Regras:
 - Build: `npm ci`, `npm run build:ssr`, `cargo build --release`.
 - O CI e a produção devem usar a mesma versão principal do Node, hoje a 26. Quando a do Laravel Cloud mudar, mude `ci.yml`, `audit.yml` e o `@types/node` junto.
 - Deploy: `cota-aberta migrate --force`.
+- **Publicação automática:** um push na `main` publica o site se os jobs `rust` e `frontend` do CI passarem. O job `deploy` chama o deploy hook do Laravel Cloud com o commit testado. Pull request, outra branch e fork nunca publicam.
+  - O endereço do hook é o segredo `LARAVEL_CLOUD_DEPLOY_HOOK`, do ambiente `production` do GitHub. Ele nunca aparece no repositório nem no log.
+  - Só o commit mais novo da `main` é publicado. Se outro entrou durante o CI, ou se um CI antigo rodar de novo, o job termina sem publicar.
+  - A publicação automática do próprio Laravel Cloud (*push to deploy*) fica desligada, para nada ser publicado sem o CI.
+  - O job `audit` não trava a publicação: uma vulnerabilidade nova em uma biblioteca avisa, sem segurar uma correção urgente.
 - **`cota-aberta` é um nome interno**, do pacote do Cargo e do executável. Não acompanha o nome do site. O início, a migração e a fila do Laravel Cloud chamam `/var/www/bin/cota-aberta`: trocar o nome só no código impede a publicação.
 - SSR e agendador ativados na aplicação.
 - Limite de gasto definido no painel antes do primeiro deploy.

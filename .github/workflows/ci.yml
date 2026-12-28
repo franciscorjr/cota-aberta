@@ -80,3 +80,48 @@ jobs:
 
             - name: Build assets
               run: npm run build:ssr
+
+    # The audit is not needed here, because a new vulnerability in a library can't hold an urgent fix.
+    deploy:
+        name: Deploy
+        needs: [rust, frontend]
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.repository.fork
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        environment: production
+        permissions: {}
+        steps:
+            - name: Publish the tested commit
+              shell: bash
+              env:
+                  DEPLOY_HOOK: ${{ secrets.LARAVEL_CLOUD_DEPLOY_HOOK }}
+                  COMMIT: ${{ github.sha }}
+              run: |
+                  if [ -z "$DEPLOY_HOOK" ]; then
+                      echo "::error::The secret LARAVEL_CLOUD_DEPLOY_HOOK is empty in the production environment."
+                      exit 1
+                  fi
+
+                  # Runs may finish out of order, and an old one can be run again...
+                  newest=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+                  if [ "$newest" != "$COMMIT" ]; then
+                      echo "::notice::Not published: main already has a newer commit, which its own run publishes if it passes."
+                      exit 0
+                  fi
+
+                  # An error of curl may name the host...
+                  host=${DEPLOY_HOOK#*://}
+                  echo "::add-mask::${host%%/*}"
+
+                  # Without a retry, because a request without an answer may have started the deploy.
+                  if ! status=$(curl --fail --silent --show-error --proto '=https' --connect-timeout 10 --max-time 30 \
+                      --request POST --output /dev/null --write-out '%{http_code}' "$DEPLOY_HOOK?commit_hash=$COMMIT"); then
+                      echo "::error::The deploy hook failed. See in Laravel Cloud if a deploy started before running this again."
+                      exit 1
+                  fi
+                  # A redirect is no error for curl, but it starts nothing.
+                  if [[ "$status" != 2* ]]; then
+                      echo "::error::The deploy hook answered $status, and not a success."
+                      exit 1
+                  fi
+                  echo "Laravel Cloud accepted the deploy of $COMMIT."
