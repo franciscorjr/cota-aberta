@@ -1,4 +1,5 @@
 use crate::period::{Date, days_in_month};
+use crate::timeline::Month;
 
 /// Divisible by the length of every month, so that fractions of months add up exactly.
 pub const MONTH_UNITS: i64 = 420 * 29 * 31;
@@ -27,6 +28,22 @@ pub fn monthly_cents(quotas: &[MonthlyQuota], state: &str, year: i32, month: u8)
         .map(|quota| quota.monthly_cents)
 }
 
+/// The last whole month with a quota, or `None` while the newest table has no end. A month without one
+/// before it isn't seen here: it is an error, and not the end of the tables.
+#[must_use]
+pub fn covered_until(quotas: &[MonthlyQuota]) -> Option<Month> {
+    let ends: Option<Vec<Date>> = quotas.iter().map(|quota| quota.valid_until).collect();
+    let end = ends?.into_iter().max()?;
+    let is_whole = end == Date::last_of_month(end.year, end.month);
+    let last = if is_whole {
+        end
+    } else {
+        Date::first_of_month(end.year, end.month).previous()
+    };
+
+    Some((last.year, last.month))
+}
+
 /// Rounds half up, using integers only.
 #[must_use]
 pub fn prorated_cents(monthly_cents: i64, exercise_days: i64, days_in_month: i64) -> i64 {
@@ -41,7 +58,7 @@ pub fn month_units(exercise_days: u8, year: i32, month: u8) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{MONTH_UNITS, MonthlyQuota, month_units, monthly_cents, prorated_cents};
+    use super::{MONTH_UNITS, MonthlyQuota, covered_until, month_units, monthly_cents, prorated_cents};
     use crate::period::Date;
 
     fn quotas() -> Vec<MonthlyQuota> {
@@ -76,6 +93,26 @@ mod tests {
         assert_eq!(monthly_cents(&quotas, "GO", 2023, 1), None);
         assert_eq!(monthly_cents(&quotas, "GO", 2027, 1), None);
         assert_eq!(monthly_cents(&quotas, "SP", 2026, 2), None);
+    }
+
+    #[test]
+    fn the_tables_end_with_the_last_whole_month_of_the_newest() {
+        let mut quotas = quotas();
+        assert_eq!(covered_until(&quotas), Some((2026, 12)));
+
+        quotas[1].valid_until = Some(Date::new(2027, 1, 30));
+        assert_eq!(covered_until(&quotas), Some((2026, 12)));
+
+        // One state is behind the others, which is an incomplete table.
+        quotas.push(MonthlyQuota {
+            state: "SP".into(),
+            valid_until: Some(Date::new(2027, 1, 31)),
+            ..quotas[1].clone()
+        });
+        assert_eq!(covered_until(&quotas), Some((2027, 1)));
+
+        quotas[1].valid_until = None;
+        assert_eq!(covered_until(&quotas), None);
     }
 
     #[test]

@@ -164,6 +164,11 @@ impl Context {
 
     fn period(&self, text: &str) -> Result<Period> {
         read_period(Some(text.trim()), &self.timeline).ok_or_else(|| {
+            let is_withheld =
+                Period::parse(text.trim()).is_some_and(|period| self.timeline.withholds(period.months().0));
+            if let Some(reason) = notes::withheld(&self.timeline).filter(|_| is_withheld) {
+                return Problem::Question(reason);
+            }
             let legislatures = self.timeline.legislatures().into_iter();
             let years: Vec<_> = legislatures
                 .clone()
@@ -206,6 +211,7 @@ impl Context {
                     "O site só tem dados a partir de {}, e não tem meses que ainda não começaram.",
                     self.first_month()
                 ),
+                NoRange::Withheld => notes::withheld(&self.timeline).unwrap_or_default(),
                 NoRange::TwoLegislatures => {
                     "Um intervalo não pode juntar duas legislaturas, que começam em fevereiro. Pergunte por cada uma."
                         .into()

@@ -129,6 +129,11 @@ pub enum Alert {
         deputies: Vec<i32>,
     },
     RegistryCleanupFailed,
+    /// The first month that started without a base quota. The version goes until the one before it.
+    MissingBaseQuota {
+        year: i32,
+        month: u8,
+    },
 }
 
 impl fmt::Display for Alert {
@@ -197,6 +202,10 @@ impl fmt::Display for Alert {
             Self::RegistryCleanupFailed => {
                 formatter.write_str("the old rows of the registry and the calculation could not be removed")
             }
+            Self::MissingBaseQuota { year, month } => write!(
+                formatter,
+                "there is no base quota from {year}-{month:02} on, so those months aren't published"
+            ),
         }
     }
 }

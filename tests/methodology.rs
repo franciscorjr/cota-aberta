@@ -28,7 +28,7 @@ async fn the_methodology_has_the_numbers_the_site_uses(app: Application) -> lara
         )
         .equals(
             "quotas.columns",
-            json!([{ "since": [2023, 2], "until": [2026, 2] }, { "since": [2026, 3], "until": null }]),
+            json!([{ "since": [2023, 2], "until": [2026, 2] }, { "since": [2026, 3], "until": [2027, 1] }]),
         )
         .has_count("quotas.states", 27)
         .satisfies("quotas.states", |states: Vec<Value>| {

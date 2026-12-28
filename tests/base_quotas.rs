@@ -37,7 +37,7 @@ async fn the_stored_quotas_are_the_specified_ones(app: Application) -> laravel::
 
     assert_eq!(stored.len(), 27);
     assert_eq!(stored, specified());
-    for (from, until) in [("2023-02-01", Some("2026-02-28")), ("2026-03-01", None)] {
+    for (from, until) in [("2023-02-01", Some("2026-02-28")), ("2026-03-01", Some("2027-01-31"))] {
         app.assert_database_has(
             "base_quotas",
             json!({ "state": "GO", "valid_from": from, "valid_until": until }),

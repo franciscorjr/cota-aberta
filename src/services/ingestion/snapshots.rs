@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use cota_core::period::{self, Date, legislature_days};
+use cota_core::period::Date;
 use laravel::db::{self, AssertSqlSafe};
 use laravel::time::Timestamp;
 use laravel::time::civil;
@@ -9,9 +9,8 @@ use super::importer::{LOCK_TIMEOUT, partition_name};
 use super::limits::limit_statements;
 use super::runs::{self, Alert, Run, RunStatus};
 use super::validation::{Content, Totals};
-use crate::services::calculation::{self, BaseQuotas};
+use crate::services::calculation::{self, BaseQuotas, Reach};
 use crate::services::registry::content::{civil_date, date};
-use crate::services::registry::parts::FIRST_LEGISLATURE;
 use crate::services::site::{overview, people, supplier, version};
 use crate::services::suppliers;
 
@@ -41,15 +40,20 @@ struct Basis {
     registry_import_id: Option<i64>,
     /// The first day of the last settled month, which changes as days go by.
     settled_until: Option<civil::Date>,
+    /// The first day of the last month with a base quota, only while newer months wait for theirs.
+    covered_until: Option<civil::Date>,
     base_quotas_sha256: Option<String>,
     calculation: Option<i32>,
 }
 
 impl Basis {
-    fn new(registry_import_id: i64, quotas: &BaseQuotas, day: Date) -> Self {
+    fn new(registry_import_id: i64, quotas: &BaseQuotas, reach: Reach) -> Self {
         Self {
             registry_import_id: Some(registry_import_id),
-            settled_until: settled_until(day).map(civil_date),
+            settled_until: reach.settled_until().map(civil_date),
+            covered_until: reach
+                .covered_until
+                .map(|(year, month)| civil_date(Date::first_of_month(year, month))),
             base_quotas_sha256: Some(quotas.sha256.clone()),
             calculation: Some(CALCULATION),
         }
@@ -68,8 +72,18 @@ pub struct Version {
     pub published_at: Timestamp,
     pub registry_import_id: Option<i64>,
     pub settled_until: Option<civil::Date>,
+    pub covered_until: Option<civil::Date>,
     /// The day its rules apply to.
     pub calculated_on: civil::Date,
+}
+
+impl Version {
+    pub fn reach(&self) -> Reach {
+        Reach {
+            day: date(self.calculated_on),
+            covered_until: self.covered_until.map(date).map(|day| (day.year, day.month)),
+        }
+    }
 }
 
 #[derive(Debug, db::FromRow)]
@@ -85,7 +99,7 @@ pub struct PublishedImport {
 /// The version on the air.
 pub async fn current() -> laravel::Result<Option<Version>> {
     db::query!(
-        "SELECT id, published_at, registry_import_id, settled_until, calculated_on FROM snapshots
+        "SELECT id, published_at, registry_import_id, settled_until, covered_until, calculated_on FROM snapshots
          WHERE id = (SELECT snapshot_id FROM current_snapshot)"
     )
     .select_one_as()
@@ -241,7 +255,13 @@ async fn switch_version(run_id: i64) -> laravel::Result<RunStatus> {
 
         let registry_import_id = ready_registry(run.registry_import_id).await?;
         let quotas = BaseQuotas::load().await?;
-        let basis = Basis::new(registry_import_id, &quotas, run.date());
+        let reach = quotas.reach(run.date());
+        let basis = Basis::new(registry_import_id, &quotas, reach);
+        if let Some((year, month)) = reach.missing_from() {
+            let alert = Alert::MissingBaseQuota { year, month };
+            tracing::warn!(run_id, ?alert, "The newest months stay out");
+            runs::alert(run_id, &alert).await?;
+        }
 
         let status = if imports == imports_of(current).await? && basis == basis_of(current).await? {
             RunStatus::Unchanged
@@ -271,13 +291,14 @@ async fn put_on_air(
     quotas: &BaseQuotas,
     day: Date,
 ) -> laravel::Result<()> {
-    let basis = Basis::new(registry_import_id, quotas, day);
+    let reach = quotas.reach(day);
+    let basis = Basis::new(registry_import_id, quotas, reach);
     let snapshot_id = create_version(run_id, imports, &basis, day).await?;
-    for alert in calculation::calculate(snapshot_id, registry_import_id, quotas, day).await? {
+    for alert in calculation::calculate(snapshot_id, registry_import_id, quotas, reach).await? {
         tracing::warn!(run_id, ?alert, "The calculation needs attention");
         runs::alert(run_id, &alert).await?;
     }
-    suppliers::calculate(snapshot_id, registry_import_id, settled_until(day), day).await?;
+    suppliers::calculate(snapshot_id, registry_import_id, reach).await?;
     db::query!("UPDATE current_snapshot SET snapshot_id = {snapshot_id}")
         .update()
         .await?;
@@ -291,14 +312,6 @@ pub async fn imports_of(snapshot_id: Option<i64>) -> laravel::Result<Vec<YearImp
         .await
 }
 
-/// The first day of the last settled month, once there is one.
-fn settled_until(today: Date) -> Option<Date> {
-    let (year, month) = period::last_settled_month(today);
-    let month = Date::first_of_month(year, month);
-
-    (month >= legislature_days(FIRST_LEGISLATURE).0).then_some(month)
-}
-
 /// Locks a validated registry, so that it can't be removed before the version uses it.
 async fn ready_registry(registry_import_id: Option<i64>) -> laravel::Result<i64> {
     db::query!("SELECT id FROM registry_imports WHERE id = {registry_import_id} AND status = 'ready' FOR SHARE")
@@ -309,7 +322,8 @@ async fn ready_registry(registry_import_id: Option<i64>) -> laravel::Result<i64>
 
 async fn basis_of(snapshot_id: Option<i64>) -> laravel::Result<Basis> {
     let basis = db::query!(
-        "SELECT registry_import_id, settled_until, base_quotas_sha256, calculation FROM snapshots WHERE id = {snapshot_id}"
+        "SELECT registry_import_id, settled_until, covered_until, base_quotas_sha256, calculation FROM snapshots
+         WHERE id = {snapshot_id}"
     )
     .select_one_as()
     .await?;
@@ -321,10 +335,10 @@ async fn create_version(run_id: i64, imports: &[YearImport], basis: &Basis, day:
     let published_at = laravel::now().timestamp();
     let calculated_on = civil_date(day);
     let snapshot_id: i64 = db::query!(
-        "INSERT INTO snapshots (run_id, published_at, registry_import_id, settled_until, base_quotas_sha256,
-                                calculation, calculated_on)
+        "INSERT INTO snapshots (run_id, published_at, registry_import_id, settled_until, covered_until,
+                                base_quotas_sha256, calculation, calculated_on)
          VALUES ({run_id}, {published_at}, {basis.registry_import_id}, {basis.settled_until},
-                 {basis.base_quotas_sha256}, {basis.calculation}, {calculated_on})
+                 {basis.covered_until}, {basis.base_quotas_sha256}, {basis.calculation}, {calculated_on})
          RETURNING id"
     )
     .insert_returning_id()

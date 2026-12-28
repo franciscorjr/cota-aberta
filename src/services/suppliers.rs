@@ -2,14 +2,13 @@
 
 use std::collections::HashMap;
 
-use cota_core::period::{Date, legislature, legislature_days};
+use cota_core::period::{legislature, legislature_days};
 use cota_core::supplier::Document;
 use laravel::db::{self, AssertSqlSafe, values};
 use serde_json::json;
 
-use super::calculation::{BLOCK_ROWS, category_sql};
+use super::calculation::{BLOCK_ROWS, Reach, category_sql};
 use super::ingestion::snapshots::Version;
-use super::registry::content::date;
 use super::registry::parts::FIRST_LEGISLATURE;
 use super::site::people::plain;
 
@@ -34,17 +33,12 @@ struct Names {
 /// Fills the supplier tables of a version whose imports are already recorded. Only companies enter,
 /// and only what deputies of the month's legislature paid. The caller's transaction undoes everything
 /// if it fails.
-pub async fn calculate(
-    snapshot_id: i64,
-    registry_import_id: i64,
-    settled_until: Option<Date>,
-    today: Date,
-) -> laravel::Result<()> {
-    let expenses = expenses_sql(snapshot_id, registry_import_id, today);
+pub async fn calculate(snapshot_id: i64, registry_import_id: i64, reach: Reach) -> laravel::Result<()> {
+    let expenses = expenses_sql(snapshot_id, registry_import_id, reach);
     analyze("deputy_terms").await?;
     store_suppliers(snapshot_id, &expenses).await?;
     analyze("suppliers").await?;
-    let Some(last) = settled_until else {
+    let Some(last) = reach.settled_until() else {
         return Ok(());
     };
 
@@ -114,7 +108,7 @@ pub async fn received(version: &Version, years: (i32, i32), last: (i32, u8)) -> 
                    HAVING sum(entries) > 0) deputies
              GROUP BY 1",
             version = version.id,
-            expenses = expenses_sql(version.id, registry_import_id, date(version.calculated_on)),
+            expenses = expenses_sql(version.id, registry_import_id, version.reach()),
             first = years.0,
             last_year = years.1,
             until_year = last.0,
@@ -127,8 +121,9 @@ pub async fn received(version: &Version, years: (i32, i32), last: (i32, u8)) -> 
 }
 
 /// The expenses of a version that were paid by someone with a mandate in the month's legislature.
-fn expenses_sql(snapshot_id: i64, registry_import_id: i64, today: Date) -> String {
-    let legislatures: Vec<_> = (FIRST_LEGISLATURE..=legislature(today.year, today.month))
+fn expenses_sql(snapshot_id: i64, registry_import_id: i64, reach: Reach) -> String {
+    let (year, month) = reach.last_month();
+    let legislatures: Vec<_> = (FIRST_LEGISLATURE..=legislature(year, month))
         .map(|number| {
             let (first, last) = legislature_days(number);
 
@@ -143,11 +138,12 @@ fn expenses_sql(snapshot_id: i64, registry_import_id: i64, today: Date) -> Strin
         "expenses
          JOIN (VALUES {}) periods (legislature, first_year, first_month, last_year, last_month)
            ON (year, month) BETWEEN (first_year, first_month) AND (last_year, last_month)
-          AND import_id IN (SELECT import_id FROM snapshot_imports WHERE snapshot_id = {snapshot_id})
+          AND import_id IN (SELECT import_id FROM snapshot_imports WHERE snapshot_id = {snapshot_id}) {until}
          JOIN (SELECT DISTINCT deputy_id, legislature AS of_legislature FROM deputy_terms
                WHERE registry_import_id = {registry_import_id}) mandates
            ON mandates.deputy_id = expenses.deputy_id AND of_legislature = legislature",
-        legislatures.join(", ")
+        legislatures.join(", "),
+        until = reach.condition(),
     )
 }
 

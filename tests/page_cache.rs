@@ -36,6 +36,7 @@ fn version(snapshot_id: i64, run_id: i64) -> Version {
         registry_import_id: 1,
         run_id,
         verified_on: day,
+        covered_until: None,
         calculated_on: day,
         settled_until: Some(date(2026, 8, 1)),
     }

@@ -36,7 +36,7 @@ pub struct QuotaTable {
 pub struct QuotaColumn {
     /// The year and the month it starts.
     pub since: (i16, i8),
-    /// The last month before the next one. The newest has none.
+    /// The last month before the next one, or the last one of the newest table once it has an end.
     pub until: Option<(i16, i8)>,
 }
 
@@ -80,6 +80,7 @@ fn table(rows: &[Row]) -> QuotaTable {
     starts.sort_unstable();
     starts.dedup();
     let month = |day: Date| (day.year(), day.month());
+    let end = |start: Date| rows.iter().find(|row| row.valid_from == start)?.valid_until;
 
     QuotaTable {
         columns: starts
@@ -87,7 +88,11 @@ fn table(rows: &[Row]) -> QuotaTable {
             .enumerate()
             .map(|(index, start)| QuotaColumn {
                 since: month(*start),
-                until: starts.get(index + 1).and_then(|next| next.yesterday().ok()).map(month),
+                until: starts
+                    .get(index + 1)
+                    .and_then(|next| next.yesterday().ok())
+                    .or_else(|| end(*start))
+                    .map(month),
             })
             .collect(),
         states: states::STATES

@@ -6,6 +6,7 @@ use cota_core::category::{ASSIGNED_CODES, Category};
 use cota_core::exercise::{self, Term};
 use cota_core::period::{self, Date, legislature_days};
 use cota_core::quota::{self, MonthlyQuota};
+use cota_core::timeline::Month;
 use laravel::db::{self, AssertSqlSafe, values};
 use laravel::time::civil;
 use sha2::{Digest, Sha256};
@@ -52,6 +53,14 @@ impl BaseQuotas {
         Ok(Self { sha256, quotas })
     }
 
+    /// The months of a version made on a day. The ones after the last table stay out, because their base
+    /// quota would be a guess. A table that is missing before the last one is an error.
+    pub fn reach(&self, day: Date) -> Reach {
+        let covered_until = quota::covered_until(&self.quotas).filter(|last| *last < (day.year, day.month));
+
+        Reach { day, covered_until }
+    }
+
     fn prorated(&self, state: &str, year: i32, month: u8, exercise_days: u8) -> Result<i64, NoBaseQuota> {
         let monthly_cents = quota::monthly_cents(&self.quotas, state, year, month).ok_or_else(|| NoBaseQuota {
             state: state.into(),
@@ -67,6 +76,45 @@ impl BaseQuotas {
     }
 }
 
+/// Until when a version goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reach {
+    /// The day its rules apply to.
+    pub day: Date,
+    /// The last month with a base quota, only when newer months have started.
+    pub covered_until: Option<Month>,
+}
+
+impl Reach {
+    pub fn last_month(&self) -> Month {
+        self.covered_until.unwrap_or((self.day.year, self.day.month))
+    }
+
+    /// The first day of the last settled month, once there is one.
+    pub fn settled_until(&self) -> Option<Date> {
+        let (year, month) = period::last_settled_month(self.day).min(self.last_month());
+        let month = Date::first_of_month(year, month);
+
+        (month >= legislature_days(FIRST_LEGISLATURE).0).then_some(month)
+    }
+
+    /// The first month that started without a base quota.
+    pub fn missing_from(&self) -> Option<Month> {
+        self.covered_until.map(|(year, month)| {
+            let next = Date::last_of_month(year, month).next();
+
+            (next.year, next.month)
+        })
+    }
+
+    /// Leaves out the expenses of the months without a base quota. Built only from numbers.
+    pub fn condition(&self) -> String {
+        self.covered_until
+            .map(|(year, month)| format!("AND (year, month) <= ({year}, {month})"))
+            .unwrap_or_default()
+    }
+}
+
 /// A deputy's state and terms in a legislature.
 struct Mandate {
     state: String,
@@ -79,16 +127,16 @@ pub async fn calculate(
     snapshot_id: i64,
     registry_import_id: i64,
     quotas: &BaseQuotas,
-    today: Date,
+    reach: Reach,
 ) -> laravel::Result<Vec<Alert>> {
-    store_category_months(snapshot_id).await?;
+    store_category_months(snapshot_id, reach).await?;
     let used = used_by_month(snapshot_id).await?;
     let mandates = mandates(registry_import_id).await?;
 
     let first = legislature_days(FIRST_LEGISLATURE).0;
     let mut months: BTreeSet<(i32, i32, u8)> = used.keys().copied().collect();
     for (deputy_id, legislature) in mandates.keys() {
-        let in_legislature = period::months((first.year, first.month), (today.year, today.month))
+        let in_legislature = period::months((first.year, first.month), reach.last_month())
             .filter(|(year, month)| period::legislature(*year, *month) == *legislature);
         months.extend(in_legislature.map(|(year, month)| (*deputy_id, year, month)));
     }
@@ -134,7 +182,7 @@ pub async fn calculate(
     })
 }
 
-async fn store_category_months(snapshot_id: i64) -> laravel::Result<()> {
+async fn store_category_months(snapshot_id: i64, reach: Reach) -> laravel::Result<()> {
     let first = legislature_days(FIRST_LEGISLATURE).0;
 
     // Built only from numbers and constants. Inserting in the order of the key keeps its index small...
@@ -146,12 +194,13 @@ async fn store_category_months(snapshot_id: i64) -> laravel::Result<()> {
              FROM expenses
              WHERE import_id IN (SELECT import_id FROM snapshot_imports WHERE snapshot_id = {snapshot_id})
                AND deputy_id IS NOT NULL
-               AND (year, month) >= ({first_year}, {first_month})
+               AND (year, month) >= ({first_year}, {first_month}) {until}
              GROUP BY deputy_id, year, month, 5
              ORDER BY deputy_id, year, month, 5",
             category = category_sql(),
             first_year = first.year,
             first_month = first.month,
+            until = reach.condition(),
         )))
         .insert()
         .await?;

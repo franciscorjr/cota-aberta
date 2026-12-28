@@ -134,6 +134,8 @@ pub enum NoRange {
     Inverted,
     /// A month from before the first legislature of the site, or that hasn't started.
     Outside,
+    /// A month whose base quota isn't known yet.
+    Withheld,
     TwoLegislatures,
 }
 
@@ -141,10 +143,12 @@ pub enum NoRange {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Timeline {
     pub first: Month,
-    /// The month the version was made in, which is still open.
+    /// The last month of the version: the one it was made in, which is still open, unless some are withheld.
     pub current: Month,
     /// The last settled month, once there is one.
     pub settled_until: Option<Month>,
+    /// The first month that started but has no base quota yet. It stays out, as the next ones do.
+    pub withheld_from: Option<Month>,
 }
 
 impl Timeline {
@@ -156,7 +160,29 @@ impl Timeline {
             first: (first.year, first.month),
             current: (today.year, today.month),
             settled_until,
+            withheld_from: None,
         }
+    }
+
+    /// Ends in a month, when the base quota of the next ones isn't known.
+    #[must_use]
+    pub fn covered_until(self, last: Option<Month>) -> Self {
+        let Some(last) = last.filter(|last| *last < self.current) else {
+            return self;
+        };
+
+        Self {
+            current: last,
+            settled_until: self.settled_until.map(|settled| settled.min(last)),
+            withheld_from: Some(next_month(last)),
+            ..self
+        }
+    }
+
+    /// Whether a month is after the last base quota, even if it hasn't started.
+    #[must_use]
+    pub fn withholds(&self, month: Month) -> bool {
+        self.withheld_from.is_some_and(|first| first <= month)
     }
 
     #[must_use]
@@ -187,6 +213,9 @@ impl Timeline {
     pub fn range(&self, first: Month, last: Month) -> Result<Span, NoRange> {
         if first > last {
             return Err(NoRange::Inverted);
+        }
+        if first >= self.first && self.withholds(last) {
+            return Err(NoRange::Withheld);
         }
         if first < self.first || last > self.current {
             return Err(NoRange::Outside);
@@ -291,6 +320,10 @@ impl Timeline {
     }
 }
 
+fn next_month((year, month): Month) -> Month {
+    if month == 12 { (year + 1, 1) } else { (year, month + 1) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Month, NoRange, Period, Span, Timeline};
@@ -372,6 +405,28 @@ mod tests {
         assert_eq!(start.settled(Period::Year(2027)), None);
         assert_eq!(start.settled(Period::Legislature(58)), None);
         assert_eq!(start.default_period(), Period::Year(2025));
+    }
+
+    #[test]
+    fn months_without_a_base_quota_stay_out() {
+        // Until the last month of the tables, nothing changes.
+        assert_eq!(on(2027, 1, 31).covered_until(Some((2027, 1))), on(2027, 1, 31));
+        assert_eq!(on(2027, 2, 1).covered_until(None), on(2027, 2, 1));
+
+        let timeline = on(2027, 5, 29).covered_until(Some((2027, 1)));
+        assert_eq!(timeline.legislatures(), [57]);
+        assert!(!timeline.has(Period::Year(2027)) && !timeline.has(Period::Legislature(58)));
+        assert_eq!(timeline.settled_until, Some((2027, 1)));
+        assert!(timeline.is_closed(Period::Legislature(57)));
+        assert_eq!(timeline.default_period(), Period::Year(2026));
+        assert_eq!(timeline.withheld_from, Some((2027, 2)));
+        assert!(timeline.withholds((2027, 2)) && !timeline.withholds((2027, 1)));
+        assert_eq!(timeline.range((2027, 2), (2027, 3)), Err(NoRange::Withheld));
+        assert_eq!(timeline.range((2026, 12), (2027, 2)), Err(NoRange::Withheld));
+        assert_eq!(timeline.range((2022, 2), (2027, 2)), Err(NoRange::Outside));
+        // The tables may also end with a year.
+        let timeline = on(2028, 2, 1).covered_until(Some((2027, 12)));
+        assert_eq!(timeline.withheld_from, Some((2028, 1)));
     }
 
     #[test]

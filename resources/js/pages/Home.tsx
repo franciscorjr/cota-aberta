@@ -17,7 +17,13 @@ interface Props {
     /** Missing until the first month is settled. */
     overview: { first: Month; last: Month; deputies: number; usedCents: number } | null;
     categories: CategoryUse[];
-    quota: { lowestCents: number; lowestIn: string; highestCents: number; highestIn: string } | null;
+    quota: {
+        lowestCents: number;
+        lowestIn: string;
+        highestCents: number;
+        highestIn: string;
+        until: Month | null;
+    } | null;
 }
 
 const NO_FIELDS: [string, string][] = [];
@@ -29,6 +35,8 @@ const REASONS = [
 ];
 
 const monthOf = ([year, month]: Month) => `${monthName(month)} de ${year}`;
+const monthsOf = ({ first, last }: { first: Month; last: Month }) =>
+    monthOf(first) === monthOf(last) ? `Em ${monthOf(first)}` : `De ${monthOf(first)} a ${monthOf(last)}`;
 
 export default function Home({ asks, search, results, overview, categories, quota }: Props) {
     const [text, setText] = useState(search);
@@ -107,8 +115,9 @@ export default function Home({ asks, search, results, overview, categories, quot
                         </p>
                         {quota && (
                             <p className="mt-2.5">
-                                O valor muda conforme o estado, porque as passagens até Brasília têm preços diferentes.
-                                Hoje vai de <strong className="whitespace-nowrap">{money(quota.lowestCents)}</strong>{' '}
+                                O valor muda conforme o estado, porque as passagens até Brasília têm preços diferentes.{' '}
+                                {quota.until ? `Até ${monthOf(quota.until)}, ia` : 'Hoje vai'} de{' '}
+                                <strong className="whitespace-nowrap">{money(quota.lowestCents)}</strong>{' '}
                                 {quota.lowestIn} a{' '}
                                 <strong className="whitespace-nowrap">{money(quota.highestCents)}</strong>{' '}
                                 {quota.highestIn}.
@@ -130,8 +139,8 @@ export default function Home({ asks, search, results, overview, categories, quot
                         <section className="section-line wide:col-start-2 wide:row-span-3 wide:row-start-1">
                             <h2 className="section-title">Para onde foi a cota de todos os deputados</h2>
                             <p className="mt-2.5 mb-5">
-                                De {monthOf(overview.first)} a {monthOf(overview.last)}, {integer(overview.deputies)}{' '}
-                                deputados usaram <strong>{largeMoney(overview.usedCents)}</strong>.
+                                {monthsOf(overview)}, {integer(overview.deputies)} deputados usaram{' '}
+                                <strong>{largeMoney(overview.usedCents)}</strong>.
                             </p>
                             <CategoryRows categories={categories} format={largeMoney} />
                             <p className="mt-4.5 text-sm text-tx3">

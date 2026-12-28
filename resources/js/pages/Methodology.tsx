@@ -174,7 +174,7 @@ function Contact({ contact }: { contact: Props['contact'] }) {
 
 export default function Methodology(props: Props) {
     const { example, quotas } = props;
-    const { siteName = 'O site' } = usePage<SharedProps>().props;
+    const { siteName = 'O site', withheld } = usePage<SharedProps>().props;
     const fill = (text: string) =>
         text
             .replace('{siteName}', siteName)
@@ -243,6 +243,7 @@ export default function Methodology(props: Props) {
                             <Quotas quotas={quotas} />
                         </details>
                         <p className="mt-3 text-sm text-tx2">{quotaStart.text}</p>
+                        {withheld && <p className="mt-3 rounded-lg bg-tint p-5">{withheld}</p>}
                     </Section>
                     <Section id="limites">
                         <ul className="flex list-disc flex-col gap-1.5 pl-5">

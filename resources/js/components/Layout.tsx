@@ -10,6 +10,8 @@ export interface SharedProps {
     siteName?: string;
     /** Whether the pages link to the questions. */
     asks?: boolean;
+    /** Why the newest months aren't in the site, while their base quota isn't known. */
+    withheld?: string | null;
     /** The day of the last check of the Chamber's data, which error pages may not have. */
     verifiedOn?: string | null;
 }
@@ -56,6 +58,7 @@ export default function Layout({ children, note }: Props) {
                         Dados Abertos da Câmara dos Deputados
                         {props.verifiedOn ? `, verificados em ${date(props.verifiedOn)}` : ''}.
                     </p>
+                    {props.withheld && <p>{props.withheld}</p>}
                     <p>Mostramos só a cota parlamentar. Salário, verba de gabinete e emendas não entram na conta.</p>
                     {note && <p>{note}</p>}
                     <ul className="flex flex-wrap gap-x-6 font-bold">

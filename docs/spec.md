@@ -1,6 +1,6 @@
 # Linceu Parlamentar: especificação
 
-Versão 1.7, 28/12/2026.
+Versão 1.8, 28/12/2026.
 
 Site gratuito e sem anúncios que mostra quanto cada deputado federal usou da cota parlamentar (CEAP), só com dados oficiais da Câmara e as mesmas regras para todos.
 
@@ -149,6 +149,7 @@ O uso de um mês pode ser negativo. Não limite a zero.
 | Percentual da cota-base | Total ÷ soma das cotas-base mensais × 100 |
 
 - A cota-base do mês usa o estado do deputado, a tabela vigente e os dias de exercício.
+- O cálculo para no último mês com tabela. Os meses seguintes ficam fora do site, inclusive os valores e as notas, até a Câmara publicar os novos valores. O rodapé e a Metodologia explicam. Uma tabela que falta antes do fim da série, ou só para um estado, impede a publicação.
 - O dia da entrada e o da saída contam como dias de exercício (Ato da Mesa 43/2009, art. 11 e 12). Na suspensão, o dia em que ela começa não conta.
 - Licença sem convocação de suplente não reduz a cota-base.
 - Adicionais por cargo ficam fora da conta. Os cargos que podem gerar adicional aparecem só no perfil, com nome e datas. O ranking e o cartão não os mostram, porque alcançariam cerca de dois terços dos deputados.
@@ -231,7 +232,7 @@ Algumas pessoas têm lançamentos sem ter exercido mandato na legislatura: são 
 
 ## 6. Cota-base mensal (R$)
 
-| UF | Fev/2023 a fev/2026 | Desde mar/2026 |
+| UF | Fev/2023 a fev/2026 | Mar/2026 a jan/2027 |
 |---|---:|---:|
 | AC | 50.426,26 | 57.359,87 |
 | AL | 46.737,90 | 53.164,36 |
@@ -261,7 +262,7 @@ Algumas pessoas têm lançamentos sem ter exercido mandato na legislatura: são 
 | SP | 42.837,33 | 48.727,46 |
 | TO | 45.297,41 | 51.525,80 |
 
-O início em março de 2026 foi deduzido dos tetos de deputados de seis estados e ainda precisa de confirmação em ato oficial. A tabela de 2027 está pendente. Cada linha guarda início e fim de vigência, para um reajuste nunca alterar meses anteriores.
+O início em março de 2026 foi deduzido dos tetos de deputados de seis estados e ainda precisa de confirmação em ato oficial. A tabela atual termina em 31/1/2027, porque o Ato da Mesa 281/2026 corrige os valores em fevereiro. Os novos ainda não foram publicados. O passo a passo para incluí-los está em `nova-tabela-da-cota.md`. Cada linha guarda início e fim de vigência, para um reajuste nunca alterar meses anteriores.
 
 ## 7. Modelo de dados
 
@@ -272,7 +273,7 @@ Dinheiro sempre em centavos, `BIGINT`. Datas em UTC, exibidas no horário de Bra
 | `ingestion_runs` | situação, início, fim, motivo, alertas e variação aceita de cada execução |
 | `imports` | ano, SHA-256, tamanho, linhas, caminho do original, situação (`ready`, `rejected`, `pruned`), data da coleta |
 | `ingestion_run_imports` | qual importação de cada ano a execução validou |
-| `snapshots` | número, execução, data de publicação, cadastro, último mês consolidado, SHA-256 da tabela da cota-base e número da regra de cálculo |
+| `snapshots` | número, execução, data de publicação, cadastro, último mês consolidado, último mês com cota-base quando faltam os seguintes, SHA-256 da tabela da cota-base e número da regra de cálculo |
 | `registry_imports` | SHA-256, contagens, caminho do original e situação de cada cadastro |
 | `registry_parts` | partes do cadastro, temporárias, de uma execução |
 | `snapshot_imports` | qual importação de cada ano compõe a versão |
@@ -341,6 +342,7 @@ Os limites percentuais são iniciais e devem ser ajustados com a experiência.
 | Lista de cargos vazia | Publica com alerta na legislatura em curso; nas anteriores, falha |
 | Título de liderança desconhecido, ou cargo de quem não está no cadastro | Publica com alerta, sem o cargo |
 | Código de despesa desconhecido | Publica com alerta |
+| Mês depois da última tabela da cota-base | Publica até o último mês com tabela, com alerta |
 | Uso com valor de documento igual a zero | Rejeita |
 
 Versão rejeitada nunca vai ao ar. O site continua com a anterior e a data dela.
@@ -634,7 +636,7 @@ A etapa visual, com as melhorias do diagnóstico de 27/12/2026, está em `phases
 | Períodos de exercício, licenças e suplentes na API | Fase 2 |
 | Cargos anteriores a março de 2026: confirmar a lista no Ato da Mesa vigente na época | Lançamento |
 | Confirmar a vigência de março de 2026 | Lançamento |
-| Tabela de 2027 e novas despesas do Ato da Mesa 281/2026 | Dados de fev/2027 em diante |
+| Tabela de 2027 e novas despesas do Ato da Mesa 281/2026. ~~Sem a tabela, o site usaria os valores de 2026~~ | Dados de fev/2027 em diante |
 | Ligar o domínio, responsável e e-mail de contato | Lançamento |
 | Virada para a 58ª: casos que ainda bloqueiam a publicação, listados em `phases/phase-2.md` | 1º/2/2027 |
 | Limite de 90 minutos por execução: cabem 23 jobs no pior caso. São 13 hoje, e 16 em 2027 com até 1.050 deputados. Rever se a cadeia passar de 20 | A cada ano novo |

@@ -9,9 +9,9 @@ use app::services::periods;
 use chamber::{Deputy, FIRST_DEPUTY, Registry, Row, event, event_with, file, listed, row, url};
 use cota_core::ranking::{Direction, MIN_EXERCISE_DAYS, Measure, rank};
 use laravel::http::client::{self, HttpFake};
-use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use laravel::{db, storage};
 
 const YEARS: [i32; 5] = [2023, 2024, 2025, 2026, 2027];
 
@@ -69,9 +69,19 @@ fn elect(registry: &mut Registry, id: i32, state: &str) {
     ));
 }
 
+/// As if the new table had the same amounts. What happens without one is in `quota_table_turnover`.
+async fn cover_february() -> laravel::Result<()> {
+    db::query!("UPDATE base_quotas SET valid_until = NULL WHERE valid_from = '2026-03-01'")
+        .update()
+        .await?;
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn a_new_legislature_is_published_while_deputies_take_office(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
+    cover_february().await?;
     let before = ingest(&app, "2027-01-30T09:00:00Z", 200, &Registry::default()).await;
     assert_eq!((before.status, before.alerts.len()), (RunStatus::Published, 0));
     let mut registry = ended();
@@ -125,6 +135,7 @@ async fn a_new_legislature_is_published_while_deputies_take_office(app: Applicat
 #[laravel::test]
 async fn the_new_list_may_be_empty_only_in_the_first_month(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
+    cover_february().await?;
     ingest(&app, "2027-01-30T09:00:00Z", 200, &Registry::default()).await;
 
     for (time, count, last_day) in [

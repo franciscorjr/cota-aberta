@@ -171,8 +171,14 @@ fn span(
     let period = filled(period)
         .map(|period| Period::parse(&period).ok_or(Rejection::NotUnderstood))
         .transpose()?;
-    if period.is_some_and(|period| !timeline.has(period)) {
-        return Err(Rejection::OutOfPeriod);
+    if let Some(period) = period.filter(|period| !timeline.has(*period)) {
+        let is_withheld = timeline.withholds(period.months().0);
+
+        return Err(if is_withheld {
+            withheld(timeline)
+        } else {
+            Rejection::OutOfPeriod
+        });
     }
     let span = match (filled(first), filled(last)) {
         (None, None) => period.map(Into::into),
@@ -198,12 +204,17 @@ fn span(
 fn range(timeline: &Timeline, first: Month, last: Month) -> Result<Span> {
     timeline.range(first, last).map_err(|reason| match reason {
         NoRange::Outside => Rejection::OutOfPeriod,
+        NoRange::Withheld => withheld(timeline),
         NoRange::Inverted => Rejection::Explained("O primeiro mês precisa vir antes do último.".into()),
         NoRange::TwoLegislatures => Rejection::Explained(
             "Um intervalo não pode juntar dois mandatos, que começam em fevereiro. Pergunte sobre um de cada vez."
                 .into(),
         ),
     })
+}
+
+fn withheld(timeline: &Timeline) -> Rejection {
+    notes::withheld(timeline).map_or(Rejection::OutOfPeriod, Rejection::Explained)
 }
 
 /// The same months, once at least one of them is settled.

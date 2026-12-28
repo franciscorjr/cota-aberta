@@ -22,6 +22,8 @@ pub struct Version {
     /// The day the version's rules apply to.
     pub calculated_on: civil::Date,
     pub settled_until: Option<civil::Date>,
+    /// The last month with a base quota, only while newer months wait for theirs.
+    pub covered_until: Option<civil::Date>,
 }
 
 #[derive(db::FromRow)]
@@ -29,6 +31,7 @@ struct Row {
     snapshot_id: i64,
     registry_import_id: i64,
     settled_until: Option<civil::Date>,
+    covered_until: Option<civil::Date>,
     calculated_on: civil::Date,
     run_id: i64,
     verified_at: Timestamp,
@@ -73,8 +76,8 @@ pub async fn refresh() -> laravel::Result<Option<Version>> {
 /// Versions older than the registry can't fill the pages, so they count as none.
 async fn find() -> laravel::Result<Option<Version>> {
     let row: Option<Row> = db::query!(
-        "SELECT snapshots.id AS snapshot_id, snapshots.registry_import_id, settled_until, calculated_on,
-                verified.id AS run_id, verified.finished_at AS verified_at
+        "SELECT snapshots.id AS snapshot_id, snapshots.registry_import_id, settled_until, covered_until,
+                calculated_on, verified.id AS run_id, verified.finished_at AS verified_at
          FROM snapshots
          JOIN ingestion_runs verified ON verified.id =
               (SELECT max(id) FROM ingestion_runs WHERE status IN ('published', 'unchanged') AND NOT is_rebuild)
@@ -91,6 +94,7 @@ async fn find() -> laravel::Result<Option<Version>> {
         verified_on: day_in_brasilia(row.verified_at),
         calculated_on: row.calculated_on,
         settled_until: row.settled_until,
+        covered_until: row.covered_until,
     }))
 }
 
@@ -101,6 +105,7 @@ impl Version {
             date(self.calculated_on),
             self.settled_until.map(month),
         )
+        .covered_until(self.covered_until.map(month))
     }
 }
 

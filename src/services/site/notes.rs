@@ -6,6 +6,16 @@ use cota_core::timeline::{Span, Timeline};
 pub const NO_SHARE_IN_RANGE: &str = "Um intervalo de meses não tem percentual da cota-base. A sobra de um mês pode ser usada nos seguintes do mesmo ano, então o percentual de parte do ano poderia enganar.";
 pub const SINGLE_MONTH: &str = "Um mês isolado pode concentrar despesas de vários meses.";
 
+/// Why the newest months aren't in the site, while the Chamber hasn't published their base quota.
+pub fn withheld(timeline: &Timeline) -> Option<String> {
+    let first = timeline.withheld_from?;
+
+    Some(format!(
+        "Os dados a partir de {} aparecem quando a Câmara publicar os novos valores da cota.",
+        months_text(first, first)
+    ))
+}
+
 /// The months that count, such as `março a julho de 2025`. Without a settled one, the asked ones.
 pub fn range_label(timeline: &Timeline, span: Span) -> String {
     let (first, last) = timeline.settled(span).unwrap_or(span.months());
