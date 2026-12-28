@@ -8,10 +8,12 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{Amount, Answer, Asked, Context, Problem, Result, months, question, read_expense, read_state, state_name};
+use crate::services::registry::content::date;
 use crate::services::site::comparison::{Choices, MAX_COMPARED, MIN_COMPARED};
 use crate::services::site::expenses::{self, ExpenseScope};
 use crate::services::site::filters::{ExpenseFilter, RankingFilters, read_name, url_with};
-use crate::services::site::people::{self, Listed, Person, expenses_url, plain};
+use crate::services::site::notes;
+use crate::services::site::people::{self, Listed, Person, expenses_url, plain, used_in};
 use crate::services::site::profile::{Record, category_label};
 use crate::services::site::search;
 
@@ -282,6 +284,7 @@ async fn uses(
         (Measure::QuotaShare, "percentual da cota-base")
     };
     let positions = rank(&period_uses, measure, Direction::HighestUse, min_days);
+    let unlisted = people::unlisted(version, span).await?;
 
     let mut uses = Vec::new();
     let mut is_above_quota = false;
@@ -290,8 +293,14 @@ async fn uses(
         let index = everyone.iter().position(|person| person.id == deputy.id);
         let person = index.map(|index| &everyone[index]);
         let totals = index.map(|index| &period_uses[index]);
+        let later = unlisted.iter().find(|later| later.id == deputy.id);
+        let later_cents = later.map_or(0, |later| {
+            categories.map_or(later.used_cents, |categories| {
+                used_in(categories, &later.category_cents)
+            })
+        });
         let used_cents = match totals {
-            Some(totals) => Some(totals.used_cents),
+            Some(totals) => Some(totals.used_cents + later_cents),
             // There may be expenses of an older time in office...
             None => Some(expenses::totals(scope, &context.timeline).await?)
                 .filter(|totals| totals.count > 0)
@@ -319,6 +328,10 @@ async fn uses(
             ));
         }
 
+        if let Some(later) = later {
+            warnings.push(notes::unlisted(&deputy.name, date(later.last_listed_on), later_cents));
+        }
+
         uses.push(Use {
             deputado: Deputy::in_office(deputy, person),
             despesa: expense.map_or("Todas as despesas", |expense| expense.label).into(),
@@ -333,7 +346,9 @@ async fn uses(
             posicao: position,
             posicao_medida_por: measured_by.into(),
             deputados_comparados: positions.len(),
-            tipos_de_despesa: person.map_or_else(Vec::new, |person| parts(person, categories)),
+            tipos_de_despesa: person.map_or_else(Vec::new, |person| {
+                parts(person, later.map(|later| later.category_cents), categories)
+            }),
             principais_fornecedores: expenses::top_suppliers(scope, TOP_SUPPLIERS)
                 .await?
                 .into_iter()
@@ -355,11 +370,16 @@ async fn uses(
 }
 
 /// From the most to the least used, without the ones that add up to nothing.
-fn parts(person: &Person, categories: Option<&[Category]>) -> Vec<Part> {
+fn parts(person: &Person, later: Option<[i64; Category::ALL.len()]>, categories: Option<&[Category]>) -> Vec<Part> {
     let mut used: Vec<_> = Category::ALL
         .into_iter()
         .filter(|category| categories.is_none_or(|categories| categories.contains(category)))
-        .map(|category| (category, person.category_cents[category as usize]))
+        .map(|category| {
+            (
+                category,
+                person.category_cents[category as usize] + later.unwrap_or_default()[category as usize],
+            )
+        })
         .filter(|(_, used_cents)| *used_cents != 0)
         .collect();
     let whole = used.iter().map(|(_, used_cents)| used_cents).sum();

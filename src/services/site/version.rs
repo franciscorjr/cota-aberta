@@ -115,7 +115,7 @@ pub fn today() -> civil::Date {
 }
 
 /// Brasília is three hours behind UTC, and has no daylight saving time.
-fn day_in_brasilia(time: Timestamp) -> civil::Date {
+pub fn day_in_brasilia(time: Timestamp) -> civil::Date {
     time.to_zoned_datetime(TimeZone::fixed(tz::offset(-3))).date()
 }
 

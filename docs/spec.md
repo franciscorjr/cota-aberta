@@ -279,7 +279,8 @@ Dinheiro sempre em centavos, `BIGINT`. Datas em UTC, exibidas no horário de Bra
 | `snapshot_imports` | qual importação de cada ano compõe a versão |
 | `current_snapshot` | uma linha, com a versão no ar |
 | `expenses` | despesas de uma importação, particionadas por `import_id` |
-| `deputies` | identificador da Câmara, nome, foto |
+| `deputies` | identificador da Câmara, nome, foto e, só de quem sumiu da lista, a data da última verificação com o nome nela |
+| `missing_deputies` | quem sumiu da lista e foi aceito: última data na lista, motivo, data do aceite e da volta |
 | `deputy_events` | eventos do histórico, da 57ª legislatura em diante |
 | `deputy_terms` | estado, início e fim de cada período de exercício |
 | `deputy_parties` | partido e período |
@@ -336,7 +337,7 @@ Os limites percentuais são iniciais e devem ser ajustados com a experiência.
 | Total de um ano encerrado não mudou mais de 1% | Rejeita |
 | Pessoa com despesa e sem exercício na legislatura | Publica com alerta, fora do ranking e da contagem |
 | Situação desconhecida, ou deputado sem nome (o da lista só vale para quem não tem evento), sem estado ou com dois estados na legislatura | Rejeita |
-| Deputado da versão no ar que sumiu do cadastro | Rejeita |
+| Deputado da versão no ar que sumiu do cadastro | Rejeita, até uma pessoa conferir e aceitar com `registry:accept-missing` |
 | Lista de deputados vazia | Falha. No mês em que uma legislatura começa, a lista dela pode estar vazia: publica com alerta |
 | Menos de 495 ou mais de 516 em exercício em algum dia, sem contar o dia da saída | Rejeita em mês consolidado; nos outros, publica com alerta |
 | Lista de cargos vazia | Publica com alerta na legislatura em curso; nas anteriores, falha |
@@ -346,6 +347,8 @@ Os limites percentuais são iniciais e devem ser ajustados com a experiência.
 | Uso com valor de documento igual a zero | Rejeita |
 
 Versão rejeitada nunca vai ao ar. O site continua com a anterior e a data dela.
+
+**Deputado que sumiu da lista:** depois de conferir o caso com a Câmara, `registry:accept-missing <id> --reason="..."` mostra o nome, a última data na lista, os dias no cargo e as despesas. Só grava com `--confirm`, e só aceita quem causou a última rejeição. O que já se sabe da pessoa é copiado da versão no ar e nunca é apagado. Os dias no cargo contam até a última verificação com o nome na lista. As despesas dos meses seguintes entram nos totais, mas não no percentual, na média nem no ranking, e o perfil explica com a data. Vale até a pessoa voltar à lista. Se ela sumir de novo, é preciso conferir outra vez.
 
 ## 9. Cache
 
@@ -642,7 +645,7 @@ A etapa visual, com as melhorias do diagnóstico de 27/12/2026, está em `phases
 | Ligar o domínio, responsável e e-mail de contato | Lançamento |
 | Virada para a 58ª: casos que ainda bloqueiam a publicação, listados em `phases/phase-2.md` | 1º/2/2027 |
 | Limite de 90 minutos por execução: cabem 23 jobs no pior caso. São 13 hoje, e 16 em 2027 com até 1.050 deputados. Rever se a cadeia passar de 20 | A cada ano novo |
-| Deputado que sumir da lista bloqueia a publicação: criar um comando para aceitar o caso após conferência manual | Lançamento |
+| ~~Deputado que sumir da lista bloqueia a publicação: criar um comando para aceitar o caso após conferência manual~~: `registry:accept-missing` | Resolvida |
 | Domínio definitivo antes de divulgar os cartões: cada imagem mostra o endereço do site | Lançamento |
 | ~~Avisar o responsável quando uma importação for rejeitada~~: sem e-mail, por decisão de 28/12/2026. O motivo e os alertas ficam no log e em `expenses:status` | Resolvida |
 | CSVs da Câmara sem os tipos 998 e 996 em 24/12/2026: importar de novo quando voltarem, sem aceitar a variação | Dados novos |

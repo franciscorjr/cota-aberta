@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 
 use super::content::{Registry, civil_date};
 use super::errors::RegistryError;
-use super::{parts, validation};
+use super::{missing, parts, validation};
 use crate::services::ingestion::limits::limit_statements;
 use crate::services::ingestion::runs::{self, RunNotActive, RunStatus};
 use crate::support::{gzip, hex};
@@ -22,7 +22,8 @@ pub async fn close(run_id: i64) -> laravel::Result<()> {
         return Ok(());
     }
 
-    let (registry, mut alerts) = parts::assemble(&run).await?;
+    let (mut registry, mut alerts) = parts::assemble(&run).await?;
+    let returned = missing::keep(&mut registry).await?;
     let content = serde_json::to_vec(&registry)?;
     let sha256 = hex(&Sha256::digest(&content));
     let path = archive_path(&sha256);
@@ -53,6 +54,9 @@ pub async fn close(run_id: i64) -> laravel::Result<()> {
         db::query!("UPDATE ingestion_runs SET registry_import_id = {import_id} WHERE id = {run_id}")
             .update()
             .await?;
+        for deputy_id in &returned {
+            missing::welcome_back(*deputy_id).await?;
+        }
         for alert in &alerts {
             tracing::warn!(run_id, ?alert, "The registry needs attention");
             runs::alert(run_id, alert).await?;
@@ -135,6 +139,7 @@ async fn store(registry: &Registry, sha256: &str, path: &str) -> laravel::Result
             deputy_id: deputy_id,
             name: deputy.name().unwrap_or_default(),
             photo_url: deputy.photo_url(),
+            last_listed_on: deputy.last_listed_on,
         });
         for (position, event) in (1_i32..).zip(&deputy.events) {
             events.push(values! {

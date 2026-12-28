@@ -27,6 +27,8 @@ pub struct Record {
     pub id: i32,
     pub name: String,
     pub photo_url: Option<String>,
+    /// Only of who the Chamber stopped listing: the last check with the deputy.
+    pub last_listed_on: Option<civil::Date>,
     terms: Vec<Term>,
     parties: Vec<Days>,
     months: Vec<DeputyMonth>,
@@ -71,6 +73,10 @@ pub struct Profile {
     pub usage: Option<Usage>,
     /// Of the settled months. Missing when nothing was used in them, or there are none.
     pub used_cents: Option<i64>,
+    /// Only of who the Chamber stopped listing.
+    pub last_listed_on: Option<civil::Date>,
+    /// The part of the total after that day, which isn't in the measures.
+    pub later_cents: i64,
     pub ranking_url: String,
     pub compare_url: String,
     /// Only when the period has a card.
@@ -171,13 +177,13 @@ impl Record {
     /// Finds who has been a deputy since the first legislature of the site.
     pub async fn find(version: &Version, id: i32) -> laravel::Result<Option<Self>> {
         let (registry_import_id, snapshot_id) = (version.registry_import_id, version.snapshot_id);
-        let deputy: Option<(String, Option<String>)> = db::query!(
-            "SELECT name, photo_url FROM deputies
+        let deputy: Option<(String, Option<String>, Option<civil::Date>)> = db::query!(
+            "SELECT name, photo_url, last_listed_on FROM deputies
              WHERE registry_import_id = {registry_import_id} AND deputy_id = {id}"
         )
         .select_one_as()
         .await?;
-        let Some((name, photo_url)) = deputy else {
+        let Some((name, photo_url, last_listed_on)) = deputy else {
             return Ok(None);
         };
 
@@ -225,6 +231,7 @@ impl Record {
             id,
             name,
             photo_url,
+            last_listed_on,
             terms: terms
                 .into_iter()
                 .map(|(legislature, state, first_day, last_day)| Term {
@@ -323,20 +330,37 @@ impl Record {
         self.sum(months).is_deputy()
     }
 
+    /// Whether a month came after the last check with someone the Chamber stopped listing.
+    pub fn is_later(&self, (year, month): Month) -> bool {
+        self.last_listed_on
+            .is_some_and(|day| date(day) < Date::first_of_month(year, month))
+    }
+
+    /// What was used in the months that can't be compared.
+    fn later_cents(&self, months: (Month, Month)) -> i64 {
+        self.months_between(months)
+            .filter(|month| self.is_later(month.month))
+            .map(|month| month.totals.used_cents)
+            .sum()
+    }
+
+    /// The months that can be compared.
     fn sum(&self, months: (Month, Month)) -> PeriodUse {
-        self.months_between(months).fold(
-            PeriodUse {
-                deputy_id: self.id,
-                ..PeriodUse::default()
-            },
-            |sum, month| PeriodUse {
-                deputy_id: self.id,
-                exercise_days: sum.exercise_days + month.totals.exercise_days,
-                month_units: sum.month_units + month.totals.month_units,
-                base_quota_cents: sum.base_quota_cents + month.totals.base_quota_cents,
-                used_cents: sum.used_cents + month.totals.used_cents,
-            },
-        )
+        self.months_between(months)
+            .filter(|month| !self.is_later(month.month))
+            .fold(
+                PeriodUse {
+                    deputy_id: self.id,
+                    ..PeriodUse::default()
+                },
+                |sum, month| PeriodUse {
+                    deputy_id: self.id,
+                    exercise_days: sum.exercise_days + month.totals.exercise_days,
+                    month_units: sum.month_units + month.totals.month_units,
+                    base_quota_cents: sum.base_quota_cents + month.totals.base_quota_cents,
+                    used_cents: sum.used_cents + month.totals.used_cents,
+                },
+            )
     }
 
     /// The state and the party on the last day in office until a day, or on the first day in office
@@ -504,6 +528,7 @@ pub async fn build(version: &Version, record: &Record, period: Period) -> larave
         categories: None,
         supplier: None,
     };
+    let later_cents = settled.map_or(0, |months| record.later_cents(months));
     let categories = match settled {
         Some(months) => categories(version, record, period, months).await?,
         None => Vec::new(),
@@ -539,7 +564,9 @@ pub async fn build(version: &Version, record: &Record, period: Period) -> larave
             .collect(),
         period: record.choices(&timeline, period, |period| record.url(&timeline, period)),
         status,
-        used_cents: (usage.is_some() || !categories.is_empty()).then_some(settled_use.used_cents),
+        used_cents: (usage.is_some() || !categories.is_empty()).then_some(settled_use.used_cents + later_cents),
+        last_listed_on: record.last_listed_on,
+        later_cents,
         usage,
         ranking_url: RankingFilters::new(period).url(&timeline),
         compare_url: Choices {

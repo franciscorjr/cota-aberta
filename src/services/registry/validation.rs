@@ -13,6 +13,8 @@ use crate::services::ingestion::runs::Alert;
 /// The Chamber has 513 seats. A few may be empty, or change hands, on any day.
 const MIN_SEATS_HELD: usize = 495;
 const MAX_SEATS_HELD: usize = 516;
+const MISSING: &str = "deputies of the published version are missing: ";
+const SEATS: &str = "deputies were in office on";
 
 /// The days in office of each deputy, year and month, without the months that have none.
 pub type ExerciseDays = BTreeMap<(i32, i32, u8), u8>;
@@ -129,17 +131,21 @@ pub async fn stored_exercises(registry_import_id: i64) -> laravel::Result<Exerci
         description: Option<String>,
         party: String,
         state: String,
+        last_listed_on: Option<civil::Date>,
     }
 
     let rows: Vec<Row> = db::query!(
-        "SELECT deputy_id, legislature, occurred_at, situation, description, party, state FROM deputy_events
+        "SELECT deputy_id, legislature, occurred_at, situation, description, party, state, last_listed_on
+         FROM deputy_events JOIN deputies USING (registry_import_id, deputy_id)
          WHERE registry_import_id = {registry_import_id} ORDER BY deputy_id, position"
     )
     .select_as()
     .await?;
-    let mut deputies: BTreeMap<i32, Vec<Event>> = BTreeMap::new();
+    let mut deputies: BTreeMap<i32, (Option<civil::Date>, Vec<Event>)> = BTreeMap::new();
     for row in rows {
-        deputies.entry(row.deputy_id).or_default().push(Event {
+        let deputy = deputies.entry(row.deputy_id).or_default();
+        deputy.0 = row.last_listed_on;
+        deputy.1.push(Event {
             legislature: row.legislature,
             occurred_at: row.occurred_at,
             situation: row.situation,
@@ -152,11 +158,12 @@ pub async fn stored_exercises(registry_import_id: i64) -> laravel::Result<Exerci
     }
     let deputies = deputies
         .into_iter()
-        .map(|(id, events)| Deputy {
+        .map(|(id, (last_listed_on, events))| Deputy {
             id,
             listed: Vec::new(),
             events,
             roles: Vec::new(),
+            last_listed_on,
         })
         .collect();
 
@@ -164,7 +171,12 @@ pub async fn stored_exercises(registry_import_id: i64) -> laravel::Result<Exerci
 }
 
 fn check_identities(registry: &Registry) -> Result<(), RegistryError> {
-    for deputy in &registry.deputies {
+    // Who isn't listed anymore was already checked when they were...
+    for deputy in registry
+        .deputies
+        .iter()
+        .filter(|deputy| deputy.last_listed_on.is_none())
+    {
         let rejected = |problem: &str| RegistryError::Rejected(format!("deputy {} has {problem}", deputy.id));
         if deputy.name().is_none() {
             return Err(rejected("no name"));
@@ -187,12 +199,19 @@ fn check_missing(registry: &Registry, published: &Published) -> Result<(), Regis
     let deputies: BTreeSet<i32> = registry.deputies.iter().map(|deputy| deputy.id).collect();
     let missing: Vec<_> = published.deputies.difference(&deputies).collect();
     if !missing.is_empty() {
-        return Err(RegistryError::Rejected(format!(
-            "deputies of the published version are missing: {missing:?}"
-        )));
+        return Err(RegistryError::Rejected(format!("{MISSING}{missing:?}")));
     }
 
     Ok(())
+}
+
+/// Who wasn't listed when an import was rejected. Unknown when it was rejected before looking.
+pub fn missing_in(reason: &str) -> Option<Vec<i32>> {
+    if let Some((_, ids)) = reason.split_once(MISSING) {
+        return serde_json::from_str(ids).ok();
+    }
+
+    reason.contains(SEATS).then(Vec::new)
 }
 
 /// Rejects an unusual number of deputies in a settled month. The Chamber may still be recording the
@@ -206,7 +225,7 @@ fn check_seats(exercises: &Exercises, today: Date) -> Result<Option<Alert>, Regi
         .find(|(date, _)| period::is_settled(date.year, date.month, today));
     if let Some((date, seats)) = settled {
         return Err(RegistryError::Rejected(format!(
-            "{seats} deputies were in office on {date}, outside {MIN_SEATS_HELD} to {MAX_SEATS_HELD}"
+            "{seats} {SEATS} {date}, outside {MIN_SEATS_HELD} to {MAX_SEATS_HELD}"
         )));
     }
 

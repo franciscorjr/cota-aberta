@@ -155,6 +155,7 @@ pub async fn index(Params(deputy): Params<String>, Query(query): Query<ExpensesQ
                 .then(|| url(ExpenseFilters::new(span))),
             // Of the months shown, even when it is only one...
             wasInOffice => shown.is_none_or(|months| record.was_in_office(months)),
+            wasListed => shown.is_none_or(|(first, _)| !record.is_later(first)),
             hasSettled => shown.is_some_and(|(first, _)| timeline.is_settled(first)),
             hasPartial => shown.is_some_and(|(_, last)| !timeline.is_settled(last)),
             settledCents => totals.settled_cents,

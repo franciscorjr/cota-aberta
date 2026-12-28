@@ -1,6 +1,7 @@
 //! What a page or an answer has to say about the months it adds up.
 
-use cota_core::card::months_text;
+use cota_core::card::{self, months_text};
+use cota_core::period::Date;
 use cota_core::timeline::{Span, Timeline};
 
 pub const NO_SHARE_IN_RANGE: &str = "Um intervalo de meses não tem percentual da cota-base. A sobra de um mês pode ser usada nos seguintes do mesmo ano, então o percentual de parte do ano poderia enganar.";
@@ -14,6 +15,22 @@ pub fn withheld(timeline: &Timeline) -> Option<String> {
         "Os dados a partir de {} aparecem depois que incluirmos os novos valores da cota, definidos pela Câmara.",
         months_text(first, first)
     ))
+}
+
+/// Why the last expenses of someone aren't compared, once the Chamber stops listing them.
+pub fn unlisted(name: &str, last_listed_on: Date, later_cents: i64) -> String {
+    let days = format!(
+        "A Câmara deixou de listar {name}. Os dias no cargo contam até {}, a última verificação com esse nome na lista.",
+        card::date(last_listed_on)
+    );
+    if later_cents == 0 {
+        return days;
+    }
+
+    format!(
+        "{days} As despesas dos meses seguintes somam {}. Elas entram no total, mas não no percentual, na média nem na posição.",
+        card::money(later_cents).replace('\u{a0}', " ")
+    )
 }
 
 /// Why nobody is compared in a period that is too short yet.

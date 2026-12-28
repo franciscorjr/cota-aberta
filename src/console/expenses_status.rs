@@ -2,6 +2,7 @@ use cota_core::money::format_cents;
 use laravel::console::{Console, command};
 
 use crate::services::ingestion::{runs, snapshots};
+use crate::services::registry::missing;
 
 /// Show the published version, its imports and the last ingestion run.
 #[command("expenses:status")]
@@ -41,6 +42,12 @@ pub async fn expenses_status(console: &mut Console) -> laravel::Result<()> {
             );
         }
         None => console.line("No version has been published yet."),
+    }
+    for accepted in missing::accepted().await? {
+        console.line(format!(
+            "Deputy {} is kept without being listed since {}: {}",
+            accepted.deputy_id, accepted.last_listed_on, accepted.reason
+        ));
     }
 
     let Some(run) = runs::last().await? else {

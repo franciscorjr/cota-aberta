@@ -45,6 +45,9 @@ pub struct Deputy {
     pub listed: Vec<ListedDeputy>,
     pub events: Vec<Event>,
     pub roles: Vec<RolePeriod>,
+    /// Only of who the Chamber stopped listing. Without it, the content is the same as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_listed_on: Option<civil::Date>,
 }
 
 /// A role that may add to the quota, with the codes of [`cota_core::role`]. The fields are in the
@@ -103,6 +106,7 @@ impl Registry {
                     listed: listed.into_iter().collect(),
                     events,
                     roles: Vec::new(),
+                    last_listed_on: None,
                 })
             })
             .collect::<Result<_, RegistryError>>()?;
@@ -208,7 +212,12 @@ impl Deputy {
             })
             .collect::<Result<Vec<_>, _>>()?;
 
-        Ok(exercise::exercise(legislature, &events))
+        let mut exercise = exercise::exercise(legislature, &events);
+        if let Some(last_day) = self.last_listed_on {
+            exercise.end_on(date(last_day).min(legislature_days(legislature).1));
+        }
+
+        Ok(exercise)
     }
 
     /// The parties of the deputy, one after the other. Only the last one of each day counts.

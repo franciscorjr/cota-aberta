@@ -11,8 +11,8 @@ import PeriodPicker from '../components/PeriodPicker';
 import QuotaBar, { QuotaScale } from '../components/QuotaBar';
 import UsageChart from '../components/UsageChart';
 import type { Bar } from '../lib/chart';
-import { integer, money, partyName, percent, settledText } from '../lib/format';
-import { NOT_A_JUDGEMENT, ONLY_ADJUSTMENTS, OVER_QUOTA } from '../lib/texts';
+import { date, integer, money, partyName, percent, settledText } from '../lib/format';
+import { NOT_A_JUDGEMENT, NOT_LISTED, ONLY_ADJUSTMENTS, OVER_QUOTA } from '../lib/texts';
 import type { Choice, PeriodChoices } from '../lib/types';
 
 interface Usage {
@@ -47,6 +47,10 @@ interface Props {
     status: 'settled' | 'unsettled' | 'adjustments' | 'absent';
     usage: Usage | null;
     usedCents: number | null;
+    /** Only of who the Chamber stopped listing. */
+    lastListedOn: string | null;
+    /** The part of the total after that day. */
+    laterCents: number;
     rankingUrl: string;
     compareUrl: string;
     sharingUrl: string | null;
@@ -98,7 +102,26 @@ function Heading(props: Props) {
     );
 }
 
-function Summary({ usage, period, status, usedCents, ofState, roles, periodsInOffice }: Props) {
+function NotListed({ day, laterCents, usedCents }: { day: string; laterCents: number; usedCents: number | null }) {
+    return (
+        <div className="flex flex-col gap-2 rounded-md bg-card p-3.5 text-sm">
+            <p>
+                <strong>A Câmara deixou de listar este deputado.</strong> Os dias no cargo contam até {date(day)}, a
+                última verificação com esse nome na lista.
+            </p>
+            {laterCents !== 0 && (
+                <p>
+                    As despesas dos meses seguintes somam {money(laterCents)}. Elas entram no total
+                    {usedCents !== null && `, de ${money(usedCents)}`}, mas não no percentual, na média nem no ranking.
+                </p>
+            )}
+        </div>
+    );
+}
+
+function Summary(props: Props) {
+    const { usage, period, status, usedCents, ofState, roles, periodsInOffice, lastListedOn, laterCents } = props;
+
     return (
         <section className="flex flex-col gap-4 bg-tint px-5 py-6 max-wide:-mx-5 wide:rounded-lg wide:p-7">
             <h2 className="font-bold">
@@ -126,7 +149,7 @@ function Summary({ usage, period, status, usedCents, ofState, roles, periodsInOf
             )}
             {status !== 'settled' && (
                 <>
-                    <p>{STATUS_TEXT[status]}</p>
+                    <p>{status === 'adjustments' && laterCents !== 0 ? NOT_LISTED : STATUS_TEXT[status]}</p>
                     {usedCents !== null && (
                         <p>
                             Total usado: <strong>{money(usedCents)}</strong>
@@ -134,6 +157,7 @@ function Summary({ usage, period, status, usedCents, ofState, roles, periodsInOf
                     )}
                 </>
             )}
+            {lastListedOn && <NotListed day={lastListedOn} laterCents={laterCents} usedCents={usedCents} />}
             {periodsInOffice.length > 0 && (
                 <div>
                     <p className="text-sm text-tx2">Períodos com exercício:</p>

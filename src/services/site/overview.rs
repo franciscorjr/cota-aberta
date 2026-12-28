@@ -46,18 +46,14 @@ async fn find(version: &Version) -> laravel::Result<Option<Overview>> {
         return Ok(None);
     };
     let people = people::in_office(version, period).await?;
+    let category_cents = totals(version, period.into()).await?.unwrap_or_default();
 
     Ok(Some(Overview {
         first,
         last,
         deputies: people.len(),
-        used_cents: people.iter().map(|person| person.used_cents).sum(),
-        category_cents: Category::ALL.map(|category| {
-            people
-                .iter()
-                .map(|person| person.category_cents[category as usize])
-                .sum()
-        }),
+        used_cents: category_cents.iter().sum(),
+        category_cents,
     }))
 }
 

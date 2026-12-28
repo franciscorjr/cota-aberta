@@ -6,6 +6,7 @@ pub mod expenses_verify;
 pub mod questions_evaluate;
 pub mod questions_usage;
 pub mod quota_verify;
+pub mod registry_accept_missing;
 pub mod snapshots_rebuild;
 
 #[schedule::tasks]

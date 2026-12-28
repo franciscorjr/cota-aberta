@@ -264,13 +264,70 @@ fn key(version: &Version, period: Period) -> String {
     format!("v{}:uses:{period}", version.snapshot_id)
 }
 
+/// What someone the Chamber stopped listing used in the settled months after the last check with them.
+/// There are no days in office to compare it with.
+#[derive(Clone, Debug)]
+pub struct Unlisted {
+    pub id: i32,
+    pub last_listed_on: civil::Date,
+    pub used_cents: i64,
+    /// In the order of [`Category::ALL`].
+    pub category_cents: [i64; Category::ALL.len()],
+}
+
+/// Everyone who wasn't listed anymore when a period or a range ended. Almost always, nobody.
+pub async fn unlisted(version: &Version, span: impl Into<Span>) -> laravel::Result<Vec<Unlisted>> {
+    let Some((first, last)) = version.timeline().settled(span) else {
+        return Ok(Vec::new());
+    };
+    let registry_import_id = version.registry_import_id;
+    let rows: Vec<(i32, civil::Date)> = db::query!(
+        "SELECT deputy_id, last_listed_on FROM deputies
+         WHERE registry_import_id = {registry_import_id} AND last_listed_on IS NOT NULL ORDER BY deputy_id"
+    )
+    .select_as()
+    .await?;
+
+    let mut unlisted = Vec::new();
+    for (id, last_listed_on) in rows {
+        let day = date(last_listed_on);
+        let next = Date::last_of_month(day.year, day.month).next();
+        let from = first.max((next.year, next.month));
+        if from > last {
+            continue;
+        }
+        let category_cents = categories(version.snapshot_id, from, last)
+            .await?
+            .remove(&id)
+            .unwrap_or_default();
+        unlisted.push(Unlisted {
+            id,
+            last_listed_on,
+            used_cents: category_cents.iter().sum(),
+            category_cents,
+        });
+    }
+
+    Ok(unlisted)
+}
+
 async fn find(version: &Version, span: Span) -> laravel::Result<Vec<Person>> {
     let Some((first, last)) = version.timeline().settled(span) else {
         return Ok(Vec::new());
     };
     let uses = periods::uses(version.snapshot_id, first, last).await?;
-    let uses = uses.into_iter().filter(PeriodUse::is_deputy).collect();
-    let categories = categories(version.snapshot_id, first, last).await?;
+    let mut uses: Vec<_> = uses.into_iter().filter(PeriodUse::is_deputy).collect();
+    let mut categories = categories(version.snapshot_id, first, last).await?;
+    for later in unlisted(version, span).await? {
+        if let Some(person) = uses.iter_mut().find(|person| person.deputy_id == later.id) {
+            person.used_cents -= later.used_cents;
+        }
+        if let Some(category_cents) = categories.get_mut(&later.id) {
+            for (cents, later) in category_cents.iter_mut().zip(later.category_cents) {
+                *cents -= later;
+            }
+        }
+    }
 
     with_registry(version, span, last, uses, &categories).await
 }

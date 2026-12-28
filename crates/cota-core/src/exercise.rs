@@ -59,6 +59,16 @@ pub struct Exercise {
     pub health_leaves: Vec<Date>,
 }
 
+impl Exercise {
+    /// Forgets what comes after a day, when nothing is known about it.
+    pub fn end_on(&mut self, day: Date) {
+        self.terms.retain(|term| term.first_day <= day);
+        for term in &mut self.terms {
+            term.last_day = Some(term.last_day.map_or(day, |last_day| last_day.min(day)));
+        }
+    }
+}
+
 /// The terms of a deputy in a legislature, given its events in any order.
 #[must_use]
 pub fn exercise(legislature: i32, events: &[Event]) -> Exercise {
@@ -172,6 +182,23 @@ mod tests {
             .iter()
             .map(|term| (term.first_day, term.last_day))
             .collect()
+    }
+
+    #[test]
+    fn nothing_counts_after_the_last_known_day() {
+        let mut exercise = read(&[
+            ("2023-02-01", "Exercício"),
+            ("2023-05-10", "Licença"),
+            ("2023-06-01", "Exercício"),
+        ]);
+        exercise.end_on(date("2023-06-03"));
+        assert_eq!(exercise.terms[0].last_day, Some(date("2023-05-10")));
+        assert_eq!(exercise.terms[1].last_day, Some(date("2023-06-03")));
+        assert_eq!(exercise_days(&exercise.terms, 2023, 6), 3);
+        assert!(!holds_seat(&exercise.terms, date("2023-06-04")));
+
+        exercise.end_on(date("2023-05-31"));
+        assert_eq!(exercise.terms.len(), 1);
     }
 
     #[test]
