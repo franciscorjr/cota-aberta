@@ -1,15 +1,76 @@
+import type { MouseEvent as ReactMouseEvent } from 'react';
+
 const STORAGE_KEY = 'cota-tema';
 
-function flip() {
-    const root = document.documentElement;
-    const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    root.dataset.theme = theme;
+type Theme = 'light' | 'dark';
 
+/** The last theme that was asked for, which the browser may not have put on the page yet. */
+let asked: Theme | null = null;
+
+function save(theme: Theme) {
     try {
         localStorage.setItem(STORAGE_KEY, theme);
     } catch {
         // Without storage, the choice lasts until the page is loaded again.
     }
+}
+
+/** Where the circle of the new theme starts, and how far the most distant corner of the screen is. */
+function placeCircle(button: HTMLElement) {
+    const icon = [...button.querySelectorAll('svg')].find((svg) => svg.getBoundingClientRect().width > 0) ?? button;
+    const { left, top, width, height } = icon.getBoundingClientRect();
+    const [x, y] = [left + width / 2, top + height / 2];
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+
+    const { style } = document.documentElement;
+    style.setProperty('--theme-x', `${x}px`);
+    style.setProperty('--theme-y', `${y}px`);
+    style.setProperty('--theme-radius', `${radius}px`);
+}
+
+/** While the animation runs, the browser gives the clicks to the root, and not to what is under the pointer. */
+function passClickOn(transition: ViewTransition) {
+    const root = document.documentElement;
+    const ended = new AbortController();
+    const { signal } = ended;
+    void transition.finished.finally(() => ended.abort());
+
+    const keepFocus = (event: MouseEvent) => {
+        if (event.target === root) {
+            event.preventDefault();
+        }
+    };
+    const passOn = (event: MouseEvent) => {
+        if (event.target === root) {
+            ended.abort();
+            transition.skipTransition();
+            document.elementFromPoint(event.clientX, event.clientY)?.dispatchEvent(new MouseEvent('click', event));
+        }
+    };
+    document.addEventListener('mousedown', keepFocus, { signal });
+    document.addEventListener('click', passOn, { signal });
+}
+
+function flip(event: ReactMouseEvent<HTMLButtonElement>) {
+    const root = document.documentElement;
+    const theme = (asked ?? root.dataset.theme) === 'dark' ? 'light' : 'dark';
+    const apply = () => {
+        root.dataset.theme = theme;
+    };
+    asked = theme;
+    save(theme);
+
+    if (!('startViewTransition' in document) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        apply();
+
+        return;
+    }
+
+    placeCircle(event.currentTarget);
+    // Another click ends this animation, and the browser still applies the themes in order...
+    const transition = document.startViewTransition(apply);
+    transition.ready.catch(() => {});
+    passClickOn(transition);
 }
 
 /** The theme lives outside React, so this never has to know which one is active. */

@@ -220,6 +220,16 @@ Superfícies planas. A profundidade vem de fundo diferente, linha ou faixa, sem 
 - Ícones em linha, sem preenchimento: menu, tema, seta, link externo e a lupa da busca do Início, que é decorativa.
 - **Ícone do site:** um "C" branco em um quadrado ameixa, em `public/favicon.svg`, `favicon.ico` e `apple-touch-icon.png`.
 
+## Motion
+
+O site tem uma só animação: a troca de tema.
+
+- O tema novo nasce no centro do ícone de "Trocar tema" e se abre em círculo até o canto mais distante da tela. O tema antigo fica parado embaixo, sem transparência.
+- 500 ms, com `cubic-bezier(0.22, 1, 0.36, 1)`, nas duas direções. Usa a View Transitions API do navegador, em `ThemeButton.tsx` e `app.css`, sem biblioteca.
+- Só o clique no botão anima. Abrir a página ou navegar não anima nada.
+- A escolha é gravada na hora do clique. Um clique durante a animação a encerra e vale normalmente.
+- **Movimento reduzido:** com essa opção ligada no aparelho, ou sem suporte no navegador, a troca é instantânea.
+
 ## Components
 
 ### Buttons

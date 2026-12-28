@@ -62,3 +62,22 @@ fn the_home_page_copies_the_address_with_the_common_button() {
     }
     assert!(component("components/CopyLink.tsx").contains("{state === 'copied' && copiedText}"));
 }
+
+#[test]
+fn only_the_theme_button_animates_and_never_with_reduced_motion() {
+    let button = component("components/ThemeButton.tsx");
+    let flip = &button[button.find("function flip(").unwrap()..];
+    let start = flip.find("document.startViewTransition(").unwrap();
+
+    for rule in [
+        "save(theme);",
+        "!('startViewTransition' in document)",
+        "matchMedia('(prefers-reduced-motion: reduce)').matches",
+    ] {
+        assert!(flip.find(rule).unwrap() < start, "{rule}");
+    }
+    for (path, source) in components() {
+        let is_the_button = path.ends_with("components/ThemeButton.tsx");
+        assert_eq!(source.contains("ViewTransition"), is_the_button, "{}", path.display());
+    }
+}
