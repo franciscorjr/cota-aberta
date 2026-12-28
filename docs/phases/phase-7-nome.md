@@ -1,5 +1,7 @@
 # Fase 7.1: novo nome
 
+> **O executável e o pacote do Cargo continuam `cota-aberta`, de propósito.** A decisão é de 28/12/2026 e vale sobre o que este documento diz: o Laravel Cloud chama o executável por esse nome, e a troca poderia deixar o site fora do ar. O nome não aparece para o público.
+
 O projeto passa a se chamar **Linceu Parlamentar**. "Cota Aberta" sai de tudo o que o público vê. Complementa `docs/spec.md`.
 
 **Só comece depois que o domínio estiver registrado e a pesquisa de marca no INPI não mostrar problema.** O responsável pelo projeto confirma.
