@@ -15,13 +15,14 @@ use serde_json::Value;
 use site::{ANA, BRUNO, FEBRUARY, deputy, expense, publish, registry};
 
 /// The links the pages have on their own. The other ones come from the server.
-const FIXED: [&str; 8] = [
+const FIXED: [&str; 9] = [
     "/",
     "/ranking",
     "/ranking?sentido=menor",
     "/comparar",
     "/perguntar",
     "/metodologia",
+    "/conectar-ia",
     "/?busca=quimera",
     "/comparar?busca=quimera",
 ];

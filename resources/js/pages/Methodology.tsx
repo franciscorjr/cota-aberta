@@ -1,4 +1,4 @@
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import Explanation from '../components/Explanation';
@@ -180,7 +180,7 @@ function Contact({ contact, siteName }: { contact: Props['contact']; siteName: s
 
 export default function Methodology(props: Props) {
     const { example, quotas } = props;
-    const { siteName = 'O site', withheld } = usePage<SharedProps>().props;
+    const { siteName = 'O site', withheld, connects } = usePage<SharedProps>().props;
     const fill = (text: string) =>
         text
             .replace('{siteName}', siteName)
@@ -224,6 +224,15 @@ export default function Methodology(props: Props) {
                             Usamos só dados oficiais da Câmara e a mesma regra para todos os deputados. Aqui você
                             confere cada passo.
                         </p>
+                        {connects && (
+                            <p className="mt-2 text-tx2">
+                                Você também pode consultar estes dados no seu assistente de IA:{' '}
+                                <Link href="/conectar-ia" className="font-bold">
+                                    Conectar uma IA
+                                </Link>
+                                .
+                            </p>
+                        )}
                     </div>
                     <Section id="conta">
                         {paragraphs('conta')}

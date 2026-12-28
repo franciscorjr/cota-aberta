@@ -280,6 +280,10 @@ Linha fina entre itens, nome à esquerda e valor à direita em negrito. No compu
 
 Perguntas que abrem a resposta, com `details`. Funcionam sem JavaScript.
 
+### Address to Copy
+
+Campo só de leitura com o endereço e, embaixo, o botão principal (`CopyLink`). Em "Conectar uma IA", o campo aparece sempre, em um painel `tint`. No compartilhamento, só quando o navegador não permite copiar.
+
 ### Navigation
 
 Nome do site, cinco links e troca de tema. O nome tem 1.1875rem em qualquer tela. Quando não cabe ao lado do menu, como em 320 px, quebra em duas linhas, sem diminuir a letra. "Perguntar" só aparece com as perguntas ligadas, e com ele o Início ganha "Ou faça uma pergunta", com um ícone de balão, abaixo da busca. A página atual tem sublinhado. No celular, os links ficam atrás de "Abrir menu", com texto ao lado do ícone.

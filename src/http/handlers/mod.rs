@@ -1,5 +1,6 @@
 pub mod card_images;
 pub mod comparison;
+pub mod connection;
 pub mod deputies;
 pub mod deputy_expenses;
 pub mod deputy_sharing;

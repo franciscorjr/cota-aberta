@@ -26,7 +26,7 @@ const FORGED: [(&str, &str); 4] = [
 ];
 
 /// What each page reads from its address.
-const PARAMETERS: [(&str, &[&str]); 9] = [
+const PARAMETERS: [(&str, &[&str]); 10] = [
     ("/", &["busca"]),
     (
         "/ranking",
@@ -36,6 +36,7 @@ const PARAMETERS: [(&str, &[&str]); 9] = [
     ),
     ("/comparar", &["ids", "periodo", "busca"]),
     ("/metodologia", &["qualquer"]),
+    ("/conectar-ia", &["qualquer"]),
     (ANA_PAGE, &["periodo"]),
     (
         "/deputados/900001-deputada-inventada/despesas",
@@ -355,6 +356,7 @@ async fn a_hostile_address_or_a_forged_host_never_enters_the_cache() {
     for page in [
         "/",
         "/metodologia",
+        "/conectar-ia",
         "/ranking",
         ANA_PAGE,
         "/deputados/900001-outro-nome",
@@ -373,7 +375,7 @@ async fn a_hostile_address_or_a_forged_host_never_enters_the_cache() {
         }
     }
     let before = cached_pages(&app).await;
-    assert_eq!(before.len(), 4);
+    assert_eq!(before.len(), 5);
 
     for value in ["<script>", "a\0b", "-1", "//evil.example", &"a".repeat(6000)] {
         let value = encoded(value.as_bytes());

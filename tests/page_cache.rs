@@ -413,6 +413,7 @@ async fn settings_in_the_pages_change_the_key() {
         ("APP_URL", "https://outro.example"),
         ("SITE_OWNER", "Responsável Inventado"),
         ("CONTACT_EMAIL", "contato@example.com"),
+        ("MCP_ENABLED", "false"),
     ] {
         let [page, image] = keys(&[change]).await;
         assert_ne!(page, original[0], "{change:?}");

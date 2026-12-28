@@ -5,6 +5,7 @@ use laravel::view::Html;
 
 use super::cache_pages::{CANONICAL_URL, SSR_MARKER};
 use crate::config::ask::Mode;
+use crate::config::mcp::Mcp;
 use crate::config::site::Site;
 use crate::services::site::{notes, version};
 
@@ -25,6 +26,8 @@ impl inertia::Middleware for HandleInertiaRequests {
             owner => laravel::config().section::<Site>().owner(),
             // Whether the pages link to the questions...
             asks => Mode::current().is_public(),
+            // Whether the pages link to how to connect an AI...
+            connects => laravel::config().section::<Mcp>().enabled,
             withheld => version.as_ref().and_then(|version| notes::withheld(&version.timeline())),
             verifiedOn => version.map(|version| version.verified_on),
         })

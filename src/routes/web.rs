@@ -2,12 +2,13 @@ use laravel::prelude::*;
 
 use super::ask;
 use crate::http::handlers::{
-    comparison, deputies, deputy_expenses, deputy_sharing, home, methodology, ranking, suppliers,
+    comparison, connection, deputies, deputy_expenses, deputy_sharing, home, methodology, ranking, suppliers,
 };
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::show);
     route.get("/metodologia", methodology::show);
+    route.get("/conectar-ia", connection::show);
     route.get("/ranking", ranking::index);
     route.get("/comparar", comparison::show);
     route.get("/deputados/{deputy}", deputies::show);

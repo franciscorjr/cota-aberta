@@ -26,12 +26,16 @@ interface Props {
     url: string;
     label: string;
     fieldLabel: string;
+    copiedText?: string;
     /** Whether this is the main button of the page. */
     isMain?: boolean;
+    /** Whether the address is shown before anyone copies it. */
+    isAddressVisible?: boolean;
 }
 
 /** Copies an address. When the browser doesn't allow it, the address can be selected. */
-export default function CopyLink({ url, label, fieldLabel, isMain = true }: Props) {
+export default function CopyLink(props: Props) {
+    const { url, label, fieldLabel, copiedText = 'Link copiado.', isMain = true, isAddressVisible = false } = props;
     const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
     const wasFocused = useRef(false);
     const copy = async () => {
@@ -52,6 +56,9 @@ export default function CopyLink({ url, label, fieldLabel, isMain = true }: Prop
 
     return (
         <div className="flex flex-col gap-3 wide:max-w-[26.25rem]">
+            {isAddressVisible && (
+                <AddressField label={fieldLabel} url={url} focus={state === 'failed' ? focusOnce : undefined} />
+            )}
             <button
                 type="button"
                 onClick={copy}
@@ -60,13 +67,18 @@ export default function CopyLink({ url, label, fieldLabel, isMain = true }: Prop
                 {label}
             </button>
             <p role="status" className="text-sm empty:hidden">
-                {state === 'copied' && 'Link copiado.'}
-                {state === 'failed' && 'O navegador não permitiu copiar. Copie o endereço abaixo.'}
+                {state === 'copied' && copiedText}
+                {state === 'failed' &&
+                    `O navegador não permitiu copiar. Copie o endereço ${isAddressVisible ? 'acima' : 'abaixo'}.`}
             </p>
-            {state === 'failed' && <AddressField label={fieldLabel} url={url} focus={focusOnce} />}
-            <noscript>
-                <AddressField label={fieldLabel} url={url} />
-            </noscript>
+            {!isAddressVisible && (
+                <>
+                    {state === 'failed' && <AddressField label={fieldLabel} url={url} focus={focusOnce} />}
+                    <noscript>
+                        <AddressField label={fieldLabel} url={url} />
+                    </noscript>
+                </>
+            )}
         </div>
     );
 }

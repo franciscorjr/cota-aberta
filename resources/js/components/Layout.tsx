@@ -12,6 +12,8 @@ export interface SharedProps {
     owner?: string | null;
     /** Whether the pages link to the questions. */
     asks?: boolean;
+    /** Whether the pages link to how to connect an AI. */
+    connects?: boolean;
     /** Why the newest months aren't in the site, while their base quota isn't known. */
     withheld?: string | null;
     /** The day of the last check of the Chamber's data, which error pages may not have. */
@@ -74,6 +76,13 @@ export default function Layout({ children, note }: Props) {
                                 Pedir uma correção
                             </Link>
                         </li>
+                        {props.connects && (
+                            <li>
+                                <Link href="/conectar-ia" className="inline-flex min-h-11 items-center">
+                                    Conectar uma IA
+                                </Link>
+                            </li>
+                        )}
                     </ul>
                     {props.owner && <p className="break-words">Responsável: {props.owner}</p>}
                     <p className="text-[0.8125rem] text-fmut">

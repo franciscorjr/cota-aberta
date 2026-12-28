@@ -388,6 +388,7 @@ Três regras:
 | `/comparar` | Dois ou três deputados, com `ids`, `periodo` e `busca`. Responde com `noindex` |
 | `/fornecedores/{cnpj}` | Só CNPJ, nunca um documento fictício da seção 5.8, com `periodo` e `pagina` |
 | `/metodologia` | Regras, cota-base e pedido de correção |
+| `/conectar-ia` | Como perguntar no assistente de IA que a pessoa já usa: endereço do servidor MCP, exemplos e avisos. Não existe com `MCP_ENABLED=false` |
 | `/deputados/{id}-{nome}/compartilhar` | Cartão e botões |
 | `/cartoes/{marca}/{id}/{periodo}/{formato}.png` | Imagem do cartão, nos formatos `cartao` (1080 × 1350) e `previa` (1200 × 630) |
 | `/cartoes/{marca}/site.png` | Imagem das outras páginas, 1200 × 630 |
@@ -429,7 +430,7 @@ Três regras:
 - `Host` e `Origin` são conferidos com `APP_URL`. O corpo tem até 64 KB. Depois de 10 segundos, a resposta pede para tentar de novo.
 - **Limite por visitante:** 60 pedidos por minuto e 1.000 por dia, repostos aos poucos. Acima disso, 429 com `Retry-After`.
 - **Redes compartilhadas:** os pedidos dos conectores do Claude saem dos servidores da Anthropic, então muitas pessoas dividem o mesmo endereço. As redes de `MCP_SHARED_NETWORKS` (padrão `160.79.104.0/21,153.61.216.0/21`, [fonte](https://platform.claude.com/docs/en/api/ip-addresses)) têm uma contagem só delas, somadas: 600 por minuto e 20.000 por dia. O endereço é o mesmo que o limite por visitante usa, então um cabeçalho inventado não coloca ninguém nelas. Um valor inválido impede o início.
-- `MCP_ENABLED=false` faz a rota responder 404.
+- `MCP_ENABLED=false` faz a rota responder 404, assim como `/conectar-ia`, e tira os links para ela.
 
 ### Perguntas
 
