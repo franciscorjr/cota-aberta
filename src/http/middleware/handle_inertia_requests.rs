@@ -5,6 +5,7 @@ use laravel::view::Html;
 
 use super::cache_pages::{CANONICAL_URL, SSR_MARKER};
 use crate::config::ask::Mode;
+use crate::config::site::Site;
 use crate::services::site::{notes, version};
 
 pub struct HandleInertiaRequests;
@@ -21,6 +22,7 @@ impl inertia::Middleware for HandleInertiaRequests {
 
         Ok(props! {
             siteName => laravel::config().app.name.clone(),
+            owner => laravel::config().section::<Site>().owner(),
             // Whether the pages link to the questions...
             asks => Mode::current().is_public(),
             withheld => version.as_ref().and_then(|version| notes::withheld(&version.timeline())),

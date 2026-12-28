@@ -8,6 +8,8 @@ import ThemeButton from './ThemeButton';
 export interface SharedProps {
     [key: string]: unknown;
     siteName?: string;
+    /** Who answers for the site, once it is in the settings. */
+    owner?: string | null;
     /** Whether the pages link to the questions. */
     asks?: boolean;
     /** Why the newest months aren't in the site, while their base quota isn't known. */
@@ -73,6 +75,7 @@ export default function Layout({ children, note }: Props) {
                             </Link>
                         </li>
                     </ul>
+                    {props.owner && <p className="break-words">Responsável: {props.owner}</p>}
                     <p className="text-[0.8125rem] text-fmut">
                         Site gratuito, sem anúncios. Não é um canal oficial da Câmara.
                     </p>

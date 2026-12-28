@@ -50,7 +50,11 @@ async fn the_methodology_has_the_numbers_the_site_uses(app: Application) -> lara
 
 #[laravel::test]
 async fn without_a_contact_there_is_nobody_to_write_to(app: Application) {
-    app.get(PAGE).await.assert_inertia().equals("contact", json!(null));
+    app.get(PAGE)
+        .await
+        .assert_inertia()
+        .equals("contact", json!(null))
+        .equals("owner", json!(null));
 }
 
 /// Every place that has the name takes it from the settings.
@@ -124,6 +128,14 @@ async fn the_contact_comes_from_the_configuration(app: Application) {
         "contact",
         json!({ "email": "contato@example.com", "owner": "Pessoa Inventada" }),
     );
+}
+
+#[laravel::test(app = with_contact)]
+async fn every_page_says_who_answers_for_the_site(app: Application) {
+    support::publish_empty().await;
+    for page in ["/", "/ranking", PAGE] {
+        app.get(page).await.assert_inertia().equals("owner", "Pessoa Inventada");
+    }
 }
 
 #[tokio::test]

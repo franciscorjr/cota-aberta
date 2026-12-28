@@ -149,25 +149,31 @@ function Quotas({ quotas }: { quotas: QuotaTable }) {
     );
 }
 
-function Contact({ contact }: { contact: Props['contact'] }) {
+/** Only an address to write to: the site has no form, so it never receives personal data. */
+function Contact({ contact, siteName }: { contact: Props['contact']; siteName: string }) {
+    if (!contact) {
+        return <p className="mt-4 rounded-lg bg-tint p-5">Contato a definir.</p>;
+    }
+
     return (
         <div className="mt-4 rounded-lg bg-tint p-5">
-            {contact ? (
-                <>
-                    {contact.owner && <p className="font-bold">{contact.owner}</p>}
-                    <p>
-                        <a
-                            href={`mailto:${contact.email}`}
-                            className="inline-flex min-h-11 items-center font-bold break-all"
-                        >
-                            {contact.email}
-                        </a>
-                    </p>
-                    <p>Comparamos com a fonte oficial em até 5 dias úteis.</p>
-                </>
-            ) : (
-                <p>Contato a definir.</p>
-            )}
+            {contact.owner && <p className="break-words">Responsável: {contact.owner}</p>}
+            <p>
+                <a
+                    href={`mailto:${contact.email}?subject=${encodeURIComponent(`Correção no ${siteName}`)}`}
+                    className="inline-flex min-h-11 items-center font-bold break-all"
+                >
+                    {contact.email}
+                </a>
+            </p>
+            <p>Resposta em até 5 dias úteis.</p>
+            <h3 className="mt-4 font-bold">O que enviar</h3>
+            <ul className="mt-1.5 flex list-disc flex-col gap-1.5 pl-5">
+                <li>O link da página.</li>
+                <li>O que está errado.</li>
+                <li>Se houver, o documento que mostra o valor certo.</li>
+            </ul>
+            <p className="mt-4">Não pedimos CPF nem documento pessoal para receber uma correção.</p>
         </div>
     );
 }
@@ -257,7 +263,7 @@ export default function Methodology(props: Props) {
                     <Section id="privacidade">{paragraphs('privacidade')}</Section>
                     <Section id="correcao">
                         {paragraphs('correcao')}
-                        <Contact contact={props.contact} />
+                        <Contact contact={props.contact} siteName={siteName} />
                     </Section>
                     <Section id="fontes">
                         <ul>

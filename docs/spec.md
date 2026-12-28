@@ -486,7 +486,8 @@ O botão fica em todas as páginas e a escolha vai para o `localStorage`. Na pri
 - Antes do lançamento, o site fica sem senha no endereço `*.laravel.cloud`, que não será divulgado. O Laravel Cloud já envia `noindex` nesse endereço.
 - Um domínio próprio não recebe esse `noindex`. Só o conecte na fase 7.
 - A aplicação não grava cookies. A hospedagem pode gravar `__cf_bm` e `_cfuvid`, técnicos, de segurança.
-- O responsável e o e-mail de contato vêm de `SITE_OWNER` e `CONTACT_EMAIL`, que podem ficar vazios até o lançamento.
+- O responsável e o e-mail de contato vêm de `SITE_OWNER` e `CONTACT_EMAIL`, que podem ficar vazios até o lançamento. O nome aparece no rodapé, e o contato, na metodologia.
+- **Correções:** só um link `mailto:`, com o assunto preenchido, e resposta em até 5 dias úteis. Não há formulário, e o site não pede CPF nem documento pessoal. O roteiro para tratar um pedido está em `pedido-de-correcao.md`.
 - Segredos ficam nas variáveis do Laravel Cloud, nunca no Git.
 - **Perguntas:** o texto vai para a API da Anthropic e não é gravado no banco, no cache nem nos logs. Guardamos só contagens por dia e, por até 1 dia, a interpretação, sem ligação com quem perguntou. Texto que parece ter CPF, telefone ou e-mail não é enviado. Os logs trazem só o tipo do problema. O visitante é o mesmo tipo de código diário do MCP.
 - O `POST /perguntar` só aceita pedidos da mesma origem, por `Origin` e `Sec-Fetch-Site`, sem cookie. O navegador nunca fala com a Anthropic.
@@ -643,14 +644,14 @@ A etapa visual, com as melhorias do diagnóstico de 27/12/2026, está em `phases
 | Cargos anteriores a março de 2026: confirmar a lista no Ato da Mesa vigente na época | Lançamento |
 | Confirmar a vigência de março de 2026 | Lançamento |
 | Tabela de 2027 e novas despesas do Ato da Mesa 281/2026. ~~Sem a tabela, o site usaria os valores de 2026~~ | Dados de fev/2027 em diante |
-| Ligar o domínio, responsável e e-mail de contato | Lançamento |
+| Ligar o domínio e preencher `SITE_OWNER` e `CONTACT_EMAIL` na nuvem | Lançamento |
 | Virada para a 58ª: casos que ainda bloqueiam a publicação, listados em `phases/phase-2.md` | 1º/2/2027 |
 | Limite de 90 minutos por execução: cabem 23 jobs no pior caso. São 13 hoje, e 16 em 2027 com até 1.050 deputados. Rever se a cadeia passar de 20 | A cada ano novo |
 | ~~Deputado que sumir da lista bloqueia a publicação: criar um comando para aceitar o caso após conferência manual~~: `registry:accept-missing` | Resolvida |
 | Domínio definitivo antes de divulgar os cartões: cada imagem mostra o endereço do site | Lançamento |
 | ~~Avisar o responsável quando uma importação for rejeitada~~: sem e-mail, por decisão de 28/12/2026. O motivo e os alertas ficam no log e em `expenses:status` | Resolvida |
 | CSVs da Câmara sem os tipos 998 e 996 em 24/12/2026: importar de novo quando voltarem, sem aceitar a variação | Dados novos |
-| Prazo de 5 dias úteis para correções | Lançamento |
+| ~~Prazo de 5 dias úteis para correções~~: está na metodologia, com o roteiro em `pedido-de-correcao.md` | Resolvida |
 | Confirmar na nuvem o endereço IP que o limite do MCP usa, e se a proteção contra robôs aceita clientes do MCP | Divulgar o MCP |
 | Medir as perguntas com a API de verdade, inclusive o tempo da primeira chamada do dia, hoje com limite de 10 segundos | Ligar as perguntas |
 | Revisão de advogado: envio das perguntas a uma empresa dos Estados Unidos | Ligar as perguntas |
