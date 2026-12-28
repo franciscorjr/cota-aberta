@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import { date } from '../lib/format';
+import Logo from './Logo';
 import Menu from './Menu';
 import ThemeButton from './ThemeButton';
 
@@ -38,13 +39,14 @@ export default function Layout({ children, note }: Props) {
                 Pular para o conteúdo
             </a>
             <header className="relative border-b border-line">
-                <div className="wrap flex flex-wrap items-center justify-between gap-x-2 py-2 max-wide:pr-2.5">
+                <div className="wrap flex flex-wrap items-center justify-between gap-x-2 py-2 max-wide:gap-x-1.5 max-wide:pr-2.5">
                     {/* As narrow as its longest word, so that a long name takes two lines before the menu leaves its side. */}
                     <div className="w-min grow">
                         <Link
                             href="/"
-                            className="inline-flex min-h-11 items-center text-[1.1875rem] leading-[1.15] font-extrabold tracking-tight"
+                            className="inline-flex min-h-11 items-center gap-2 align-top text-[1.1875rem] leading-[1.15] font-extrabold tracking-tight"
                         >
+                            <Logo />
                             {name}
                         </Link>
                     </div>

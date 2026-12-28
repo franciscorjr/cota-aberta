@@ -15,6 +15,9 @@ const BACKGROUND: &str = "#F2EEF2";
 const TRACK: &str = "#D5CAD5";
 const LINE: &str = "#CDBFCD";
 
+/// The same drawing of the top of the site, in `Logo.tsx`.
+const LOGO: &str = include_str!("../../../resources/logo.svg");
+
 /// The look of a line of text.
 #[derive(Clone, Copy, Debug)]
 pub struct Style {
@@ -103,6 +106,11 @@ impl<'a> Canvas<'a> {
             self.shapes,
             r#"<rect x="{x}" y="{y}" width="{width:.1}" height="{height}" rx="{radius}" fill="{color}"/>"#
         );
+    }
+
+    fn logo(&mut self, (x, y): (f32, f32), size: f32, color: &str) {
+        let place = format!(r#"<svg x="{x}" y="{y}" width="{size}" height="{size}" color="{color}""#);
+        self.shapes.push_str(&LOGO.trim_end().replacen("<svg", &place, 1));
     }
 
     /// A bar from 0% to 100%. The number is the one that shows what is beyond.
@@ -264,7 +272,9 @@ pub fn site(name: &str, host: &str, measure: &dyn Fn(&str, Style) -> f32) -> Str
     const X: f32 = 80.0;
     let mut canvas = Canvas::new(SITE_SIZE, X, measure);
 
-    canvas.text((X, 150.0), Style::new(40.0, 800, ACCENT), name);
+    // The drawing has a small space around it, and what is seen starts at the margin...
+    canvas.logo((X - 8.0, 100.0), 72.0, ACCENT);
+    canvas.text((X + 72.0, 150.0), Style::new(40.0, 800, ACCENT), name);
     let mut y = 270.0;
     for line in SITE_LINES {
         canvas.text((X - 4.0, y), Style::new(88.0, 800, TEXT).spaced(-3.0), line);

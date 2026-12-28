@@ -179,3 +179,29 @@ async fn only_two_images_are_drawn_at_a_time(app: Application) -> laravel::Resul
 
     Ok(())
 }
+
+/// In the cards the data is what stands out.
+#[test]
+fn only_the_image_of_the_site_has_the_logo() {
+    let drawing = include_str!("../resources/logo.svg");
+    let (_, drawing) = drawing.split_once("<path").unwrap();
+    let has_logo = |svg: &str| svg.contains(drawing.trim_end());
+
+    let site = svg::site("Linceu Parlamentar", "exemplo.com.br", &text_width);
+    assert!(has_logo(&site));
+    for format in [Format::Card, Format::Preview] {
+        assert!(!has_logo(&svg::card(&card(), format, &text_width)));
+    }
+
+    // It has the color of the name next to it, and its place is empty around the drawing.
+    let image = Pixmap::decode_png(&png(&site).unwrap()).unwrap();
+    let is_accent = |x, y| {
+        let color = image.pixel(x, y).unwrap();
+        (color.red(), color.green(), color.blue()) == (0x5a, 0x35, 0x58)
+    };
+    let drawn = (72..144)
+        .flat_map(|x| (100..172).map(move |y| (x, y)))
+        .filter(|(x, y)| is_accent(*x, *y))
+        .count();
+    assert!((800..3000).contains(&drawn), "{drawn} pixels");
+}

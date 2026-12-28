@@ -218,7 +218,12 @@ Superfícies planas. A profundidade vem de fundo diferente, linha ou faixa, sem 
 - Contorno de 1,5 px nos botões, 2 px na busca do Início e 1 px nos outros campos e nas linhas.
 - No gráfico, meses parciais têm contorno tracejado e meses fora do cargo têm fundo listrado. Assim, a diferença não depende só de cor.
 - Ícones em linha, sem preenchimento: menu, tema, seta, link externo e a lupa da busca do Início, que é decorativa.
-- **Ícone do site:** um "C" branco em um quadrado ameixa, em `public/favicon.svg`, `favicon.ico` e `apple-touch-icon.png`.
+- **Logo:** retrato grego de frente, com coroa de louros, em uma cor só. O desenho é o de `resources/logo.svg` e não se ajusta. No topo, `Logo.tsx` tem uma cópia do traço, e um teste compara as duas.
+  - Topo: à esquerda do nome, no mesmo link, com 8 px de espaço, na cor `ac`. Tem 36 px no celular e 40 px no computador, sem deixar o topo mais alto. Fica escondido dos leitores de tela, porque o nome já diz o que é.
+  - Em telas com menos de 22,5rem (360 px com a letra normal), some antes de o nome ou o menu perderem o lugar. Com letra a 200%, some antes.
+  - `site.png`: ao lado do nome, na cor dele, com 72 px.
+  - **Nunca nos cartões dos deputados:** neles o destaque é dos dados.
+- **Ícone do site:** o mesmo rosto, simplificado, branco em um quadrado ameixa, em `public/favicon.svg`, `favicon.ico` e `apple-touch-icon.png`.
 
 ## Motion
 
@@ -296,7 +301,7 @@ Campo só de leitura com o endereço e, embaixo, o botão principal (`CopyLink`)
 
 ### Navigation
 
-Nome do site, cinco links e troca de tema. O nome tem 1.1875rem em qualquer tela. Quando não cabe ao lado do menu, como em 320 px, quebra em duas linhas, sem diminuir a letra. "Perguntar" só aparece com as perguntas ligadas, e com ele o Início ganha "Ou faça uma pergunta", com um ícone de balão, abaixo da busca. A página atual tem sublinhado. No celular, os links ficam atrás de "Abrir menu", com texto ao lado do ícone.
+Logo e nome do site, cinco links e troca de tema. O nome tem 1.1875rem em qualquer tela. Quando não cabe ao lado do menu, como em 320 px, quebra em duas linhas, sem diminuir a letra. "Perguntar" só aparece com as perguntas ligadas, e com ele o Início ganha "Ou faça uma pergunta", com um ícone de balão, abaixo da busca. A página atual tem sublinhado. No celular, os links ficam atrás de "Abrir menu", com texto ao lado do ícone.
 
 ## Do's and Don'ts
 

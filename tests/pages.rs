@@ -41,9 +41,16 @@ async fn the_page_has_the_icons_of_the_site(app: Application) {
     support::publish_empty().await;
     let page = app.get("/").await;
 
-    for icon in ["favicon.ico", "favicon.svg", "apple-touch-icon.png"] {
+    for (icon, kind) in [
+        ("favicon.ico", "image/x-icon"),
+        ("favicon.svg", "image/svg+xml"),
+        ("apple-touch-icon.png", "image/png"),
+    ] {
         assert!(page.text().contains(&format!("href=\"/{icon}\"")), "{icon}");
-        app.get(format!("/{icon}")).await.assert_ok();
+        app.get(format!("/{icon}"))
+            .await
+            .assert_ok()
+            .assert_header("Content-Type", kind);
     }
 }
 

@@ -81,3 +81,23 @@ fn only_the_theme_button_animates_and_never_with_reduced_motion() {
         assert_eq!(source.contains("ViewTransition"), is_the_button, "{}", path.display());
     }
 }
+
+#[test]
+fn the_logo_is_once_in_the_link_to_the_home_page_and_out_of_the_way_of_screen_readers() {
+    let layout = component("components/Layout.tsx");
+    let link = &layout[layout.find("href=\"/\"").unwrap()..];
+    let link = &link[..link.find("</Link>").unwrap()];
+    assert!(link.find("<Logo />").unwrap() < link.find("{name}").unwrap());
+    let uses: usize = components()
+        .iter()
+        .map(|(_, source)| source.matches("<Logo").count())
+        .sum();
+    assert_eq!(uses, 1);
+
+    let logo = component("components/Logo.tsx");
+    assert!(logo.contains("aria-hidden=\"true\""));
+    // The image of the site draws the file, and the page can only have a copy...
+    let file = include_str!("../resources/logo.svg");
+    let (_, drawing) = file.split_once(" d=\"").unwrap();
+    assert!(logo.contains(drawing.split('"').next().unwrap()));
+}

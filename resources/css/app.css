@@ -258,6 +258,25 @@
     }
 }
 
+/* The drawing has a small space around it, so what is seen starts with the text below. It leaves before the
+   name or the menu loses its place, also when the letters are large. */
+.site-logo {
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: none;
+    margin-left: -0.25rem;
+    color: var(--ac);
+
+    @media (width < 22.5rem) {
+        display: none;
+    }
+
+    @media (width >= 56.25rem) {
+        width: 2.5rem;
+        height: 2.5rem;
+    }
+}
+
 /* The button always holds both icons, so the HTML is the same in the two themes. */
 .theme-sun {
     display: none;
