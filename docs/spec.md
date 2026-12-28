@@ -635,7 +635,7 @@ A etapa visual, com as melhorias do diagnóstico de 27/12/2026, está em `phases
 ### Fase 7: lançamento
 
 - [ ] Todas as pendências da seção 15 resolvidas.
-- [ ] Teste de carga feito em ambiente temporário.
+- [ ] Teste de carga feito em ambiente temporário. A medição no Mac está em `medicao-de-carga.md`.
 - [ ] Growth, Valkey, réplicas e domínio configurados.
 - [ ] Restauração do banco testada.
 - [ ] Domínio próprio conectado só depois dos itens anteriores.
