@@ -5,6 +5,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::json;
 
+use crate::config::mcp::Mcp;
 use crate::http::middleware::CANONICAL_URL;
 use crate::services::site::filters::{read_name, url_with};
 use crate::services::site::people::Listed;
@@ -87,6 +88,7 @@ pub async fn show(Query(query): Query<SearchQuery>) -> laravel::Result<Page> {
                 "deputies": overview.deputies,
                 "usedCents": overview.used_cents,
             })),
+            mcpAddress => laravel::config().section::<Mcp>().enabled.then(|| Site::current().mcp_address()),
             quota => quotas::range(version.verified_on).await?,
         },
     ))

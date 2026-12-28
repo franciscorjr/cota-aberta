@@ -36,6 +36,11 @@ impl Site {
         format!("{}{path}", self.url)
     }
 
+    /// Where an AI asks about the data.
+    pub fn mcp_address(&self) -> String {
+        self.absolute("/mcp")
+    }
+
     /// The name for programs and files, only with letters without accents, digits and hyphens.
     pub fn slug(&self) -> String {
         plain(&self.name)

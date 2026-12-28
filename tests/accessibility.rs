@@ -43,3 +43,22 @@ fn every_invoice_link_names_its_expense() {
         component("components/InvoiceLink.tsx").contains("<span className=\"sr-only\"> na Câmara: {expense}</span>")
     );
 }
+
+#[test]
+fn the_home_page_copies_the_address_with_the_common_button() {
+    let home = component("pages/Home.tsx");
+    let section = home.find("{mcpAddress && (").unwrap();
+    let copy = &home[section..home.find("Por que confiar nos números").unwrap()];
+
+    for part in [
+        "<CopyLink",
+        "url={mcpAddress}",
+        "copiedText=\"Endereço copiado.\"",
+        "isMain={false}",
+        "isAddressVisible",
+        "href=\"/conectar-ia\"",
+    ] {
+        assert!(copy.contains(part), "{part}");
+    }
+    assert!(component("components/CopyLink.tsx").contains("{state === 'copied' && copiedText}"));
+}

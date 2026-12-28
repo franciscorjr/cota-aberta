@@ -14,7 +14,7 @@ use app::services::site::sharing::Site;
 use app::services::site::version::{self, Version};
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
-use laravel::{cache, storage};
+use laravel::{cache, db, storage};
 
 use chamber::Registry;
 use site::{ANA, expense, ingest, publish};
@@ -418,5 +418,79 @@ async fn settings_in_the_pages_change_the_key() {
         let [page, image] = keys(&[change]).await;
         assert_ne!(page, original[0], "{change:?}");
         assert_ne!(image, original[1], "{change:?}");
+    }
+}
+
+/// The database, and the pages in it, outlive the settings of a deploy.
+#[tokio::test]
+async fn the_home_page_never_keeps_an_address_that_changed() {
+    /// Each application of a test has a version of its own, but a deploy keeps the one on the air...
+    async fn version_in_key() -> String {
+        let version = version::current().await.unwrap().unwrap();
+
+        format!(":v{}:c{}:", version.snapshot_id, version.run_id)
+    }
+    let ssr = FakeSsr::start().await;
+    let start = async |settings: &[(&str, &str)]| {
+        let app = ssr
+            .app()
+            .with_env("CACHE_STORE", "database")
+            .with_env("APP_URL", "https://antigo.example")
+            .with_envs(settings.iter().copied())
+            .create();
+        app.scope(async || publish_empty().await).await;
+
+        app
+    };
+    let old = "https://antigo.example/mcp";
+    let new = "https://novo.example/mcp";
+
+    let before = start(&[]).await;
+    before
+        .get("/")
+        .await
+        .assert_header("X-Page-Cache", "MISS")
+        .assert_see(old);
+    let (key, value, expiration): (String, String, String) = before
+        .scope(async || {
+            let (key, value, expiration): (String, String, String) =
+                db::query!("SELECT key, value, expiration::text FROM cache WHERE key LIKE '%html:%'")
+                    .select_one_as()
+                    .await
+                    .unwrap()
+                    .unwrap();
+
+            (key.replace(&version_in_key().await, ":version:"), value, expiration)
+        })
+        .await;
+    assert!(key.contains(":version:"), "{key}");
+
+    for (settings, outcome, shown) in [
+        (&[][..], "HIT", Some(old)),
+        (&[("MCP_ENABLED", "false")], "MISS", None),
+        (&[("APP_URL", "https://novo.example")], "MISS", Some(new)),
+    ] {
+        let after = start(settings).await;
+        after
+            .scope(async || {
+                let key = key.replace(":version:", &version_in_key().await);
+                db::query!(
+                    "INSERT INTO cache (key, value, expiration) VALUES ({key}, {value}, {expiration}::text::timestamp)"
+                )
+                .insert()
+                .await
+                .unwrap();
+            })
+            .await;
+
+        let page = after.get("/").await;
+        page.assert_ok().assert_header("X-Page-Cache", outcome);
+        for address in [old, new] {
+            assert_eq!(
+                page.text().contains(address),
+                shown == Some(address),
+                "{settings:?} {address}"
+            );
+        }
     }
 }

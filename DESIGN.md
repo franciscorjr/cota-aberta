@@ -197,7 +197,7 @@ No código, os tamanhos e o ponto de mudança do layout usam `rem`, para acompan
 - **Largura:** até 640 px de conteúdo no celular e no tablet, e 1.120 px a partir de 900 px (`wide`). Margens de 20 px e 40 px.
 - **Ranking e Despesas:** coluna de 320 px com título, período e filtros, e a lista ao lado.
 - **Perfil:** coluna de 380 px com o resumo, e o gráfico e as listas ao lado.
-- **Início:** ranking e o que é a cota à esquerda, para onde foi a cota à direita, e as razões para confiar em três colunas.
+- **Início:** ranking e o que é a cota à esquerda, para onde foi a cota à direita, o endereço para conectar uma IA em duas colunas, e as razões para confiar em três.
 - **Comparador:** blocos em duas ou três colunas.
 - **Metodologia:** linhas de até 70 caracteres. As tabelas usam a largura toda.
 - **Celular:** tudo em uma coluna. Os painéis com fundo vão até as bordas da tela.
@@ -282,7 +282,7 @@ Perguntas que abrem a resposta, com `details`. Funcionam sem JavaScript.
 
 ### Address to Copy
 
-Campo só de leitura com o endereço e, embaixo, o botão principal (`CopyLink`). Em "Conectar uma IA", o campo aparece sempre, em um painel `tint`. No compartilhamento, só quando o navegador não permite copiar.
+Campo só de leitura com o endereço e, embaixo, o botão principal (`CopyLink`). Em "Conectar uma IA", o campo aparece sempre, em um painel `tint`. No Início também, sem painel e com o botão de contorno. No compartilhamento, só quando o navegador não permite copiar.
 
 ### Navigation
 

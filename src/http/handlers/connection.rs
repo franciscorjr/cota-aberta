@@ -24,6 +24,6 @@ pub async fn show() -> laravel::Result<Page> {
 
     Ok(inertia::render(
         "Connection",
-        props! { address => Site::current().absolute("/mcp") },
+        props! { address => Site::current().mcp_address() },
     ))
 }

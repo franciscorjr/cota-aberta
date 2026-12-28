@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 
 import { CategoryRows, type CategoryUse } from '../components/CategoryList';
+import CopyLink from '../components/CopyLink';
 import Layout from '../components/Layout';
 import SearchField from '../components/SearchField';
 import SearchResults, { type Results } from '../components/SearchResults';
@@ -10,8 +11,11 @@ import { NOT_A_JUDGEMENT } from '../lib/texts';
 import type { Month } from '../lib/types';
 
 interface Props {
+    siteName: string;
     /** Whether the site answers questions. */
     asks: boolean;
+    /** Where an AI asks about the data. Missing while the MCP server is off. */
+    mcpAddress: string | null;
     search: string;
     results: Results | null;
     /** Missing until the first month is settled. */
@@ -36,7 +40,8 @@ const REASONS = [
 
 const monthOf = ([year, month]: Month) => `${monthName(month)} de ${year}`;
 
-export default function Home({ asks, search, results, overview, categories, quota }: Props) {
+export default function Home(props: Props) {
+    const { siteName, asks, mcpAddress, search, results, overview, categories, quota } = props;
     const [text, setText] = useState(search);
     const answered = useRef<string | null>(null);
 
@@ -144,6 +149,33 @@ export default function Home({ asks, search, results, overview, categories, quot
                             <p className="mt-4.5 text-sm text-tx3">
                                 Só meses consolidados. Não inclui as lideranças partidárias.
                             </p>
+                        </section>
+                    )}
+                    {mcpAddress && (
+                        <section className="section-line wide:col-span-2 wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-20 wide:border-t wide:border-line wide:pt-12">
+                            <div>
+                                <h2 className="section-title">Use no seu assistente de IA</h2>
+                                <p className="mt-2.5">
+                                    Já usa o Claude ou outro assistente que aceita servidores MCP? Conecte o {siteName}{' '}
+                                    e pergunte sobre a cota por lá. É gratuito e sem cadastro.
+                                </p>
+                            </div>
+                            <div className="min-w-0 max-wide:mt-5">
+                                <CopyLink
+                                    url={mcpAddress}
+                                    label="Copiar endereço"
+                                    fieldLabel="Endereço para conectar"
+                                    copiedText="Endereço copiado."
+                                    isMain={false}
+                                    isAddressVisible
+                                />
+                                <Link
+                                    href="/conectar-ia"
+                                    className="mt-1.5 inline-flex min-h-11 items-center font-bold"
+                                >
+                                    Ver como conectar
+                                </Link>
+                            </div>
                         </section>
                     )}
                     <section className="section-line wide:col-span-2 wide:border-line wide:border-t wide:py-12">

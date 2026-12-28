@@ -402,6 +402,7 @@ Três regras:
 - Toda combinação de filtros tem URL própria, que pode ser compartilhada.
 - **Período padrão do ranking:** o ano mais recente com todos os meses consolidados.
 - **Período padrão do perfil:** o mais recente desses anos em que o deputado teve exercício. Se não houver, o ano mais recente em que teve exercício, mesmo parcial.
+- **"Use no seu assistente de IA", no Início:** antes de "Por que confiar nos números", com o endereço do servidor MCP, montado com `APP_URL`, um botão de copiar e o link para `/conectar-ia`. Não aparece com `MCP_ENABLED=false`. As duas variáveis mudam a chave do HTML guardado.
 - "Para onde foi a cota de todos os deputados", no Início, soma a legislatura mais nova que já tem ranking, com 90 dias consolidados. Até lá, mostra a anterior, com o período dela.
 - Quando ninguém completou o mínimo de dias, o ranking, a resposta das perguntas e a do MCP dizem quantos dias o período tem. Uma lista vazia por causa de um filtro ou de uma busca continua com a mensagem dela.
 - "Menor uso" na página inicial abre o ranking já nesse sentido.
