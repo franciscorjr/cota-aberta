@@ -1,5 +1,5 @@
 ---
-name: Cota Aberta
+name: Linceu Parlamentar
 description: Uso da cota parlamentar por deputado federal, fácil de entender e de conferir
 colors:
   bg: "#ffffff"
@@ -127,7 +127,7 @@ components:
     padding: "12px 14px"
 ---
 
-# Design System: Cota Aberta
+# Design System: Linceu Parlamentar
 
 Registro do visual em 27/12/2026, tirado de `resources/css/app.css` e dos componentes em `resources/js/`. Atualizado depois da etapa visual da fase 6. Descreve o que existe. Os valores do tema escuro têm o sufixo `-dark`; no código, o nome é o mesmo nos dois temas.
 
@@ -282,7 +282,7 @@ Perguntas que abrem a resposta, com `details`. Funcionam sem JavaScript.
 
 ### Navigation
 
-Nome do site, cinco links e troca de tema. "Perguntar" só aparece com as perguntas ligadas, e com ele o Início ganha "Ou faça uma pergunta", com um ícone de balão, abaixo da busca. A página atual tem sublinhado. No celular, os links ficam atrás de "Abrir menu", com texto ao lado do ícone.
+Nome do site, cinco links e troca de tema. O nome tem 1.1875rem em qualquer tela. Quando não cabe ao lado do menu, como em 320 px, quebra em duas linhas, sem diminuir a letra. "Perguntar" só aparece com as perguntas ligadas, e com ele o Início ganha "Ou faça uma pergunta", com um ícone de balão, abaixo da busca. A página atual tem sublinhado. No celular, os links ficam atrás de "Abrir menu", com texto ao lado do ícone.
 
 ## Do's and Don'ts
 

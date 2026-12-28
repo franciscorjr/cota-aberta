@@ -20,7 +20,7 @@ pub fn configure() -> ApplicationBuilder {
             ("APP_ENV", "testing"),
             ("APP_DEBUG", "true"),
             ("APP_LOCALE", "pt_BR"),
-            ("APP_NAME", "Cota Aberta"),
+            ("APP_NAME", "Linceu Parlamentar"),
             ("APP_URL", "http://localhost"),
             ("BROADCAST_CONNECTION", "discard"),
             ("CACHE_STORE", "memory"),

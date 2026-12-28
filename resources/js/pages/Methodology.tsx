@@ -1,8 +1,9 @@
+import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import Explanation from '../components/Explanation';
 import ExternalLink from '../components/ExternalLink';
-import Layout from '../components/Layout';
+import Layout, { type SharedProps } from '../components/Layout';
 import { integer, money, monthName, percent } from '../lib/format';
 import { OVER_QUOTA } from '../lib/texts';
 import type { Month } from '../lib/types';
@@ -173,8 +174,10 @@ function Contact({ contact }: { contact: Props['contact'] }) {
 
 export default function Methodology(props: Props) {
     const { example, quotas } = props;
+    const { siteName = 'O site' } = usePage<SharedProps>().props;
     const fill = (text: string) =>
         text
+            .replace('{siteName}', siteName)
             .replace('{settledAfterDays}', String(props.settledAfterDays))
             .replace('{minExerciseDays}', String(props.minExerciseDays))
             .replace('{overQuota}', OVER_QUOTA);
@@ -249,6 +252,7 @@ export default function Methodology(props: Props) {
                         </ul>
                     </Section>
                     {props.explainsQuestions && <Section id="perguntas">{paragraphs('perguntas')}</Section>}
+                    <Section id="nome">{paragraphs('nome')}</Section>
                     <Section id="privacidade">{paragraphs('privacidade')}</Section>
                     <Section id="correcao">
                         {paragraphs('correcao')}

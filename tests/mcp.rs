@@ -59,12 +59,13 @@ async fn a_client_with_a_handshake_asks_without_a_session(app: Application) -> l
         .assert_header_missing("Mcp-Session-Id");
     let hello = &hello.json()["result"];
     assert_eq!(hello["protocolVersion"], "2025-06-18");
-    assert_eq!(hello["serverInfo"]["name"], "cota-aberta");
+    assert_eq!(hello["serverInfo"]["name"], "linceu-parlamentar");
+    assert_eq!(hello["serverInfo"]["title"], "Linceu Parlamentar");
     let instructions = hello["instructions"].as_str().unwrap();
     for rule in [
         "sem estimar",
-        "O que não vier destas ferramentas não é do Cota Aberta",
-        "avise que o Cota Aberta não conferiu",
+        "O que não vier destas ferramentas não é do Linceu Parlamentar",
+        "avise que o Linceu Parlamentar não conferiu",
         "Não some nem compare números de fora com os números daqui",
         "não cite nomes",
     ] {

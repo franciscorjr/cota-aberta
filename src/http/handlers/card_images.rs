@@ -8,7 +8,7 @@ use crate::services::card::image::{ImageError, Images, MAX_WAIT, text_width};
 use crate::services::card::svg;
 use crate::services::site::filters::read_period;
 use crate::services::site::profile::Record;
-use crate::services::site::sharing::{Site, card_path, file_name, site_path};
+use crate::services::site::sharing::{Site, card_path, file_name, site_file_name, site_path};
 use crate::services::site::version;
 
 const FOREVER: &str = "public, max-age=31536000, immutable";
@@ -63,12 +63,12 @@ pub async fn site(
         return Ok(moved(&site_path(&current)));
     }
 
-    image(
-        images
-            .png(move || svg::site(&site.name, site.host(), &text_width))
-            .await,
-        "cota-aberta-site.png",
-    )
+    let name = site_file_name(&site);
+    let png = images
+        .png(move || svg::site(&site.name, site.host(), &text_width))
+        .await;
+
+    image(png, &name)
 }
 
 fn image(png: laravel::Result<Vec<u8>>, name: &str) -> laravel::Result<Response> {

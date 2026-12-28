@@ -53,6 +53,51 @@ async fn without_a_contact_there_is_nobody_to_write_to(app: Application) {
     app.get(PAGE).await.assert_inertia().equals("contact", json!(null));
 }
 
+/// Every place that has the name takes it from the settings.
+#[laravel::test(app = with_another_name)]
+async fn the_name_of_the_site_is_only_in_the_settings(app: Application) -> laravel::Result<()> {
+    support::publish_empty().await;
+    let page = app.get(PAGE).await;
+    assert!(page.text().contains("as regras do Nome Inventado, iguais"));
+    page.assert_inertia().equals("siteName", "Nome Inventado");
+    assert!(!page.text().contains("Linceu"));
+    let privacy = explain(ExplainSubject {
+        assunto: "privacidade".into(),
+    })
+    .await
+    .unwrap()
+    .resposta
+    .textos
+    .join(" ");
+    assert!(privacy.contains("O Nome Inventado não guarda o texto."), "{privacy}");
+
+    let hello = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "teste", "version": "1"}},
+    });
+    let hello = app
+        .post("/mcp")
+        .header("Content-Type", "application/json")
+        .header("Accept", "application/json, text/event-stream")
+        .body(hello.to_string())
+        .await
+        .json();
+    assert_eq!(hello["result"]["serverInfo"]["name"], "nome-inventado");
+    assert_eq!(hello["result"]["serverInfo"]["title"], "Nome Inventado");
+    let instructions = hello["result"]["instructions"].as_str().unwrap();
+    assert!(instructions.contains("avise que o Nome Inventado não conferiu"));
+    assert!(!instructions.contains(['{', '}']));
+
+    Ok(())
+}
+
+fn with_another_name() -> Application {
+    app::testing::configure()
+        .with_env("APP_NAME", "Nome Inventado")
+        .with_env("ASK_MODE", "on")
+        .create()
+}
+
 fn with_owner_only() -> Application {
     app::testing::configure()
         .with_env("SITE_OWNER", "Pessoa Inventada")

@@ -325,7 +325,7 @@ mod tests {
             base_quota_cents: 49_561_032,
             exercise_days: 365,
             verified_on: Date::new(2026, 12, 23),
-            site_name: "Cota Aberta".into(),
+            site_name: "Linceu Parlamentar".into(),
             host: "exemplo.com.br".into(),
         }
     }
@@ -431,7 +431,7 @@ mod tests {
         );
         assert_eq!(
             card().alternative_text(Format::Preview).replace('\u{a0}', " "),
-            "Uso da cota parlamentar. Marina Exemplo. PEX, Goiás. Em 2025, usou 75,4% da cota-base de Goiás: R$ 373.600,00 de R$ 495.610,32. Usar mais não indica irregularidade. Usar menos não significa trabalhar melhor. Dados consolidados. Fonte: Câmara, verificada em 23/12/2026. Cota Aberta · confira em exemplo.com.br"
+            "Uso da cota parlamentar. Marina Exemplo. PEX, Goiás. Em 2025, usou 75,4% da cota-base de Goiás: R$ 373.600,00 de R$ 495.610,32. Usar mais não indica irregularidade. Usar menos não significa trabalhar melhor. Dados consolidados. Fonte: Câmara, verificada em 23/12/2026. Linceu Parlamentar · confira em exemplo.com.br"
         );
     }
 

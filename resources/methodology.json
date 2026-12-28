@@ -131,6 +131,15 @@
         ]
     },
     {
+        "id": "nome",
+        "title": "O nome do site",
+        "entries": [
+            {
+                "text": "Linceu é um personagem da mitologia grega. Ele viajou no navio Argo como vigia, porque se dizia que o olhar dele atravessava tudo, até a terra. Uma explicação antiga para o mito é que ele descia ao subsolo levando lâmpadas, para iluminar o que estava escondido no escuro. O nome lembra que os dados já existem e são públicos. O site só ajuda a enxergar."
+            }
+        ]
+    },
+    {
         "id": "privacidade",
         "title": "Privacidade",
         "entries": [
@@ -139,7 +148,7 @@
             },
             {
                 "asks": true,
-                "text": "Quando você escreve uma pergunta, o texto é enviado à Anthropic, uma empresa de inteligência artificial dos Estados Unidos, só para ser interpretado. O Cota Aberta não guarda o texto. A Anthropic informa que apaga esses dados em até 30 dias, salvo exceções das regras dela, como uso indevido. Guardamos apenas quantas perguntas foram feitas, se foram entendidas e, por até um dia, a interpretação, sem ligação com quem perguntou. Não escreva dados pessoais."
+                "text": "Quando você escreve uma pergunta, o texto é enviado à Anthropic, uma empresa de inteligência artificial dos Estados Unidos, só para ser interpretado. O {siteName} não guarda o texto. A Anthropic informa que apaga esses dados em até 30 dias, salvo exceções das regras dela, como uso indevido. Guardamos apenas quantas perguntas foram feitas, se foram entendidas e, por até um dia, a interpretação, sem ligação com quem perguntou. Não escreva dados pessoais."
             },
             {
                 "asks": true,

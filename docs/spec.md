@@ -1,6 +1,6 @@
-# Cota Aberta: especificação
+# Linceu Parlamentar: especificação
 
-Versão 1.6, 27/12/2026. "Cota Aberta" é nome provisório.
+Versão 1.7, 28/12/2026.
 
 Site gratuito e sem anúncios que mostra quanto cada deputado federal usou da cota parlamentar (CEAP), só com dados oficiais da Câmara e as mesmas regras para todos.
 
@@ -403,8 +403,9 @@ Três regras:
 - **Cartão:** é sempre claro. Traz deputado, partido e estado do período, percentual, valores, período, situação, data da verificação, fonte e endereço do site. Não traz foto, porque ela e o número grande juntos lembram cartaz de acusação, nem posição no ranking, porque não há espaço para explicar os adicionais de cargo.
 - Todo cartão traz um aviso contra a leitura errada. Acima de 100,0% exibido, traz a explicação da seção 5.5. Com menos de 90 dias no cargo, mostra os dias.
 - **Não há cartão** sem mês consolidado, sem exercício no período ou com total negativo. Total zero tem cartão, com 0,0%.
-- `{marca}` muda com a versão, a execução, o build e `APP_URL`. Uma marca antiga redireciona para a atual; portanto, um link antigo nunca mostra número velho. As imagens não são guardadas no banco nem no bucket.
+- `{marca}` muda com a versão, a execução, o build, `APP_NAME` e `APP_URL`. Uma marca antiga redireciona para a atual; portanto, um link antigo nunca mostra número velho. As imagens não são guardadas no banco nem no bucket.
 - O link compartilhado sempre leva `periodo`, e `og:url` também. O `canonical` é o endereço normalizado.
+- **Nome do site:** vem só de `APP_NAME`, inclusive no topo, nos cartões, na metodologia, no MCP e nas instruções da IA. Trocar o nome gera de novo o HTML guardado e as imagens. "Por que Linceu?", no Início, e "O nome do site", na metodologia, são textos próprios deste nome. O MCP não tem esse assunto.
 - As páginas têm título, descrição e imagem próprios para redes sociais.
 - **Despesas por intervalo:** com `de` e `ate`, a tela mostra o total do intervalo e ignora `mes`. `despesa=passagens-e-missao` soma os dois tipos de passagem, como o filtro "Passagens aéreas" do ranking. Os nomes do ranking por intervalo levam a esta tela, que comprova o número.
 - **Páginas de erro:** o título da aba, o `h1` e o das redes sociais têm a mesma frase em português, sem descrição nem imagem. O erro que acontece antes do Inertia, como endereço ou método recusado e banco fora do ar, usa as telas de `resources/views/errors`, que não têm JavaScript além do tema. Os outros usam `Error.tsx`.
@@ -524,6 +525,7 @@ Regras:
 - Build: `npm ci`, `npm run build:ssr`, `cargo build --release`.
 - O CI e a produção devem usar a mesma versão principal do Node, hoje a 26. Quando a do Laravel Cloud mudar, mude `ci.yml`, `audit.yml` e o `@types/node` junto.
 - Deploy: `cota-aberta migrate --force`.
+- **`cota-aberta` é um nome interno**, do pacote do Cargo e do executável. Não acompanha o nome do site. O início, a migração e a fila do Laravel Cloud chamam `/var/www/bin/cota-aberta`: trocar o nome só no código impede a publicação.
 - SSR e agendador ativados na aplicação.
 - Limite de gasto definido no painel antes do primeiro deploy.
 - Criar recurso cobrado pelo MCP exige mostrar antes o item e o custo, e receber confirmação.
@@ -631,7 +633,7 @@ A etapa visual, com as melhorias do diagnóstico de 27/12/2026, está em `phases
 | Cargos anteriores a março de 2026: confirmar a lista no Ato da Mesa vigente na época | Lançamento |
 | Confirmar a vigência de março de 2026 | Lançamento |
 | Tabela de 2027 e novas despesas do Ato da Mesa 281/2026 | Dados de fev/2027 em diante |
-| Nome, domínio, responsável e e-mail de contato | Lançamento |
+| Ligar o domínio, responsável e e-mail de contato | Lançamento |
 | Virada para a 58ª: casos que ainda bloqueiam a publicação, listados em `phases/phase-2.md` | 1º/2/2027 |
 | Limite de 90 minutos por execução: cabem 23 jobs no pior caso. São 13 hoje, e 16 em 2027 com até 1.050 deputados. Rever se a cadeia passar de 20 | A cada ano novo |
 | Deputado que sumir da lista bloqueia a publicação: criar um comando para aceitar o caso após conferência manual | Lançamento |

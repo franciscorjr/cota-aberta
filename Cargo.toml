@@ -2,6 +2,8 @@
 members = ["crates/cota-core"]
 
 [package]
+# An internal name, unlike the one of the site, which is in APP_NAME. The commands of Laravel Cloud call the
+# executable by it, so changing it here alone would stop the deployments.
 name = "cota-aberta"
 version = "0.1.0"
 edition = "2024"

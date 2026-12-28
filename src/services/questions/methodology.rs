@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::ask::Mode;
 
 use super::{Answer, Context, Result, question};
+use crate::services::site::sharing::Site;
 
 const METHODOLOGY: &str = include_str!("../../../resources/methodology.json");
 
@@ -82,7 +83,7 @@ pub async fn explain(input: ExplainSubject) -> Result<Answer<Explanation>> {
     let proof = context.proof("Metodologia", &format!("/metodologia#{id}"));
 
     Ok(context.answer(
-        explanation(section, subject, Mode::current()),
+        explanation(section, subject, Mode::current(), &Site::current().name),
         None,
         Vec::new(),
         vec![proof],
@@ -93,7 +94,7 @@ fn sections() -> laravel::Result<Vec<Section>> {
     Ok(serde_json::from_str(METHODOLOGY)?)
 }
 
-fn explanation(section: Section, subject: &str, mode: Mode) -> Explanation {
+fn explanation(section: Section, subject: &str, mode: Mode, site: &str) -> Explanation {
     let alone = section
         .entries
         .iter()
@@ -107,7 +108,7 @@ fn explanation(section: Section, subject: &str, mode: Mode) -> Explanation {
             .filter(|entry| mode.answers() || !entry.asks)
             .filter(|entry| !alone || entry.topic.as_deref() == Some(subject))
             .map(|entry| {
-                let text = fill(&entry.text);
+                let text = fill(&entry.text, site);
                 let text = match entry.term {
                     Some(term) => format!("{term}: {text}"),
                     None => text,
@@ -122,9 +123,10 @@ fn explanation(section: Section, subject: &str, mode: Mode) -> Explanation {
     }
 }
 
-/// The page fills in the same numbers.
-fn fill(text: &str) -> String {
-    text.replace("{settledAfterDays}", &SETTLED_AFTER_DAYS.to_string())
+/// The page fills in the same name and numbers.
+fn fill(text: &str, site: &str) -> String {
+    text.replace("{siteName}", site)
+        .replace("{settledAfterDays}", &SETTLED_AFTER_DAYS.to_string())
         .replace("{minExerciseDays}", &MIN_EXERCISE_DAYS.to_string())
         .replace("{overQuota}", OVER_QUOTA)
 }
@@ -141,7 +143,7 @@ mod tests {
                 .into_iter()
                 .find(|section| section.id == id)
                 .unwrap();
-            let explanation = explanation(section, subject, Mode::On);
+            let explanation = explanation(section, subject, Mode::On, "Site Inventado");
 
             assert!(!explanation.textos.is_empty(), "{subject}");
             assert!(
@@ -158,7 +160,7 @@ mod tests {
             .into_iter()
             .find(|section| section.id == "casos")
             .unwrap();
-        let explanation = explanation(casos, "acima-de-100", Mode::Off);
+        let explanation = explanation(casos, "acima-de-100", Mode::Off, "Site Inventado");
 
         assert_eq!(explanation.textos, [format!("Uso acima de 100%: {OVER_QUOTA}")]);
     }

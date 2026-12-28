@@ -14,7 +14,7 @@ use super::errors::{RegistryError, is_transient_status};
 const API_URL: &str = "https://dadosabertos.camara.leg.br/api/v2";
 const FILES_URL: &str = "https://dadosabertos.camara.leg.br/arquivos";
 const LEADERS_PER_PAGE: usize = 100;
-const USER_AGENT: &str = "CotaAberta (+https://github.com/franciscorjr/cota-aberta)";
+const USER_AGENT: &str = "LinceuParlamentar (+https://github.com/franciscorjr/cota-aberta)";
 const ATTEMPTS: u32 = 4;
 
 /// Unknown fields, such as the e-mail, are dropped here.

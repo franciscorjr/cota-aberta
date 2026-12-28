@@ -2,7 +2,7 @@
 
 This is a full-stack Laravel for Rust application with an Inertia + React + TypeScript + Tailwind frontend.
 
-## Projeto Cota Aberta
+## Projeto Linceu Parlamentar
 
 These rules are specific to this project and take precedence over the general conventions below.
 

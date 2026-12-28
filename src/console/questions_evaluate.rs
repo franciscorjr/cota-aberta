@@ -52,7 +52,7 @@ pub async fn questions_evaluate(
         .key()
         .ok_or_else(|| laravel::Error::msg("ANTHROPIC_API_KEY is not set."))?;
     let today = version::today();
-    let facts = facts(parties().await?);
+    let facts = facts(settings.app.name.clone(), parties().await?);
     let requests = cases
         .iter()
         .map(|case| request(&config.model, case, &facts))

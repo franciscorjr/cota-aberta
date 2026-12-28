@@ -36,6 +36,11 @@ impl Site {
         format!("{}{path}", self.url)
     }
 
+    /// The name for programs and files, only with letters without accents, digits and hyphens.
+    pub fn slug(&self) -> String {
+        plain(&self.name)
+    }
+
     /// The address without `https://`.
     pub fn host(&self) -> &str {
         self.url
@@ -57,7 +62,12 @@ pub fn card_path(mark: &str, deputy_id: i32, period: Period, format: Format) -> 
 
 /// The name of a saved image, only with letters without accents, digits and hyphens.
 pub fn file_name(card: &Card) -> String {
-    format!("cota-aberta-{}-{}.png", plain(&card.name), card.period)
+    format!("{}-{}-{}.png", plain(&card.site_name), plain(&card.name), card.period)
+}
+
+/// The same, for the image of the pages without a card.
+pub fn site_file_name(site: &Site) -> String {
+    format!("{}-site.png", site.slug())
 }
 
 pub fn site_path(mark: &str) -> String {

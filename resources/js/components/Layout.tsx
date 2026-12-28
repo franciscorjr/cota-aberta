@@ -22,7 +22,8 @@ interface Props {
 
 export default function Layout({ children, note }: Props) {
     const { props, url } = usePage<SharedProps>();
-    const name = props.siteName ?? 'Cota Aberta';
+    // An error page may not have the name, but the link needs one...
+    const name = props.siteName ?? 'Início';
     const path = url.split('?')[0];
 
     return (
@@ -32,12 +33,15 @@ export default function Layout({ children, note }: Props) {
             </a>
             <header className="relative border-b border-line">
                 <div className="wrap flex flex-wrap items-center justify-between gap-x-2 py-2 max-wide:pr-2.5">
-                    <Link
-                        href="/"
-                        className="flex min-h-11 items-center text-[1.1875rem] font-extrabold tracking-tight whitespace-nowrap"
-                    >
-                        {name}
-                    </Link>
+                    {/* As narrow as its longest word, so that a long name takes two lines before the menu leaves its side. */}
+                    <div className="w-min grow">
+                        <Link
+                            href="/"
+                            className="inline-flex min-h-11 items-center text-[1.1875rem] leading-[1.15] font-extrabold tracking-tight"
+                        >
+                            {name}
+                        </Link>
+                    </div>
                     <Menu path={path} asks={props.asks === true} />
                     <ThemeButton />
                 </div>

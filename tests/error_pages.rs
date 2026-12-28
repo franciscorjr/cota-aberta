@@ -26,7 +26,10 @@ fn assert_title(response: &TestResponse, status: u16, title: &str) {
 
     assert!(html.contains("<html lang=\"pt-BR\""), "{status}");
     assert_eq!(head.matches("<title").count(), 1, "{status}");
-    assert!(head.contains(&format!(">{title} · Cota Aberta</title>")), "{head}");
+    assert!(
+        head.contains(&format!(">{title} · Linceu Parlamentar</title>")),
+        "{head}"
+    );
     for name in ["og:title", "twitter:title"] {
         assert_eq!(head.matches(&format!("\"{name}\" content=")).count(), 1, "{status}");
         assert!(head.contains(&format!("\"{name}\" content=\"{title}\"")), "{head}");

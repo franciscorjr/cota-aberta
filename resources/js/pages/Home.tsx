@@ -80,7 +80,7 @@ export default function Home({ asks, search, results, overview, categories, quot
                 </div>
             </section>
             <div className="wrap max-wide:pt-8">
-                <div className="grid grid-cols-1 gap-7 max-wide:pb-8 wide:grid-cols-2 wide:grid-rows-[auto_1fr] wide:items-start wide:gap-x-20 wide:gap-y-11 wide:pt-14">
+                <div className="grid grid-cols-1 gap-7 max-wide:pb-8 wide:grid-cols-2 wide:grid-rows-[auto_auto_1fr] wide:items-start wide:gap-x-20 wide:gap-y-11 wide:pt-14">
                     <section>
                         <h2 className="section-title">Veja o ranking</h2>
                         <p className="mt-1.5 mb-4 text-tx2">
@@ -118,8 +118,16 @@ export default function Home({ asks, search, results, overview, categories, quot
                             Salário, verba de gabinete e emendas são outros recursos e não aparecem aqui.
                         </p>
                     </section>
+                    <section className="section-line">
+                        <h2 className="section-title">Por que Linceu?</h2>
+                        <p className="mt-2.5">
+                            Na mitologia grega, Linceu era o vigia dos argonautas, famoso por enxergar o que ninguém
+                            via. Aqui, a ideia é parecida: iluminar dados que já são públicos, para que qualquer pessoa
+                            possa ver e conferir.
+                        </p>
+                    </section>
                     {overview && (
-                        <section className="section-line wide:col-start-2 wide:row-span-2 wide:row-start-1">
+                        <section className="section-line wide:col-start-2 wide:row-span-3 wide:row-start-1">
                             <h2 className="section-title">Para onde foi a cota de todos os deputados</h2>
                             <p className="mt-2.5 mb-5">
                                 De {monthOf(overview.first)} a {monthOf(overview.last)}, {integer(overview.deputies)}{' '}

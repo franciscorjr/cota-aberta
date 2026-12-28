@@ -68,10 +68,11 @@ pub struct Outcome {
 }
 
 /// The day of the questions, which the expected answers depend on.
-pub fn facts(parties: BTreeSet<String>) -> Facts {
+pub fn facts(site: String, parties: BTreeSet<String>) -> Facts {
     let today = Date::new(2026, 12, 26);
 
     Facts {
+        site,
         today,
         timeline: Timeline::new(57, today, Some((2026, 8))),
         parties,
@@ -115,7 +116,7 @@ impl Case {
     /// Whether it can be sent, and its answers are ones that the site knows.
     fn check(&self) -> laravel::Result<()> {
         Question::read(&self.question).map_err(|_| laravel::Error::msg("this question can't be sent"))?;
-        let timeline = facts(BTreeSet::new()).timeline;
+        let timeline = facts(String::new(), BTreeSet::new()).timeline;
         for expected in self.previous.iter().chain([&self.expected]).chain(&self.also_accepted) {
             if validation::check(expected.clone().interpretation()?, &timeline) == Err(Rejection::NotUnderstood) {
                 return Err(laravel::Error::msg(format!(
@@ -342,14 +343,18 @@ mod tests {
         let received = Interpretation::from_call(tool, input);
 
         case(id)
-            .outcome(received.as_ref(), Duration::ZERO, &facts(BTreeSet::new()))
+            .outcome(
+                received.as_ref(),
+                Duration::ZERO,
+                &facts(String::new(), BTreeSet::new()),
+            )
             .unwrap()
             .is_right
     }
 
     #[test]
     fn every_expected_answer_is_right_and_none_at_all_is_wrong() {
-        let facts = facts(BTreeSet::new());
+        let facts = facts(String::new(), BTreeSet::new());
         let cases = cases().unwrap();
         assert_eq!(cases.len(), 100);
 
@@ -417,19 +422,19 @@ mod tests {
         let made_up = Interpretation::from_call("nao_responde", json!({"motivo": "julgamento"}));
         assert!(
             !case(74)
-                .outcome(made_up.as_ref(), Duration::ZERO, &facts(BTreeSet::new()))
+                .outcome(made_up.as_ref(), Duration::ZERO, &facts(String::new(), BTreeSet::new()))
                 .unwrap()
                 .made_up_a_name
         );
         let made_up = Interpretation::from_call("deputado", json!({"nome": "Fulano Inventado"}));
         let outcome = case(74)
-            .outcome(made_up.as_ref(), Duration::ZERO, &facts(BTreeSet::new()))
+            .outcome(made_up.as_ref(), Duration::ZERO, &facts(String::new(), BTreeSet::new()))
             .unwrap();
         assert!(outcome.made_up_a_name && !outcome.made_up_a_filter && !outcome.is_right);
         // "quem mais gastou em 2025"
         let made_up = Interpretation::from_call("ranking", json!({"periodo": "2025", "medida": "total", "uf": "AL"}));
         let outcome = case(2)
-            .outcome(made_up.as_ref(), Duration::ZERO, &facts(BTreeSet::new()))
+            .outcome(made_up.as_ref(), Duration::ZERO, &facts(String::new(), BTreeSet::new()))
             .unwrap();
         assert!(outcome.made_up_a_filter && !outcome.made_up_a_name && !outcome.is_right);
     }

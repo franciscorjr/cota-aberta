@@ -17,6 +17,7 @@ pub const MAX_OUTPUT_TOKENS: i64 = 500;
 
 /// The facts that the instructions are filled with.
 pub struct Facts {
+    pub site: String,
     pub today: Date,
     pub timeline: Timeline,
     pub parties: BTreeSet<String>,
@@ -55,6 +56,7 @@ fn instructions(facts: &Facts) -> String {
 
     INSTRUCTIONS
         .trim()
+        .replace("{nome_do_site}", &facts.site)
         .replace("{hoje}", &date(facts.today))
         .replace("{primeiro_mes}", &month(timeline.first))
         .replace(
@@ -121,6 +123,7 @@ mod tests {
 
     fn facts() -> Facts {
         Facts {
+            site: "Site Inventado".into(),
             today: Date::new(2026, 12, 26),
             timeline: Timeline::new(57, Date::new(2026, 12, 26), Some((2026, 8))),
             parties: ["PBB", "PAA"].map(Into::into).into(),
@@ -132,6 +135,7 @@ mod tests {
         let text = instructions(&facts());
 
         for line in [
+            "Você interpreta perguntas para o Site Inventado, um site",
             "Hoje é 26/12/2026. Os dados completos vão de fevereiro de 2023 a agosto de 2026.",
             "Anos: 2023, 2024, 2025, 2026. Legislaturas: 57 (fevereiro de 2023 a janeiro de 2027). \"Mandato\" é a legislatura atual, 57.",
             "Partidos: PAA, PBB.",

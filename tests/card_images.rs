@@ -23,7 +23,7 @@ fn card() -> Card {
         base_quota_cents: 49_561_032,
         exercise_days: 365,
         verified_on: Date::new(2026, 12, 23),
-        site_name: "Cota Aberta".into(),
+        site_name: "Linceu Parlamentar".into(),
         host: "exemplo.com.br".into(),
     }
 }
@@ -98,7 +98,7 @@ fn no_text_passes_the_margins() {
         assert_inside(&svg::card(&card, Format::Card, &text_width), 72.0);
         assert_inside(&svg::card(&card, Format::Preview, &text_width), 60.0);
     }
-    assert_inside(&svg::site("Cota Aberta", &longest().host, &text_width), 80.0);
+    assert_inside(&svg::site("Linceu Parlamentar", &longest().host, &text_width), 80.0);
 }
 
 #[test]
@@ -112,8 +112,8 @@ fn every_word_of_an_image_is_in_its_alternative_text() {
             }
         }
     }
-    let tree = tree(&svg::site("Cota Aberta", "exemplo.com.br", &text_width)).unwrap();
-    let alternative = svg::site_alternative_text("Cota Aberta", "exemplo.com.br");
+    let tree = tree(&svg::site("Linceu Parlamentar", "exemplo.com.br", &text_width)).unwrap();
+    let alternative = svg::site_alternative_text("Linceu Parlamentar", "exemplo.com.br");
     assert!(lines(tree.root()).iter().all(|(line, ..)| alternative.contains(line)));
 }
 
@@ -173,7 +173,7 @@ async fn only_two_images_are_drawn_at_a_time(app: Application) -> laravel::Resul
     assert!(matches!(images.place().await, Err(ImageError::Busy)));
     drop(places);
     let png = images
-        .png(|| svg::site("Cota Aberta", "exemplo.com.br", &text_width))
+        .png(|| svg::site("Linceu Parlamentar", "exemplo.com.br", &text_width))
         .await?;
     assert!(Pixmap::decode_png(&png).is_ok());
 

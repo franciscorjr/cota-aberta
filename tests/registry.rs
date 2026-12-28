@@ -263,7 +263,7 @@ async fn passing_failures_are_repeated_and_others_are_not(app: Application) -> l
         http.assert_sent(|request| {
             request
                 .header("user-agent")
-                .is_some_and(|agent| agent.contains("github.com/franciscorjr/cota-aberta"))
+                .is_some_and(|agent| agent == "LinceuParlamentar (+https://github.com/franciscorjr/cota-aberta)")
         });
     }
 

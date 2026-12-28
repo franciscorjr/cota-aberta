@@ -1,10 +1,10 @@
-# Cota Aberta
+# Linceu Parlamentar
 
 Site gratuito e sem anúncios que vai mostrar quanto cada deputado federal usou da cota parlamentar (CEAP), só com dados oficiais da Câmara dos Deputados e as mesmas regras para todos.
 
-> **Projeto independente.** O Cota Aberta não é um canal oficial da Câmara dos Deputados e não tem vínculo com ela.
+> **Projeto independente.** O Linceu Parlamentar não é um canal oficial da Câmara dos Deputados e não tem vínculo com ela.
 
-> **Em desenvolvimento.** O site ainda não está pronto para uso. O nome é provisório.
+> **Em desenvolvimento.** O site ainda não está pronto para uso.
 
 As regras e o plano do projeto estão em [`docs/spec.md`](docs/spec.md).
 

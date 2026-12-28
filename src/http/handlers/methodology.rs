@@ -10,7 +10,7 @@ use crate::config::ask::Mode;
 use crate::config::site::Site;
 use crate::http::middleware::CANONICAL_URL;
 use crate::services::site::methodology;
-use crate::services::site::sharing::page_head;
+use crate::services::site::sharing::{self, page_head};
 
 const URL: &str = "/metodologia";
 
@@ -21,7 +21,10 @@ pub async fn show(site: Section<Site>) -> laravel::Result<Page> {
     head::merge(
         page_head(
             "Como fazemos as contas",
-            "As fontes, as contas e as regras do Cota Aberta, iguais para todos os deputados.",
+            &format!(
+                "As fontes, as contas e as regras do {}, iguais para todos os deputados.",
+                sharing::Site::current().name
+            ),
             URL,
         )
         .await?,

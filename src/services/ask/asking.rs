@@ -185,6 +185,7 @@ async fn interpret(
     };
     let timeline = version.timeline();
     let facts = Facts {
+        site: settings.app.name.clone(),
         today: date(today),
         timeline,
         parties: people::parties(version).await?,

@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use app::http::middleware::cache_key;
 use app::services::build::Build;
 use app::services::ingestion::runs::RunStatus;
+use app::services::site::sharing::Site;
 use app::services::site::version::{self, Version};
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
@@ -388,16 +389,23 @@ fn a_new_version_and_a_new_run_change_the_key() {
 
 #[tokio::test]
 async fn settings_in_the_pages_change_the_key() {
-    async fn key(changes: &[(&str, &str)]) -> String {
+    // The address of the images changes for the same reasons...
+    async fn keys(changes: &[(&str, &str)]) -> [String; 2] {
         let app = app::testing::configure().with_envs(changes.iter().copied()).create();
         let build = app.resolve::<Build>().await;
 
-        cache_key(&build, &version(1, 1), RANKING)
+        app.scope(async || {
+            [
+                cache_key(&build, &version(1, 1), RANKING),
+                Site::current().mark(&build, &version(1, 1)),
+            ]
+        })
+        .await
     }
-    let original = key(&[]).await;
+    let original = keys(&[]).await;
 
     // An empty setting is the same as none...
-    assert_eq!(key(&[("SITE_OWNER", ""), ("CONTACT_EMAIL", " ")]).await, original);
+    assert_eq!(keys(&[("SITE_OWNER", ""), ("CONTACT_EMAIL", " ")]).await, original);
     for change in [
         ("APP_NAME", "Outro nome"),
         ("APP_LOCALE", "en"),
@@ -405,6 +413,8 @@ async fn settings_in_the_pages_change_the_key() {
         ("SITE_OWNER", "Responsável Inventado"),
         ("CONTACT_EMAIL", "contato@example.com"),
     ] {
-        assert_ne!(key(&[change]).await, original, "{change:?}");
+        let [page, image] = keys(&[change]).await;
+        assert_ne!(page, original[0], "{change:?}");
+        assert_ne!(image, original[1], "{change:?}");
     }
 }

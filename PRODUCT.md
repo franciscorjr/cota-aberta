@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-Resumo para decisões de interface. A fonte das regras é `docs/spec.md`: se este arquivo divergir dela, vale a especificação. "Cota Aberta" é nome provisório.
+Resumo para decisões de interface. A fonte das regras é `docs/spec.md`: se este arquivo divergir dela, vale a especificação. O site se chama Linceu Parlamentar.
 
 ## Platform
 
@@ -68,7 +68,7 @@ Mostrar quanto cada deputado federal usou da cota parlamentar (CEAP), só com da
 | Mês parcial | Mês que ainda pode receber notas |
 | Exercício | Dias em que o deputado ocupou o cargo |
 
-**Em aberto:** nome definitivo, domínio, responsável, e-mail de contato e revisão jurídica da linguagem.
+**Em aberto:** responsável, e-mail de contato e revisão jurídica da linguagem.
 
 ## Brand Commitments
 

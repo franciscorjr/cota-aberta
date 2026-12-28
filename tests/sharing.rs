@@ -99,19 +99,23 @@ async fn an_image_has_its_own_address_forever(app: Application) -> laravel::Resu
         (
             format!("/cartoes/{mark}/{ANA}/2023/cartao.png"),
             (1080, 1350),
-            "cota-aberta-ana-dinventada-2023.png",
+            "linceu-parlamentar-ana-dinventada-2023.png",
         ),
         (
             format!("/cartoes/{mark}/{ANA}/57/previa.png"),
             (1200, 630),
-            "cota-aberta-ana-dinventada-57.png",
+            "linceu-parlamentar-ana-dinventada-57.png",
         ),
         (
             format!("/cartoes/{mark}/{ANYONE}/2024/previa.png?fbclid=x"),
             (1200, 630),
             "-2024.png",
         ),
-        (format!("/cartoes/{mark}/site.png"), (1200, 630), "cota-aberta-site.png"),
+        (
+            format!("/cartoes/{mark}/site.png"),
+            (1200, 630),
+            "linceu-parlamentar-site.png",
+        ),
     ] {
         let response = app.get(&path).await;
 
@@ -124,7 +128,7 @@ async fn an_image_has_its_own_address_forever(app: Application) -> laravel::Resu
             .assert_header_missing("Vary");
         let disposition = response.header("Content-Disposition").unwrap();
         assert!(
-            disposition.starts_with("inline; filename=\"cota-aberta-"),
+            disposition.starts_with("inline; filename=\"linceu-parlamentar-"),
             "{disposition}"
         );
         assert!(disposition.ends_with(&format!("{file}\"")), "{disposition}");
@@ -310,7 +314,7 @@ async fn the_page_to_share_has_the_card_and_the_link_of_the_profile(app: Applica
         .equals("link", &link)
         .equals("reason", Value::Null)
         .equals("card.imageUrl", format!("/cartoes/{mark}/{ANA}/2023/cartao.png"))
-        .equals("card.fileName", "cota-aberta-ana-dinventada-2023.png")
+        .equals("card.fileName", "linceu-parlamentar-ana-dinventada-2023.png")
         .equals("card.width", 1080)
         .equals("card.height", 1350)
         .equals("card.message", &message)
@@ -326,7 +330,7 @@ async fn the_page_to_share_has_the_card_and_the_link_of_the_profile(app: Applica
         .assert_ok()
         .assert_header(
             "Content-Disposition",
-            "inline; filename=\"cota-aberta-ana-dinventada-2023.png\"",
+            "inline; filename=\"linceu-parlamentar-ana-dinventada-2023.png\"",
         );
 
     Ok(())
@@ -466,7 +470,7 @@ async fn a_link_has_its_preview_before_any_script_runs() {
                     ("og:title", title.clone()),
                     ("og:description", card.description()),
                     ("og:url", format!("https://cota.example{path}")),
-                    ("og:site_name", "Cota Aberta".into()),
+                    ("og:site_name", "Linceu Parlamentar".into()),
                     ("og:locale", "pt_BR".into()),
                     ("og:type", "website".into()),
                     (
@@ -518,7 +522,7 @@ async fn pages_without_a_card_have_the_image_of_the_site(app: Application) -> la
     let image = format!("https://cota.example/cartoes/{}/site.png", mark(&app).await);
 
     for (path, title) in [
-        ("/".to_owned(), "Cota Aberta"),
+        ("/".to_owned(), "Linceu Parlamentar"),
         ("/metodologia".into(), "Como fazemos as contas"),
         ("/ranking?periodo=2024".into(), "Ranking da cota parlamentar"),
         (format!("/comparar?deputados={ANA}"), "Comparar deputados"),
@@ -541,7 +545,7 @@ async fn pages_without_a_card_have_the_image_of_the_site(app: Application) -> la
         assert_eq!(
             metadata(html, "og:image:alt"),
             [
-                "Cota Aberta. Veja como cada deputado federal usa a cota parlamentar. Dados oficiais da Câmara, com a mesma regra para todos. cota.example"
+                "Linceu Parlamentar. Veja como cada deputado federal usa a cota parlamentar. Dados oficiais da Câmara, com a mesma regra para todos. cota.example"
             ]
         );
         assert_eq!(metadata(html, "og:description"), metadata(html, "description"));

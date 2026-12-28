@@ -26,7 +26,8 @@ pub const MAX_BODY_BYTES: usize = 64 * 1024;
 /// How long a question may take. The database may be waking up.
 const LONGEST_ANSWER: Duration = Duration::from_secs(10);
 
-const INSTRUCTIONS: &str = "Dados oficiais da Câmara sobre a cota parlamentar (CEAP) dos deputados federais, desde fevereiro de 2023. Responda só com os números das ferramentas, sem estimar nem completar o que faltar. Diga o período da resposta, repasse os avisos que ela traz e inclua o link de comprovação. Para falar de uma pessoa, descubra antes o identificador com buscar_deputados. Se houver mais de uma pessoa possível, pergunte qual é. O site não avalia mandatos nem diz se uma despesa é irregular. Não há dados de salário, verba de gabinete, emendas nem votações. O que não vier destas ferramentas não é do Cota Aberta. Se a pessoa quiser dados de outra fonte, responda em separado, diga qual é a fonte e avise que o Cota Aberta não conferiu. Não some nem compare números de fora com os números daqui. Se perguntarem quem é corrupto ou desonesto, diga que estes dados não respondem a isso e não cite nomes.";
+/// `{site}` is the name of the site.
+const INSTRUCTIONS: &str = "Dados oficiais da Câmara sobre a cota parlamentar (CEAP) dos deputados federais, desde fevereiro de 2023. Responda só com os números das ferramentas, sem estimar nem completar o que faltar. Diga o período da resposta, repasse os avisos que ela traz e inclua o link de comprovação. Para falar de uma pessoa, descubra antes o identificador com buscar_deputados. Se houver mais de uma pessoa possível, pergunte qual é. O site não avalia mandatos nem diz se uma despesa é irregular. Não há dados de salário, verba de gabinete, emendas nem votações. O que não vier destas ferramentas não é do {site}. Se a pessoa quiser dados de outra fonte, responda em separado, diga qual é a fonte e avise que o {site} não conferiu. Não some nem compare números de fora com os números daqui. Se perguntarem quem é corrupto ou desonesto, diga que estes dados não respondem a isso e não cite nomes.";
 const TOO_SLOW: &str =
     "A consulta demorou demais, talvez porque o banco de dados estava parado. Tente de novo em alguns segundos.";
 const FAILED: &str = "Não foi possível responder agora. Tente de novo em alguns instantes.";
@@ -41,13 +42,18 @@ struct Call {
 /// The library runs each tool in a task of its own, which has no access to the database or the cache of
 /// the request. So the tools only send the questions, and the task of the request answers them.
 #[derive(Clone)]
-struct Server(mpsc::Sender<Call>);
+struct Server {
+    site: Arc<Site>,
+    calls: mpsc::Sender<Call>,
+}
 
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new("cota-aberta", env!("CARGO_PKG_VERSION")).with_title("Cota Aberta"))
-            .with_instructions(INSTRUCTIONS)
+            .with_server_info(
+                Implementation::new(self.site.slug(), env!("CARGO_PKG_VERSION")).with_title(&self.site.name),
+            )
+            .with_instructions(INSTRUCTIONS.replace("{site}", &self.site.name))
     }
 
     async fn list_tools(
@@ -80,7 +86,7 @@ impl ServerHandler for Server {
             arguments: request.arguments.unwrap_or_default(),
             answer,
         };
-        self.0.send(call).await.map_err(|_| failed())?;
+        self.calls.send(call).await.map_err(|_| failed())?;
         let result = match answered.await.map_err(|_| failed())? {
             Ok(answer) => CallToolResult::structured(answer),
             // An error of the tool, instead of the protocol, reaches whoever asked...
@@ -93,10 +99,13 @@ impl ServerHandler for Server {
 
 pub async fn answer(request: Request) -> Response {
     let (sender, mut calls) = mpsc::channel::<Call>(1);
+    let site = Arc::new(Site::current());
+    let config = config(&site);
+    let server = Server { site, calls: sender };
     let service = StreamableHttpService::new(
-        move || Ok(Server(sender.clone())),
+        move || Ok(server.clone()),
         Arc::new(NeverSessionManager::default()),
-        config(&Site::current()),
+        config,
     );
     let answer_calls = async {
         while let Some(call) = calls.recv().await {
