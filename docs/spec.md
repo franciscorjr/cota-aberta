@@ -419,7 +419,7 @@ Três regras:
 - O link compartilhado sempre leva `periodo`, e `og:url` também. O `canonical` é o endereço normalizado.
 - **Nome do site:** vem só de `APP_NAME`, inclusive no topo, nos cartões, na metodologia, no MCP e nas instruções da IA. Trocar o nome gera de novo o HTML guardado e as imagens. "Por que Linceu?", no Início, e "O nome do site", na metodologia, são textos próprios deste nome. O MCP não tem esse assunto.
 - As páginas têm título, descrição e imagem próprios para redes sociais.
-- **Dados estruturados:** toda página, menos as de erro, traz um JSON-LD do schema.org do tipo `WebPage`, com o mesmo título, descrição e `canonical`. O Início traz também `Organization` e `WebSite`, e o perfil, `Person`, com nome, foto e a página da Câmara. Não trazem valores da cota.
+- **Dados estruturados:** toda página, menos as de erro, traz um JSON-LD do schema.org do tipo `WebPage`, com o mesmo título, descrição e `canonical`. O Início traz também `Organization` e `WebSite`, e o perfil, `Person`, com nome, foto e a página da Câmara. Os valores da cota só aparecem dentro da descrição do perfil, que já traz período, fonte e data da verificação.
 - **Despesas por intervalo:** com `de` e `ate`, a tela mostra o total do intervalo e ignora `mes`. `despesa=passagens-e-missao` soma os dois tipos de passagem, como o filtro "Passagens aéreas" do ranking. Os nomes do ranking por intervalo levam a esta tela, que comprova o número.
 - **Páginas de erro:** o título da aba, o `h1` e o das redes sociais têm a mesma frase em português, sem descrição nem imagem. O erro que acontece antes do Inertia, como endereço ou método recusado e banco fora do ar, usa as telas de `resources/views/errors`, que não têm JavaScript além do tema. Os outros usam `Error.tsx`.
 
