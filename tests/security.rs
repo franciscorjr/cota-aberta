@@ -20,7 +20,11 @@ fn inline_scripts(html: &str) -> Vec<&str> {
     html.split("<script")
         .skip(1)
         .map(|rest| rest.split_once("</script>").unwrap().0.split_once('>').unwrap())
-        .filter(|(attributes, _)| !attributes.contains("src=") && !attributes.contains("application/json"))
+        .filter(|(attributes, _)| {
+            !["src=", "application/json", "application/ld+json"]
+                .iter()
+                .any(|text| attributes.contains(text))
+        })
         .map(|(_, content)| content)
         .collect()
 }

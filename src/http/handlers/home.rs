@@ -9,7 +9,7 @@ use crate::config::mcp::Mcp;
 use crate::http::middleware::CANONICAL_URL;
 use crate::services::site::filters::{read_name, url_with};
 use crate::services::site::people::Listed;
-use crate::services::site::sharing::{Site, page_head};
+use crate::services::site::sharing::{Site, organization, page_head, website};
 use crate::services::site::{overview, people, quotas, search, states, version};
 
 /// The text to search for, as the visitor sent it.
@@ -65,6 +65,7 @@ pub async fn show(Query(query): Query<SearchQuery>) -> laravel::Result<Page> {
 
     let url = url_with("/", [("busca", text.clone())]);
     context::add_hidden(CANONICAL_URL, &url);
+    let site = Site::current();
     head::merge(
         page_head(
             "Início",
@@ -73,7 +74,9 @@ pub async fn show(Query(query): Query<SearchQuery>) -> laravel::Result<Page> {
         )
         .await?
         // Alone in a conversation, "Início" says nothing...
-        .og_title(Site::current().name),
+        .og_title(&site.name)
+        .schema(organization(&site))
+        .schema(website(&site).set("publisher", organization(&site))),
     );
 
     Ok(inertia::render(
@@ -88,7 +91,7 @@ pub async fn show(Query(query): Query<SearchQuery>) -> laravel::Result<Page> {
                 "deputies": overview.deputies,
                 "usedCents": overview.used_cents,
             })),
-            mcpAddress => laravel::config().section::<Mcp>().enabled.then(|| Site::current().mcp_address()),
+            mcpAddress => laravel::config().section::<Mcp>().enabled.then(|| site.mcp_address()),
             quota => quotas::range(version.verified_on).await?,
         },
     ))

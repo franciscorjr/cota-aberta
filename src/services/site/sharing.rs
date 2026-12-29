@@ -3,6 +3,7 @@
 use cota_core::card::{Card, Format};
 use cota_core::timeline::Period;
 use laravel::config::app::App;
+use laravel::head::schema::{Organization, WebPage, WebSite};
 use laravel::head::{Head, ImageType, OgImage};
 use sha2::{Digest, Sha256};
 
@@ -13,6 +14,7 @@ use crate::services::card::svg::{SITE_SIZE, site_alternative_text};
 use crate::support::hex;
 
 const MARK_LENGTH: usize = 12;
+const LANGUAGE: &str = "pt-BR";
 
 /// The site as it is known outside. Never the host of a request, which one visitor could send and
 /// the cache would give to every other.
@@ -122,7 +124,30 @@ fn head(site: &Site, title: &str, description: &str, path: &str) -> Head {
         .og_title(title)
         .description(description)
         .canonical_url(&url)
+        .schema(
+            WebPage::new()
+                .name(title)
+                .description(description)
+                .url(&url)
+                .set("inLanguage", LANGUAGE)
+                .set("isPartOf", website(site)),
+        )
         .meta("og:url", url)
+}
+
+/// Who publishes the site, for the search engines.
+pub fn organization(site: &Site) -> Organization {
+    Organization::new()
+        .name(&site.name)
+        .url(site.absolute("/"))
+        .logo(site.absolute("/apple-touch-icon.png"))
+}
+
+pub fn website(site: &Site) -> WebSite {
+    WebSite::new()
+        .name(&site.name)
+        .url(site.absolute("/"))
+        .set("inLanguage", LANGUAGE)
 }
 
 fn image(url: String, alternative_text: String, (width, height): (u32, u32)) -> OgImage {

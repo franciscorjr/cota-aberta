@@ -555,3 +555,54 @@ async fn pages_without_a_card_have_the_image_of_the_site(app: Application) -> la
 
     Ok(())
 }
+
+/// The structured data of a type, only in the `<head>` that arrives with the page.
+fn structured(html: &str, kind: &str) -> Vec<Value> {
+    let head = html.split_once("</head>").unwrap().0;
+
+    head.split("<script")
+        .skip(1)
+        .filter_map(|script| script.split_once("</script>").unwrap().0.split_once('>'))
+        .filter(|(attributes, _)| attributes.contains("application/ld+json"))
+        .map(|(_, content)| serde_json::from_str::<Value>(content).unwrap())
+        .filter(|data| data["@type"] == kind)
+        .collect()
+}
+
+#[laravel::test(app = with_address)]
+async fn search_engines_read_what_each_page_is(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    publish(&app, &people(), &expenses()).await;
+
+    let home = app.get("/").await.text();
+    let organization = &structured(&home, "Organization")[0];
+    assert_eq!(organization["name"], "Linceu Parlamentar");
+    assert_eq!(organization["url"], "https://cota.example/");
+    assert_eq!(organization["logo"], "https://cota.example/apple-touch-icon.png");
+    let website = &structured(&home, "WebSite")[0];
+    assert_eq!(website["publisher"]["@type"], "Organization");
+
+    for path in ["/", "/metodologia", "/ranking", ANA_PAGE] {
+        let html = app.get(path).await.text();
+        let pages = structured(&html, "WebPage");
+        assert_eq!(pages.len(), 1, "{path}");
+        assert_eq!(pages[0]["url"], canonical(&html), "{path}");
+        assert_eq!(pages[0]["description"], metadata(&html, "description")[0], "{path}");
+        assert_eq!(pages[0]["isPartOf"]["name"], "Linceu Parlamentar", "{path}");
+        assert_eq!(
+            structured(&html, "Person").len(),
+            usize::from(path == ANA_PAGE),
+            "{path}"
+        );
+    }
+
+    let person = &structured(&app.get(ANA_PAGE).await.text(), "Person")[0];
+    assert_eq!(person["name"], "Ána d'Inventada");
+    assert_eq!(person["url"], format!("https://cota.example{ANA_PAGE}"));
+    assert_eq!(
+        person["sameAs"],
+        serde_json::json!([format!("https://www.camara.leg.br/deputados/{ANA}")])
+    );
+
+    Ok(())
+}

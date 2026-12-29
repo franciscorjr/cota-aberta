@@ -1,6 +1,6 @@
 # Linceu Parlamentar: especificação
 
-Versão 1.8, 28/12/2026.
+Versão 1.9, 29/12/2026.
 
 Site gratuito e sem anúncios que mostra quanto cada deputado federal usou da cota parlamentar (CEAP), só com dados oficiais da Câmara e as mesmas regras para todos.
 
@@ -419,6 +419,7 @@ Três regras:
 - O link compartilhado sempre leva `periodo`, e `og:url` também. O `canonical` é o endereço normalizado.
 - **Nome do site:** vem só de `APP_NAME`, inclusive no topo, nos cartões, na metodologia, no MCP e nas instruções da IA. Trocar o nome gera de novo o HTML guardado e as imagens. "Por que Linceu?", no Início, e "O nome do site", na metodologia, são textos próprios deste nome. O MCP não tem esse assunto.
 - As páginas têm título, descrição e imagem próprios para redes sociais.
+- **Dados estruturados:** toda página, menos as de erro, traz um JSON-LD do schema.org do tipo `WebPage`, com o mesmo título, descrição e `canonical`. O Início traz também `Organization` e `WebSite`, e o perfil, `Person`, com nome, foto e a página da Câmara. Não trazem valores da cota.
 - **Despesas por intervalo:** com `de` e `ate`, a tela mostra o total do intervalo e ignora `mes`. `despesa=passagens-e-missao` soma os dois tipos de passagem, como o filtro "Passagens aéreas" do ranking. Os nomes do ranking por intervalo levam a esta tela, que comprova o número.
 - **Páginas de erro:** o título da aba, o `h1` e o das redes sociais têm a mesma frase em português, sem descrição nem imagem. O erro que acontece antes do Inertia, como endereço ou método recusado e banco fora do ar, usa as telas de `resources/views/errors`, que não têm JavaScript além do tema. Os outros usam `Error.tsx`.
 
@@ -511,6 +512,7 @@ Regras:
 
 - O único script embutido é o que escolhe o tema antes de a página aparecer. Ele é liberado pelo hash, e não por nonce, porque o HTML fica em cache e o nonce seria o mesmo para todos. Se o script mudar, um teste falha e mostra o hash novo. `script-src` nunca recebe `'unsafe-inline'`.
 - A única exceção é `style-src-attr 'unsafe-inline'`, porque a largura e a altura das barras dos gráficos vêm no atributo `style`. Ela não libera a tag `<style>`: o estilo da barra de carregamento do Inertia fica em `app.css`.
+- O JSON-LD dos dados estruturados não precisa de hash: o navegador não o executa.
 - Em desenvolvimento, com o servidor do Vite ligado, a `Content-Security-Policy` não é enviada, porque o Vite embute scripts e estilos que mudam sempre. Os outros cabeçalhos continuam.
 - Na nuvem, a Cloudflare insere em cada página um script de detecção de robôs (`/cdn-cgi/challenge-platform/`). A `Content-Security-Policy` o bloqueia de propósito, e o aviso no console é esperado. Não acrescente exceção para ele.
 - `/up`, que só a hospedagem consulta, é respondida pelo framework antes desses cabeçalhos. Ela não tem dados nem script.
