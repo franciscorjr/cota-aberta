@@ -126,7 +126,7 @@ export default function Ask({ examples, maxCharacters, maxQuestions, reply, unse
     return (
         <Layout>
             <div className="wrap py-7 wide:grid wide:grid-cols-[18.75rem_minmax(0,45rem)] wide:items-start wide:gap-18 wide:py-12">
-                <section>
+                <div>
                     <h1 className="text-[1.875rem] leading-[1.1] font-extrabold tracking-[-0.03em] wide:text-4xl">
                         Pergunte sobre a cota
                     </h1>
@@ -138,7 +138,7 @@ export default function Ask({ examples, maxCharacters, maxQuestions, reply, unse
                         </p>
                         <HowItWorks />
                     </div>
-                </section>
+                </div>
                 <div className="min-w-0">
                     {items.length === 0 && !first && <Examples examples={examples} onAsk={choose} />}
                     {first && (

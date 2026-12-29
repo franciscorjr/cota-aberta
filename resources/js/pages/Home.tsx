@@ -47,7 +47,7 @@ export default function Home(props: Props) {
 
     return (
         <Layout>
-            <section className="bg-tint">
+            <div className="bg-tint">
                 <div className="wrap pt-8 pb-7 wide:py-16">
                     <h1 className="max-w-[51.25rem] text-[2.125rem] leading-[1.08] font-extrabold tracking-[-0.035em] wide:text-[3.5rem]">
                         Veja como cada deputado federal usa a cota parlamentar
@@ -89,7 +89,7 @@ export default function Home(props: Props) {
                         )}
                     </div>
                 </div>
-            </section>
+            </div>
             <div className="wrap max-wide:pt-8">
                 <div className="grid grid-cols-1 gap-7 max-wide:pb-8 wide:grid-cols-2 wide:grid-rows-[auto_auto_1fr] wide:items-start wide:gap-x-20 wide:gap-y-11 wide:pt-14">
                     <section>

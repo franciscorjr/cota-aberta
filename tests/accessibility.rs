@@ -30,6 +30,16 @@ fn every_page_has_one_title_for_the_focus() {
     for (path, source) in pages {
         assert_eq!(source.matches("<h1").count(), 1, "{}", path.display());
         assert!(source.contains("<Layout"), "{}", path.display());
+        // Chrome warns about the size of a title in one of these, until the styles load...
+        let before = source.split_once("<h1").unwrap().0;
+        for element in ["section", "article", "aside", "nav"] {
+            assert_eq!(
+                before.matches(&format!("<{element}")).count(),
+                before.matches(&format!("</{element}>")).count(),
+                "{element} of {}",
+                path.display()
+            );
+        }
     }
 }
 
